@@ -3,6 +3,7 @@ import { $, h, doldur, api, tost, dene, ikon, fark, ANAHTAR, ISTEMCI } from './o
 import { duzenleyici } from './duzenleyici.js';
 import { haritaCiz } from './harita.js';
 import { canliHarita, canliOlay } from './canli.js';
+import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
 import { simgeCiz, simgePenceresi } from './simge.js';
 import { sohbetListesi, sohbetYenile, sohbetMenu } from './sohbetler.js';
@@ -428,7 +429,7 @@ const gecmis = dene(async (p) => {
 });
 
 // ---------- Claude sohbeti ----------
-const ctx = { sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
+const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, basla: (g) => { sohbetAc(true); panel.devret(g); } }), sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
   bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile() };
 let panel = null;
 function sohbetAc(v = true) { $('#sohbet').classList.toggle('kapali', !v); yerel('sohbet', v); }
@@ -443,6 +444,7 @@ function dinle() {
     const o = JSON.parse(m.data);
     if (o.t === 'canli') return canliOlay(o, ctx);
     if (o.t === 'sohbetler') return sohbetYenile();
+    if (o.t === 'sinir') { sinirGeldi(o.sinir); return devirYenile(); }
     await yenile();
     if (!acik || !o.yollar.includes(acik.yol)) return;
     if (o.kaynak === ISTEMCI) { if (!acik.ed.yazilyor() && !acik.ham) acik.ed.goster(false); return; } // yeni bağlantılar tıklanır olsun
@@ -471,5 +473,5 @@ document.addEventListener('keydown', (e) => {
 try {
   D = await api('durum');
   if (!acikDallar.size) for (const a of ajanlar()) if (Object.entries(D.ajanlar[a.id]).some(([p, s]) => s.d === 'bastan' && dosya(p).alan === a.id && !dosya(p).hafiza)) acikDallar.add(a.id);
-  sohbetKur(); sohbetYenile(); yer = adrestenOku(); ciz(); dinle();
+  sohbetKur(); sohbetYenile(); devirYenile().catch(() => {}); yer = adrestenOku(); ciz(); dinle();
 } catch (e) { doldur($('#ana'), h('div.sayfa', h('h1.bas', cevir('couldNotOpen')), h('p.alt', e.message))); }

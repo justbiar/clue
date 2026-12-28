@@ -49,6 +49,14 @@ Işıklar `~/.claude/projects` altındaki sohbet kayıtlarından gelir, yani uyg
 
 Eski sürümler `~/Library/Application Support/Clue/gecmis` içindedir, dosya başına en çok 100. Yalnız uygulama açıkken olan değişiklikler tutulur.
 
+## Devret
+
+Haritada her ajan bir kazandır, son sohbetin bağlamı arttıkça dolar. Kazanı sağdaki Gemini veya ChatGPT'ye sürükle: iş, sohbet ve baştan bilinen dosyalarla birlikte orada sürer. Neyin gideceği önce gösterilir, istemediğin dosyanın işaretini kaldırırsın.
+
+Otomatik de olur: aracı ve sınırı seç (örneğin %99). Claude o sınıra gelince aynı sohbeti öteki araç sürdürür. Sen açana kadar kapalıdır ve yalnız Clue içindeki sohbetlerde çalışır. Claude uygulamasındaki veya terminaldeki sohbetlerde sınır dolunca Clue devretmeyi önerir.
+
+ChatGPT için [Codex CLI](https://github.com/openai/codex), Gemini için Antigravity CLI (`agy`) veya [Gemini CLI](https://github.com/google-gemini/gemini-cli) kurulu ve kendi hesabınla giriş yapılmış olmalı. Seçtiğin dosyalar ve sohbet OpenAI'a veya Google'a gider. Bilinen anahtar biçimleri önce silinir, yine de özel bilgi var mı bak. Gizli dosyalar gönderilmez ve öteki araca bunları açmaması söylenir.
+
 ## Okuma sırası ve simgeler
 
 "Ne görüyor?" sayfasında "Baştan bilir" kartlarını sürükle veya ↑ düğmesine bas. Baştan okunan dosyaların hepsi birlikte yüklenir; sıra, Claude'a hangisini önce dikkate alacağını söyler. Sıra ajanın `.claude/rules/defter.md` dosyasına yazılır.
@@ -75,6 +83,7 @@ Claude'daki gibi iki bölüm: "Sohbet" normal sohbetler, "Code" klasörlü sohbe
 - `mac/main.swift`: pencere, araç çubuğu, menüler. Düğmeler sayfadaki `window.defter(...)` komutlarını çağırır (`app.js` içindeki `KOMUT`)
 - `public/stil.css`: bütün renkler ve görünüm, açık ve koyu tema baştaki değişkenlerde
 - `oturum.mjs`: Claude uygulamasının sohbet listesi ve arşiv, `public/sohbetler.js`: soldaki liste
+- `devir.mjs`: işi Codex'e veya Gemini'ye devretme, `public/devir.js`: kazan ve devretme penceresi
 - `public/canli.js`: canlı harita, `public/sohbet.js`: sohbet kutusu
 - `public/`: arayüz. `vendor/marked.esm.js` dışında bağımlılık yok
 

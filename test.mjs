@@ -8,6 +8,7 @@ import v8 from 'node:v8';
 import { spawn } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
 import { tokenTahmini } from './cekirdek.mjs';
+import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 
 const T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-')));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -28,7 +29,7 @@ y(KAYITLI, kayit('local_a', { isStarred: true })); y('masa/h1/o1/local_b.json', 
 y(KAYIT + '/' + CLI + '.jsonl', '');
 const GENELK = y('claude/rules/genel.md', '# Genel\n');
 const PORT = 8800 + (process.pid % 500);
-const s = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname, env: { ...process.env, DEFTER_PORT: PORT, DEFTER_VERI: path.join(T, 'veri'), DEFTER_KOK: path.join(T, 'kok'), DEFTER_CLAUDE_DIR: path.join(T, 'claude'), DEFTER_MASAUSTU: path.join(T, 'masa'), DEFTER_ONBELLEK: path.join(T, 'onbellek') } });
+const s = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname, env: { ...process.env, DEFTER_PORT: PORT, DEFTER_VERI: path.join(T, 'veri'), DEFTER_BIN: path.join(T, 'bin'), DEFTER_KOK: path.join(T, 'kok'), DEFTER_CLAUDE_DIR: path.join(T, 'claude'), DEFTER_MASAUSTU: path.join(T, 'masa'), DEFTER_ONBELLEK: path.join(T, 'onbellek') } });
 await new Promise((ok, no) => { s.stdout.once('data', ok); s.stderr.once('data', (d) => no(new Error(String(d)))); });
 test.after(() => { s.kill(); fs.rmSync(T, { recursive: true, force: true }); });
 const U = `http://127.0.0.1:${PORT}`;
@@ -242,4 +243,55 @@ test('skill, hook ve MCP listelenir, gizli değerler sayfaya gitmez', async () =
   });
   y('kok/Ajan Bir/.mcp.json', '{bozuk'); assert.equal((await api('araclar?a=' + encodeURIComponent('Ajan Bir'))).j.mcp.length, 3);
   assert.equal((await api('araclar?a=yok')).kod, 400);
+});
+
+// ---------- devir: gerçek Claude, Codex ve Gemini yerine sahte komutlar ----------
+const komutYaz = (ad, govde) => fs.chmodSync(y('bin/' + ad, `#!/usr/bin/env node\nconst fs=require('fs'),T=${JSON.stringify(T)},m=fs.readFileSync(0,'utf8'),yaz=(o)=>process.stdout.write(JSON.stringify(o)+'\\n');fs.writeFileSync(T+'/${ad}.girdi',m);fs.writeFileSync(T+'/${ad}.arg',JSON.stringify(process.argv.slice(2)));\n${govde}`), 0o755);
+const DEVIRID = '22222222-2222-4222-8222-222222222222', KOD = '33333333-3333-4333-8333-333333333333';
+const sohbetEt = async (g) => (await (await fetch(U + '/api/sohbet', { method: 'POST', headers: { 'x-anahtar': K }, body: JSON.stringify({ alan: 'Ajan Bir', ...g }) })).text()).trim().split('\n').map((x) => JSON.parse(x));
+const satir = (o) => JSON.stringify(o) + '\n';
+function devirKur(oran) {
+  y(`${KAYIT}/${DEVIRID}.jsonl`, satir({ type: 'user', message: { role: 'user', content: 'Eski istek' } }) + satir({ type: 'user', isCompactSummary: true, message: { content: 'OZET-BURADA' } })
+    + satir({ type: 'user', message: { content: 'Giriş sayfasını yap, api_' + 'key=' + 'cok-gizli-deger-123' } }) + satir({ type: 'user', isMeta: true, message: { content: 'META-METIN' } })
+    + satir({ type: 'assistant', message: { model: 'claude-opus-5-6', content: [{ type: 'text', text: 'Başladım.' }, { type: 'tool_use', name: 'Edit', id: 'x', input: { file_path: path.join(T, 'kok/Ajan Bir/giris.js') } }], usage: { input_tokens: 10, cache_read_input_tokens: 249990, output_tokens: 0 } } }));
+  komutYaz('codex', `yaz({type:'thread.started',thread_id:'${KOD}'});yaz({type:'item.started',item:{id:'i0',type:'command_execution',command:'cat kurallar/kurgu.md'}});yaz({type:'item.completed',item:{id:'i0',type:'command_execution'}});yaz({type:'item.completed',item:{id:'i1',type:'agent_message',text:'Devraldım'}});yaz({type:'turn.completed'});`);
+  komutYaz('claude', `yaz({type:'system',subtype:'init',session_id:'${DEVIRID}',model:'claude-opus-5-6'});yaz({type:'rate_limit_event',rate_limit_info:{status:'allowed_warning',unifiedWindows:{five_hour:{utilization:${oran},resetsAt:4e9},seven_day:{utilization:.5,resetsAt:4e9}}}});
+yaz({type:'assistant',message:{content:[{type:'tool_use',name:'Read',input:{file_path:'a'}}]}});yaz({type:'user',message:{content:[{type:'tool_result'}]}});setTimeout(()=>{yaz({type:'result',is_error:false});},1500);`);
+}
+test('devir: sohbet ve baştan okunan dosyalar gider, gizli dosya ve anahtar gitmez', async () => {
+  devirKur(.2); await api('gorunurluk', { alan: 'Ajan Bir', p: KURGU, durum: 'gizli' });
+  const b = (await api(`baglam?tam=1&a=${encodeURIComponent('Ajan Bir')}&o=${DEVIRID}`)).j;
+  assert.deepEqual([b.baglam.token, b.baglam.pencere], [250000, 1e6]); assert.ok(b.konusma > 0); assert.ok(b.dosyalar.some((x) => x.yol === A)); assert.ok(!b.dosyalar.some((x) => x.yol === KURGU));
+  const o = await sohbetEt({ devir: 'codex', kaynak: DEVIRID, dosyalar: [A], mod: 'duzenle' }), m = oku('codex.girdi');
+  assert.deepEqual(o.filter((x) => ['devir', 'oturum', 'metin', 'son'].includes(x.t)).map((x) => [x.t, x.motor ?? x.oturum ?? x.s ?? x.hata]), [['devir', 'codex'], ['oturum', KOD], ['metin', 'Devraldım'], ['son', null]]);
+  for (const x of ['# Harita', 'OZET-BURADA', 'Giriş sayfasını yap', 'Başladım.', 'giris.js', 'Continue the job']) assert.ok(m.includes(x), x);
+  for (const x of ['cok-gizli-deger', 'META-METIN', 'Eski istek', '# Kurgu', '# Dil']) assert.ok(!m.includes(x), x);
+  assert.match(m, /Do not open them:\n- .*kurgu\.md/); assert.ok(JSON.parse(oku('codex.arg')).includes('workspace-write'));
+  await sohbetEt({ motor: 'codex', oturum: KOD, mesaj: 'Devam' }); const r = JSON.parse(oku('codex.arg'));
+  assert.deepEqual([oku('codex.girdi'), r.slice(-3), r.includes('read-only')], ['Devam', ['resume', KOD, '-'], true]);
+  assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'gemini' })).kod, 400); assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'constructor' })).kod, 400);
+  await api('gorunurluk', { alan: 'Ajan Bir', p: KURGU, durum: 'gerekince' });
+});
+test('otomatik devir: kapalıyken Claude sürer, açıkken sınırda iş ortasında el değişir', async () => {
+  devirKur(.99); fs.rmSync(path.join(T, 'codex.girdi'));
+  assert.ok(!(await sohbetEt({ mesaj: 'İşi yap' })).some((x) => x.t === 'devir')); assert.ok(!fs.existsSync(path.join(T, 'codex.girdi')));
+  assert.equal((await api('devir', { oto: 'gemini', esik: 99 })).kod, 400); assert.equal((await api('devir', { oto: 'codex', esik: 20 })).kod, 400);
+  assert.equal((await api('devir', { oto: 'codex', esik: 99 })).j.sinir.yuzde, 99);
+  const d = await sohbetEt({ mesaj: 'İkinci iş' }); assert.equal(d.find((x) => x.t === 'devir')?.oto, true); assert.equal(d.at(-1).hata, null); assert.ok(oku('codex.girdi').includes('İkinci iş'));   // sınır zaten dolu: Claude hiç açılmaz
+  devirKur(.3); await api('devir', { oto: '', esik: 99 }); await sohbetEt({ mesaj: 'x' }); await api('devir', { oto: 'codex', esik: 99 });   // sınır yenilendi
+  devirKur(1); const t = Date.now(), o = await sohbetEt({ mesaj: 'Üçüncü iş' });
+  assert.deepEqual(o.filter((x) => ['arac', 'devir', 'son'].includes(x.t)).map((x) => x.t), ['arac', 'devir', 'arac', 'son']); assert.ok(Date.now() - t < 1450, 'Claude sınırda durmalı');
+  assert.ok(oku('codex.girdi').includes('Üçüncü iş')); await api('devir', { oto: '', esik: 99 });
+});
+test('devir: sınır, pencere, anahtar gizleme ve Gemini olayları doğru okunur', () => {
+  const s = sinirOku({ status: 'allowed', unifiedWindows: { five_hour: { utilization: .04, resetsAt: 4e9 }, seven_day: { utilization: .53, resetsAt: 4e9 } } });
+  assert.deepEqual([s.ne, s.yuzde, sinirDolu(s, 53), sinirDolu(s, 54), sinirDolu({ ...s, biter: 5 }, 50), sinirDolu(null, 1)], ['seven_day', 53, true, false, false, false]);
+  assert.equal(sinirOku({ status: 'rejected', rateLimitType: 'five_hour' }).yuzde, 100);
+  assert.deepEqual([pencere('claude-opus-5-6'), pencere('claude-sonnet-4-5'), pencere('claude-sonnet-4-6', 3e5), pencere('x', 0, { x: 5 })], [1e6, 2e5, 1e6, 5]);
+  assert.equal(kullanim({ type: 'assistant', isSidechain: true, message: { usage: {} } }), null);
+  assert.ok(!/abcdef|hunter22/.test(gizle('sk-' + 'abcdefabcdefabcdef1 ve ghp_' + 'abcdefabcdefabcdefabcdef "pass' + 'word": "hunter22"'))); assert.equal(gizle('token sayısı 12, skill'), 'token sayısı 12, skill');
+  const topla = (a, l) => { const o = [], e = { adim: null, oturum: (x) => o.push('o:' + x), yeni: () => o.push('yeni'), metin: (x) => o.push(x), basla: (i, t, p) => o.push(t + ':' + p), bitir: () => o.push('bitti'), son: (h) => o.push('son:' + h) }; for (const x of l) ARACLAR[a].isle(x, e); return o; };
+  const adim = (x) => ({ event: 'step_update', step_update: { conversation_id: 'c', step_index: 1, ...x } });
+  assert.deepEqual(topla('agy', [{ event: 'init', conversation_id: 'c' }, adim({ state: 'ACTIVE', step_type: 'tool', tool_name: 'read_file', tool_info: { parameters: { StartLine: 1, Path: '/a.md' } } }), adim({ state: 'DONE', step_type: 'tool' }), adim({ step_index: 2, step_type: 'agent_response', text_delta: 'ta' }), adim({ step_index: 2, step_type: 'agent_response', text_delta: 'mam' }), { event: 'result', result: { status: 'ERROR', error: 'kota' } }]), ['o:c', 'Read:/a.md', 'bitti', 'yeni', 'ta', 'mam', 'son:kota']);
+  assert.deepEqual(topla('gemini', [{ type: 'init', session_id: 's' }, { type: 'message', role: 'user', content: 'x' }, { type: 'message', role: 'assistant', content: 'ok' }, { type: 'tool_use', tool_id: 't', tool_name: 'write_file', parameters: { file_path: 'b.md' } }, { type: 'tool_result', tool_id: 't' }, { type: 'result', status: 'success' }]), ['o:s', 'yeni', 'ok', 'Edit:b.md', 'bitti', 'son:null']);
 });

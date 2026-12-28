@@ -33,6 +33,7 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 |---|---|
 | `server.mjs` | files, history, live watching, chat through `claude -p` |
 | `cekirdek.mjs` | finds links, works out what each agent sees |
+| `devir.mjs` | hands a chat and its files to Codex or Gemini |
 | `oturum.mjs`, `onbellek.mjs` | Code sessions and normal chats from the Claude app |
 | `araclar.mjs` | skills, hooks and MCP servers of an agent, read-only |
 | `public/app.js` | pages, commands, dialogs |

@@ -52,6 +52,16 @@ The same page lists the agent's skills, hooks and MCP servers, and whether each 
 
 The map follows your open Claude Code sessions. When an agent reads or writes a file, the thread between them glows. Drag the dot on a file to an agent to load it, or cut the thread to hide it.
 
+### Hand off when Claude hits its limit
+
+On the map every agent is a cauldron that fills up with the context of its latest chat. Drag it onto **Gemini** or **ChatGPT** and the work goes on there, with the chat so far and the files Claude always loads. You see what goes along before anything is sent, and you can leave files out.
+
+It can also happen by itself: pick a tool and a limit, 99% for example. When Claude gets there, the other tool takes over in the same chat. Automatic is off until you turn it on, and works for chats inside Clue. For chats in the Claude app or a terminal, Clue offers the hand off when the limit is hit.
+
+You need [Codex CLI](https://github.com/openai/codex) for ChatGPT, and Antigravity CLI (`agy`) or [Gemini CLI](https://github.com/google-gemini/gemini-cli) for Gemini, signed in with your own account.
+
+<img src="docs/handoff.webp" width="100%" alt="Hand off window: Gemini is selected, with the list of files that go along and the automatic setting">
+
 ### Edit files where they live
 
 Click a paragraph and write. Nothing is imported or copied into a database. Type `[[` to link to another file. Move a file and the links to it are updated. Go back to an older version from History.
@@ -124,6 +134,7 @@ Under the hood: plain Node.js on the server, plain ES modules in the page, a thi
 - The server listens on `127.0.0.1` only. There is no account and no telemetry.
 - Your files stay in place. History and settings live in `~/Library/Application Support/Clue`.
 - The chat panel runs your own `claude` command, so those messages go to Anthropic like any Claude Code session.
+- A hand off sends the chat and the files you picked to OpenAI or Google, through your own account there. Common key formats are blanked out first, but check for private details. Hidden files are left out, and the other tool is told not to open them.
 - Chat lists come from files the Claude desktop app keeps on your Mac. Clue only reads them. "Archive in Claude too" adds a small marker next to the transcript.
 - Those formats are undocumented, so a Claude update can break the chat lists until Clue catches up.
 

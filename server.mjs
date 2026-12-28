@@ -12,6 +12,7 @@ import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, ok
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
 import { araclar } from './araclar.mjs';
+import { ARACLAR, HEDEFLER, komutBul, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { cevirici } from './public/ceviri.js';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,8 @@ const CLAUDE_JSON = process.env.DEFTER_CLAUDE_DIR ? path.join(CLAUDE, '.claude.j
 const PROJELER = process.env.DEFTER_PROJELER || path.join(CLAUDE, 'projects');
 const MASAUSTU = process.env.DEFTER_MASAUSTU || path.join(EV, 'Library/Application Support/Claude/claude-code-sessions');
 const ONBELLEK = process.env.DEFTER_ONBELLEK || path.join(EV, 'Library/Application Support/Claude/IndexedDB/https_claude.ai_0.indexeddb.blob');
-const CLAUDE_BIN = [path.join(EV, '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'].find((p) => fs.existsSync(p)) || 'claude';
+const komut = komutBul(EV, process.env.DEFTER_BIN);
+const claudeBin = () => komut('claude') || (process.env.DEFTER_BIN ? path.join(process.env.DEFTER_BIN, 'claude') : 'claude');   // testte gerçek Claude asla açılmaz
 const ANAHTAR = crypto.randomBytes(24).toString('hex');
 const ATLA = new Set(['node_modules', 'venv', 'dist', 'build', 'target', '__pycache__', 'site-packages', 'Pods']);
 const GENEL = 'genel';
@@ -390,44 +392,133 @@ const ACIK_DOSYA = new RegExp(`^\\[(?:${herDilde('openFileNote', '[^\\]]*')})\\]
 function sohbet(req, res, g) {
   const a = alanBul(g.alan);
   if (!a) throw hata(400, 'errAgentNotFound');
-  if (typeof g.mesaj !== 'string' || !g.mesaj.trim()) throw hata(400, 'errMessageEmpty');
-  if (g.oturum && !/^[0-9a-f-]{36}$/.test(g.oturum)) throw hata(400, 'errSession');
+  const hedef = g.devir || (g.motor && g.motor !== 'claude' ? g.motor : null);
+  if (hedef && (!Object.hasOwn(HEDEFLER, hedef) || a.id === GENEL)) throw hata(400, 'errHandoffTarget');
+  if (!g.devir && (typeof g.mesaj !== 'string' || !g.mesaj.trim())) throw hata(400, 'errMessageEmpty');
+  for (const o of [g.oturum, g.kaynak]) if (o && !/^[0-9a-f-]{36}$/.test(o)) throw hata(400, 'errSession');
+  if (hedef && !aracBul(hedef)) throw hata(400, 'errHandoffMissing', null, { name: HEDEFLER[hedef].ad });
   const mod = g.mod === 'duzenle' ? 'duzenle' : 'oku';
-  const model = ['opus', 'sonnet', 'haiku'].includes(g.model) ? g.model : null;
+  const id = crypto.randomUUID(), is = { surec: null, durdu: false };
+  // İstek bağlamı (dil) süreç olaylarında da geçerli kalır
+  res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
+  const yolla = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
+  const son = (h) => { sohbetler.delete(id); yolla({ t: 'son', hata: h }); res.end(); };
+  sohbetler.set(id, { kill: () => { is.durdu = true; is.surec?.kill(); } });
+  res.on('close', () => sohbetler.get(id)?.kill());
+  yolla({ t: 'id', id });
+  const devret = (motor, kaynak, istek, oto, dosyalar) => {
+    const { metin, adet } = devirMetni(a, kaynak, istek, dosyalar);
+    yolla({ t: 'devir', motor, ad: HEDEFLER[motor].ad, oto, kaynak, adet, token: tokenTahmini(metin) });
+    bildir({ t: 'canli', alan: a.id, oturum: id, e: 'devir', motor, token: tokenTahmini(metin) });
+    baskaKos({ a, motor, mesaj: metin, mod, yolla, is, son });
+  };
+  const geri = typeof g.geri === 'string' && g.geri.trim() ? `[Another assistant continued this job in the meantime. What was said:]\n${g.geri.slice(-24e3)}\n[End. Check the files before you rely on it.]\n\n` : '';
+  if (g.devir) { const m = (g.mesaj || '').trim(); return devret(g.devir, g.kaynak || null, geri ? geri + (m || 'Continue the job from there.') : m, false, Array.isArray(g.dosyalar) ? g.dosyalar : null); }
   const acik = g.dosya && dosyalar.get(g.dosya);
   const mesaj = (acik ? `[${cevir('openFileNote', { path: acik.yol })}]\n\n` : '') + g.mesaj;
+  if (hedef) return baskaKos({ a, motor: hedef, mesaj, mod, oturum: g.oturum, yolla, is, son });
+  const oto = a.id !== GENEL && aracBul(devirAyari.oto) ? devirAyari.oto : null;
+  if (oto && sinirDolu(sinir, devirAyari.esik)) return devret(oto, g.oturum || null, geri + mesaj, true);
+  claudeKos({ a, g, mesaj: geri + mesaj, mod, yolla, is, son, oto, devret: (kaynak) => devret(oto, kaynak, mesaj, true) });
+}
+function surecKos(is, bin, arg, a, girdi, isle, kapandi) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|DEFTER)/.test(k)));
+  env.PATH = [path.dirname(bin), path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':');
+  const c = spawn(bin, arg, { cwd: a.kok, env }); is.surec = c;
+  let kalan = '', err = '', bitti = false;
+  const satir = (s) => { let o; try { o = JSON.parse(s); } catch { return; } if (o && typeof o === 'object') isle(o); };
+  const kapan = (...x) => { if (!bitti) { bitti = true; kapandi(...x); } };
+  c.stdout.setEncoding('utf8');
+  c.stdout.on('data', (d) => { kalan += d; const s = kalan.split('\n'); kalan = s.pop(); s.forEach(satir); });
+  c.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+  c.stdin.on('error', () => {});
+  c.on('error', (e) => kapan(-1, e.message));
+  c.on('close', (kod) => { if (kalan) satir(kalan); kapan(kod, err.trim()); });
+  c.stdin.end(girdi);
+  if (is.durdu) c.kill();
+}
+function claudeKos({ a, g, mesaj, mod, yolla, is, son, oto, devret }) {
+  const model = ['opus', 'sonnet', 'haiku'].includes(g.model) ? g.model : null;
   const arac = mod === 'duzenle' ? 'Read,Grep,Glob,Edit,Write' : 'Read,Grep,Glob';
   const arg = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--tools', arac, '--strict-mcp-config',
     '--permission-mode', mod === 'duzenle' ? 'acceptEdits' : 'manual', '--permission-prompts', 'none', '--append-system-prompt', cevir(mod === 'duzenle' ? 'instructionsEdit' : 'instructionsRead')];
   if (model) arg.push('--model', model);
   if (g.oturum) arg.push('--resume', g.oturum, ...(g.catalla ? ['--fork-session'] : []));
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|DEFTER)/.test(k)));
-  env.PATH = [path.dirname(CLAUDE_BIN), path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':');
-  const c = spawn(CLAUDE_BIN, arg, { cwd: a.kok, env });
-  const id = crypto.randomUUID();
-  sohbetler.set(id, c);
-  res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' });
-  const yolla = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
-  yolla({ t: 'id', id });
-  let kalan = '', err = '', bitti = false;
-  const isle = (s) => {
-    let o; try { o = JSON.parse(s); } catch { return; }
-    if (o.type === 'system' && o.subtype === 'init') yolla({ t: 'oturum', oturum: o.session_id, model: o.model });
+  let sonuc, oturum = g.oturum || null, dolu = false, birak = false;
+  surecKos(is, claudeBin(), arg, a, mesaj, (o) => {
+    if (birak) return;
+    if (o.type === 'system' && o.subtype === 'init') { oturum = o.session_id; yolla({ t: 'oturum', oturum, model: o.model }); }
+    else if (o.type === 'rate_limit_event') { sinirYaz(sinirOku(o.rate_limit_info)); dolu = sinirDolu(sinir, devirAyari.esik); }
     else if (o.type === 'stream_event' && !o.parent_tool_use_id) {
       const e = o.event;
       if (e.type === 'content_block_start' && e.content_block?.type === 'text') yolla({ t: 'yeni' });
       if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') yolla({ t: 'metin', s: e.delta.text });
     } else if (o.type === 'assistant') {
+      if (sinirHatasi(o) || o.error === 'rate_limit') dolu = true;
       for (const b of o.message.content) if (b.type === 'tool_use') yolla({ t: 'arac', ad: b.name, yol: b.input?.file_path || b.input?.path || null, ne: b.input?.pattern || null });
-    } else if (o.type === 'result') { bitti = true; yolla({ t: 'son', hata: o.is_error ? String(o.result || o.subtype) : null }); }
+    } else if (o.type === 'user' && !o.parent_tool_use_id && dolu && oto) { birak = true; is.surec.kill(); }   // başlayan yazma bitti, burada bırakmak güvenli
+    else if (o.type === 'result') {
+      for (const [m, v] of Object.entries(o.modelUsage || {})) if (v.contextWindow) pencereler[m] = v.contextWindow;
+      sonuc = { hata: o.is_error ? String(o.result || o.subtype) : null };
+    }
+  }, (kod, err) => {
+    if (oto && dolu && !is.durdu && (birak || !sonuc || sonuc.hata)) return devret(oturum);
+    if (sonuc) return son(sonuc.hata);
+    son(is.durdu || kod === null ? cevir('stopped') : kod === -1 ? cevir('errClaudeStart', { reason: err }) : cevir('errClaudeExit', { code: kod, detail: err }));
+  });
+}
+
+// ---------- devir ----------
+const DEVIR_DOSYASI = path.join(VERI, 'devir.json');
+const devirAyari = { oto: '', esik: 99, ...(() => { try { return JSON.parse(oku(DEVIR_DOSYASI)); } catch { return {}; } })() };
+const pencereler = {};
+let sinir = null;
+const sinirYaz = (s) => { if (s) { sinir = s; bildir({ t: 'sinir', sinir }); } };
+const aracBul = (motor) => { for (const ad of HEDEFLER[motor]?.araclar || []) { const bin = komut(ARACLAR[ad].komut); if (bin) return { ...ARACLAR[ad], ad, bin }; } return null; };
+const devirDurumu = () => ({ ayar: devirAyari, sinir, hedefler: Object.entries(HEDEFLER).map(([id, x]) => ({ id, ad: x.ad, var: !!aracBul(id) })) });
+const dokum = (oturum) => { if (!oturum) return null; try { return fs.readdirSync(PROJELER).map((x) => path.join(PROJELER, x, oturum + '.jsonl')).find((p) => fs.existsSync(p)) || null; } catch { return null; } };
+const sonOturum = (a) => kayitlar(a).filter((k) => k.boy).sort((x, y) => y.mtime - x.mtime)[0] || null;
+const BOS_KONUSMA = { mesajlar: [], yazilan: [], ilk: null, ozet: null };
+function devirMetni(a, kaynak, istek, secili) {
+  const p = dokum(kaynak), durumlar = Object.entries(ajan(a));
+  const l = bastanlar(a).filter((x) => !secili || secili.includes(x)).map((x) => dosyalar.get(x));
+  const gizliler = durumlar.filter(([x, s]) => s.d === 'gizli' && dosyalar.get(x)?.alan === a.id).map(([x]) => x);
+  return { metin: anlati({ kok: a.kok, dosyalar: l, gizliler, k: p ? konusma(p) : BOS_KONUSMA, istek }), adet: l.length };
+}
+function baglamBilgisi(a, oturum) {
+  const p = oturum ? dokum(oturum) : sonOturum(a)?.p, k = p && sonKullanim(p);
+  return k ? { oturum: path.basename(p, '.jsonl'), token: k.token, pencere: pencere(k.model, k.token, pencereler) } : null;
+}
+// Antigravity başka modellerle de çalışır, burada Gemini istendi. Her ailenin kotası ayrıdır: her aileden bir model, sırayla denenir.
+let agyModelleri;
+const agyModelBul = (bin) => (agyModelleri ??= new Promise((ok) => execFile(bin, ['models'], { timeout: 20e3 }, (e, c) => {
+  const l = [...(c || '').matchAll(/^(gemini-\S+)-medium\b/gm)].map((x) => x[0]); if (!l.length) agyModelleri = null;
+  ok(l.length ? l : [null]);
+}).stdin.end()));
+async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0 }) {
+  const x = aracBul(motor), ad = HEDEFLER[motor].ad, no = crypto.randomUUID();
+  const modeller = x.ad === 'agy' ? await agyModelBul(x.bin) : [null], model = modeller[sira];
+  if (is.durdu) return son(cevir('stopped'));
+  const canli = (e) => bildir({ t: 'canli', alan: a.id, oturum: no, motor, ...e });
+  const acikIs = new Set(); let sonuc, basladi = false, yazdi = false;
+  const e = {
+    adim: null, oturum: (o, m) => o && yolla({ t: 'oturum', oturum: o, model: m || ad }), yeni: () => yolla({ t: 'yeni' }), metin: (s) => { if (s) { basladi = yazdi = true; yolla({ t: 'metin', s }); } },
+    basla(id, tur, yol, ne) {
+      if (acikIs.has(id)) return; acikIs.add(id); basladi = true;
+      yolla({ t: 'arac', ad: tur, yol, ne: yol ? null : String(ne || '').slice(0, 80) });
+      canli({ e: 'basla', id: no + id, ad: tur, yaz: tur === 'Edit', yollar: dokunulan(a, tur, { file_path: yol, command: ne }), ne: String(ne || '').slice(0, 60) });
+    },
+    bitir: (id) => { if (acikIs.delete(id)) canli({ e: 'bitir', id: no + id }); },
+    son: (h) => { sonuc = { hata: h }; },
   };
-  c.stdout.setEncoding('utf8');
-  c.stdout.on('data', (d) => { kalan += d; const s = kalan.split('\n'); kalan = s.pop(); s.forEach(isle); });
-  c.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
-  c.on('error', (e) => { yolla({ t: 'son', hata: cevir('errClaudeStart', { reason: e.message }) }); res.end(); });
-  c.on('close', (kod) => { sohbetler.delete(id); if (kalan) isle(kalan); if (!bitti) yolla({ t: 'son', hata: kod === null ? cevir('stopped') : cevir('errClaudeExit', { code: kod, detail: err.trim() }) }); res.end(); });
-  res.on('close', () => { if (!bitti) c.kill(); });
-  c.stdin.end(mesaj);
+  canli({ e: 'istek', ilk: true });
+  surecKos(is, x.bin, x.arg({ mod, oturum, model }), a, x.girdi(mesaj + (oturum ? '' : x.not || '')), (o) => x.isle(o, e), (kod, err) => {
+    canli({ e: 'cevap' });
+    if (sonuc?.hata && !basladi && !is.durdu && /quota/i.test(sonuc.hata) && sira + 1 < modeller.length) return baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira: sira + 1 });
+    if (sonuc && !sonuc.hata && !yazdi) return son(cevir('errHandoffSilent', { name: ad }));   // izin reddedilince araç sessizce bitebiliyor
+    if (sonuc) return son(sonuc.hata && `${ad}: ${sonuc.hata}`);
+    son(is.durdu || kod === null ? cevir('stopped') : cevir('errHandoffExit', { name: ad, code: kod, detail: err.split('\n').at(-1).slice(0, 400) }));
+  });
 }
 
 // ---------- canlı izleme ----------
@@ -506,6 +597,8 @@ function satirIsle(a, oturum, satir) {
     if (!id || gorulenArac.has(id)) return; gorulenArac.add(id); if (gorulenArac.size > 5000) gorulenArac.clear();
     yolla({ e: 'basla', id, ad, yaz: /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(ad), yollar: dokunulan(a, ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
+  const k = kullanim(o); if (k) yolla({ e: 'baglam', token: k.token, pencere: pencere(k.model, k.token, pencereler) });
+  if (sinirHatasi(o)) yolla({ e: 'sinir' });
   if (o.type === 'call-started') arac(o.toolUseId, o.name, o.input);
   else if (o.type === 'assistant') {
     for (const b of o.message?.content || []) if (b.type === 'tool_use') arac(b.id, b.name, b.input);
@@ -640,6 +733,18 @@ const YOLLAR = {
   'POST /api/claude-ac': async (q, g) => {
     if (!/^(local_)?[0-9a-f-]{36}$/.test(g.id || '')) throw hata(400, 'errChat');
     await new Promise((ok, no) => execFile('/usr/bin/open', [`claude://claude.ai/${g.id.startsWith('local_') ? 'epitaxy' : 'chat'}/${g.id}`], (e) => (e ? no(hata(500, 'errClaudeApp')) : ok()))); return {};
+  },
+  'GET /api/devir': () => devirDurumu(),
+  'POST /api/devir': (q, g) => {
+    if (g.oto && !Object.hasOwn(HEDEFLER, g.oto)) throw hata(400, 'errHandoffTarget');
+    if (g.oto && !aracBul(g.oto)) throw hata(400, 'errHandoffMissing', null, { name: HEDEFLER[g.oto].ad });
+    const esik = Math.round(Number(g.esik)); if (!(esik >= 50 && esik <= 100)) throw hata(400, 'errHandoffLimit');
+    Object.assign(devirAyari, { oto: g.oto || '', esik }); fs.writeFileSync(DEVIR_DOSYASI, JSON.stringify(devirAyari)); bildir({ t: 'sinir', sinir }); return devirDurumu();
+  },
+  'GET /api/baglam': (q) => {
+    const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound');
+    const b = baglamBilgisi(a, q.get('o')), k = b && q.get('tam') ? konusma(dokum(b.oturum)) : null;
+    return { baglam: b, konusma: k ? tokenTahmini(anlati({ kok: a.kok, dosyalar: [], k })) : 0, dosyalar: bastanlar(a).map((p) => ({ yol: p, token: dosyalar.get(p).token })) };
   },
   'POST /api/dur': (q, g) => { sohbetler.get(g.id)?.kill(); return {}; },
 };
