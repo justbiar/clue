@@ -10,6 +10,7 @@ import v8 from 'node:v8';
 import { spawn } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
 import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
+import { siteBul, yerler, neYapti, gecmisHareket } from './hareket.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
@@ -347,4 +348,21 @@ test('tek komut: proje klasöründe yalnız o proje, üst klasörde hepsi, dolu 
   assert.deepEqual([bir.d.sistem.tek, bir.d.alanlar.map((a) => a.id)], [true, ['Ajan Bir', 'genel']]); assert.ok(bir.d.dosyalar.some((x) => x.rel === 'AGENTS.md'));
   assert.equal(hepsi.d.sistem.tek, false); assert.ok(hepsi.d.alanlar.some((a) => a.id === 'Ajan İki'));
   await assert.rejects(ac(['--port', String(PORT)], T), /in use/); await assert.rejects(ac(['yok-klasor'], T), /not found/);
+});
+test('bilgisayar modu: araçların yeri bulunur, komut ve tam adres sızmaz', async () => {
+  assert.deepEqual(['https://gist.github.com/a?token=gizli', 'mobile.twitter.com/x', 'https://youtu.be/1', 'https://www.bbc.co.uk/a', 'http://localhost:3000', 'localhost:3000/a', 'https://a.vercel.app', 'file:///a', 'chrome://x', 'back', ''].map(siteBul),
+    ['github.com', 'x.com', 'youtube.com', 'bbc.co.uk', 'yerel', 'yerel', 'a.vercel.app', 'yerel', null, null, null]);
+  const ad = (...a) => yerler(...a).map((x) => x.tur + ':' + x.ad), s = new Map(), T_ = 'mcp__claude-in-chrome__';
+  assert.deepEqual(ad('Bash', { command: 'curl -H "Authorization: gizli" https://api.x.com/2?k=gizli | jq . && gh pr list' }), ['terminal:', 'site:github.com', 'site:x.com']);
+  assert.deepEqual(ad('Bash', { command: 'echo https://x.com' }), ['terminal:']); assert.deepEqual(ad('Read', { file_path: '/a/b.md' }), ['dosya:']);
+  assert.deepEqual(ad(T_ + 'computer', { action: 'screenshot' }, s), ['tarayici:']); assert.deepEqual(ad(T_ + 'navigate', { url: 'x.com/home', tabId: 1 }, s), ['site:x.com']); assert.deepEqual(ad(T_ + 'navigate', { url: 'https://youtube.com', tabId: 2 }, s), ['site:youtube.com']);
+  assert.deepEqual(ad(T_ + 'computer', { action: 'left_click', tabId: 1 }, s), ['site:x.com']); assert.deepEqual(ad(T_ + 'navigate', { url: 'back', tabId: 1 }, s), ['site:x.com']);
+  assert.deepEqual(ad('mcp__Claude_Browser__browser_batch', { actions: [{ name: 'navigate', input: { url: 'https://reddit.com' } }, { name: 'computer', input: {} }] }, s), ['site:reddit.com']);
+  assert.deepEqual([ad('mcp__fb410cf3-83b9-41b0-8a64-6bc25809863c__notion-search', {}), ad('mcp__ccd_turn__wrap_up', {}), ad('mcp__computer-use__app_click', { app: 'com.apple.Finder' }), ad('ToolSearch', null)], [['baglanti:Notion'], [], ['uygulama:Finder'], []]);
+  assert.deepEqual([neYapti('Bash', { command: 'KEY=gizli curl https://a.b/gizli' }), neYapti('Edit', { file_path: 'C:\\a\\b.js' })], ['curl', 'b.js']);
+  const satir_ = (id, z, ek) => JSON.stringify({ type: 'assistant', timestamp: new Date(z).toISOString(), message: { content: [{ type: 'tool_use', id, name: 'WebFetch', input: { url: 'https://x.com/gizli' } }] }, ...ek });
+  const simdi = Date.now(), g = gecmisHareket([satir_('1', simdi - 1000), satir_('2', simdi - 2 * 864e5), satir_('3', simdi, { isSidechain: true }), '{"tool_use" bozuk'].join('\n'));
+  assert.deepEqual(g.map((x) => x.id), ['1']); assert.ok(!JSON.stringify(g).includes('gizli'));
+  fs.appendFileSync(path.join(T, KAYIT, 'eski.jsonl'), satir_('h1', simdi) + '\n');
+  const r = (await api('hareket')).j['Ajan Bir']; assert.ok(r.some((x) => x.id === 'h1' && x.yerler[0].ad === 'x.com')); assert.ok(r.some((x) => x.yerler[0].tur === 'dosya'));
 });

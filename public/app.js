@@ -3,6 +3,7 @@ import { $, h, doldur, api, tost, dene, ikon, fark, ANAHTAR, ISTEMCI } from './o
 import { duzenleyici } from './duzenleyici.js';
 import { haritaCiz } from './harita.js';
 import { canliHarita, canliOlay } from './canli.js';
+import { hareketHaritasi, hareketOlay } from './hareket.js';
 import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
 import { simgeCiz, simgePenceresi } from './simge.js';
@@ -61,7 +62,7 @@ function adrestenOku() {
 window.addEventListener('popstate', () => { yer = adrestenOku(); ciz(); });
 function ciz() {
   sahne?.kapat(); sahne = null;
-  document.body.classList.toggle('canlisayfa', yer.sayfa === 'harita' && yer.g !== 'adim');
+  document.body.classList.toggle('canlisayfa', yer.sayfa === 'harita' && !yer.g);
   if (yer.sayfa === 'dosya' && !dosya(yer.p)) yer = { sayfa: 'genel' };
   if (yer.sayfa !== 'dosya') acik = null;
   yanCiz(); sohbetUst(); cubukCiz();
@@ -274,14 +275,14 @@ function ajanSayfasi(id) {
 // ---------- harita ----------
 let sahne = null;
 function haritaSayfasi(id) {
-  const adim = yer.g === 'adim', tuval = h('div.tuval' + (adim ? '' : '.canlit'));
-  const tur = (g, t) => h('button', { 'aria-pressed': String(adim === (g === 'adim')), onclick: () => git({ sayfa: 'harita', a: id, ...(g ? { g } : {}) }) }, t);
+  const adim = yer.g === 'adim', pc = yer.g === 'bilgisayar', tuval = h('div.tuval' + (adim || pc ? '' : '.canlit'));
+  const tur = (g, t) => h('button', { 'aria-pressed': String((yer.g || '') === g), onclick: () => git({ sayfa: 'harita', ...(id ? { a: id } : {}), ...(g ? { g } : {}) }) }, t);
   doldur($('#ana'), h('div.harita',
-    h('header', h('div.sekme', tur('', cevir('live')), tur('adim', cevir('stepByStep'))),
-      h('p.alt', adim ? cevir('stepsHint') : cevir('liveHint')),
+    h('header', h('div.sekme', tur('', cevir('live')), tur('bilgisayar', cevir('computer')), tur('adim', cevir('stepByStep'))),
+      h('p.alt', adim ? cevir('stepsHint') : pc ? cevir('computerHint') : cevir('liveHint')),
       adim && h('div.sekme', ajanlar().map((a) => h('button', { 'aria-pressed': String(a.id === id), onclick: () => git({ sayfa: 'harita', a: a.id, g: 'adim' }) }, rozet(a.id), a.ad)))), tuval));
   if (adim) haritaCiz(tuval, { D, id, dosya, ac, bagla: dene((x, y) => bagla(x, y)) });
-  else sahne = canliHarita(tuval, ctx);
+  else sahne = pc ? hareketHaritasi(tuval, ctx) : canliHarita(tuval, ctx);
 }
 async function bagla(kimden, kime) {
   const once = await api('dosya?p=' + encodeURIComponent(kimden));
@@ -442,7 +443,7 @@ function dinle() {
   const e = new EventSource('/api/olay?k=' + ANAHTAR);
   e.onmessage = dene(async (m) => {
     const o = JSON.parse(m.data);
-    if (o.t === 'canli') return canliOlay(o, ctx);
+    if (o.t === 'canli') { hareketOlay(o); return canliOlay(o, ctx); }
     if (o.t === 'sohbetler') return sohbetYenile();
     if (o.t === 'sinir') { sinirGeldi(o.sinir); return devirYenile(); }
     await yenile();

@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path, { WINDOWS, duz } from './yol.mjs';
+import { yerler, neYapti, yazarMi, gecmisHareket } from './hareket.mjs';
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
@@ -600,13 +601,24 @@ function dokunulan(a, ad, g) {
   const gecer = (s) => { const i = k.indexOf(s); return i >= 0 && !/[\w/.-]/.test(k[i - 1] || ' ') && !/[\w-]/.test(k[i + s.length] || ' '); };
   return [...dosyalar.values()].filter((d) => gecer(d.yol) || gecer(evli(d.yol)) || (d.alan === a.id && !d.hafiza && (gecer(d.rel) || gecer('./' + d.rel)))).map((d) => d.yol).slice(0, 12);
 }
+const sekmeler = new Map();     // oturum -> tarayıcının son açık sitesi
+const sekmeAl = (oturum) => { if (!sekmeler.has(oturum)) { if (sekmeler.size > 200) sekmeler.clear(); sekmeler.set(oturum, new Map()); } return sekmeler.get(oturum); };
+// Son 24 saatte Claude nerelerdeydi: ajan -> hareketler. Her ajanın son üç sohbetinin sonu okunur.
+function sonHareketler() {
+  const out = {}, gun = Date.now() - 864e5;
+  for (const a of alanlar) if (a.id !== GENEL) {
+    const l = kayitlar(a).filter((k) => k.mtime > gun).sort((x, y) => y.mtime - x.mtime).slice(0, 3).flatMap((k) => { try { return gecmisHareket(parcaOku(k.p, Math.max(0, k.boy - 1.5e6), k.boy).toString('utf8')); } catch { return []; } });
+    if (l.length) out[a.id] = l.sort((x, y) => x.z - y.z).slice(-400);
+  }
+  return out;
+}
 function satirIsle(a, oturum, satir) {
   let o; try { o = JSON.parse(satir); } catch { return; }
   if (o.isSidechain || (o.timestamp && Date.now() - Date.parse(o.timestamp) > 20e3)) return;
   const yolla = (e) => bildir({ t: 'canli', alan: a.id, oturum, ...e });
   const arac = (id, ad, g) => {
     if (!id || gorulenArac.has(id)) return; gorulenArac.add(id); if (gorulenArac.size > 5000) gorulenArac.clear();
-    yolla({ e: 'basla', id, ad, yaz: /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(ad), yollar: dokunulan(a, ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
+    yolla({ e: 'basla', id, ad, yaz: yazarMi(ad), yollar: dokunulan(a, ad, g), yerler: yerler(ad, g, sekmeAl(oturum)), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
   const k = kullanim(o); if (k) yolla({ e: 'baglam', token: k.token, pencere: pencere(k.model, k.token, pencereler) });
   if (sinirHatasi(o)) yolla({ e: 'sinir' });
@@ -733,6 +745,7 @@ const YOLLAR = {
     }
     return out;
   },
+  'GET /api/hareket': () => sonHareketler(),
   'GET /api/sohbetler': () => [...sohbetListesi(), ...chatler()].map((s) => (s.baslik ? s : { ...s, baslik: cevir('untitledChat') })),
   'POST /api/kopya-sil': (q, g) => { const a = alanBul(g.alan); for (const k of a ? kopyalar(a) : []) if (k.asil === g.asil) fs.rmSync(k.p); bildir({ t: 'degisti', yollar: [] }); return {}; },
   'POST /api/arsiv': (q, g) => { if (!['defter', 'claude', 'cikar'].includes(g.nerede)) throw hata(400, 'errArchive'); oturumlar.arsivle(g.id, g.nerede); bildir({ t: 'sohbetler' }); return {}; },

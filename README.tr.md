@@ -58,6 +58,8 @@ Claude'a tıkla: küçük sohbet. Dosyanın kenarındaki noktayı Claude'a çek:
 
 Işıklar `~/.claude/projects` altındaki sohbet kayıtlarından gelir, yani uygulama dışında açılan sohbetler de görünür. İpler klasöre aittir, tek sohbete değil. Değişiklik yeni açılan sohbette geçerlidir. Eski sohbet haritadan açılınca kopyası sürer, aslı değişmez.
 
+**Bilgisayar** sekmesi Claude'un o an nerede olduğunu gösterir: solda dosyalar, Terminal ve uygulamalar, sağda X, YouTube, GitHub gibi siteler. Çalıştığı yer yanar, tıklayınca son hareketleri açılır. Son 24 saati kapsar. Tam adres ve komut gösterilmez.
+
 Eski sürümler `~/Library/Application Support/Clue/gecmis` içindedir, dosya başına en çok 100. Yalnız uygulama açıkken olan değişiklikler tutulur.
 
 ## Devret

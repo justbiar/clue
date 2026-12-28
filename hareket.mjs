@@ -1,0 +1,87 @@
+// Claude'un bir aracı nerede kullandığını bulur: site, bağlı uygulama, Terminal, dosyalar.
+// Komut, tam adres ve yazılan metin anahtar içerebilir: buradan yalnız yerin adı ve kısa bir açıklama çıkar.
+const TAKMA = { 'twitter.com': 'x.com', 't.co': 'x.com', 'twimg.com': 'x.com', 'discord.gg': 'discord.com', 'youtu.be': 'youtube.com', 'googlevideo.com': 'youtube.com', 'githubusercontent.com': 'github.com', 'ghcr.io': 'github.com', 'redd.it': 'reddit.com', 'npmjs.org': 'npmjs.com', 'notion.so': 'notion.com', 'notion.site': 'notion.com' };
+const BARINDIRAN = /\.(github\.io|vercel\.app|netlify\.app|pages\.dev|workers\.dev|web\.app|herokuapp\.com)$/;   // burada her alt ad başka bir sitedir
+const IKILI = /^(com?|org|net|gov|edu|ac|gen)$/;
+
+// Adresin sitesi: gist.github.com -> github.com, bbc.co.uk olduğu gibi. Bu bilgisayardaki sayfa için 'yerel', okunamazsa null.
+export function siteBul(adres) {
+  if (typeof adres !== 'string' || !adres.trim()) return null;
+  let u; try { u = new URL(/^[a-z][a-z\d+.-]*:/i.test(adres) && !/^[\w.-]+:\d/.test(adres) ? adres : 'https://' + adres); } catch { return null; }
+  if (u.protocol === 'file:') return 'yerel';
+  if (!/^(https?|wss?):$/.test(u.protocol)) return null;
+  const s = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (/^(localhost|.*\.localhost|.*\.local|0\.0\.0\.0|127\.[\d.]+|10\.[\d.]+|192\.168\.[\d.]+|\[::1?\])$/.test(s)) return 'yerel';
+  if (/^[\d.]+$/.test(s) || s.startsWith('[')) return s;
+  if (!/^[^.]+(\.[^.]+)+$/.test(s)) return null;
+  if (BARINDIRAN.test(s)) return s;
+  const p = s.split('.'), kok = p.slice(p.length > 2 && p.at(-1).length === 2 && IKILI.test(p.at(-2)) ? -3 : -2).join('.');
+  return TAKMA[kok] || kok;
+}
+const siteYeri = (adres) => { const s = siteBul(adres); return s && (s === 'yerel' ? { tur: 'yerel' } : { tur: 'site', ad: s }); };
+
+const AG = /(?:^|[\n;|&(`]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:sudo|nohup|time|timeout\s+\S+)\s+)*(curl|wget|yt-dlp|open|xdg-open|gh|git\s+clone)\b/g;
+function komutSiteleri(komut) {
+  const k = komut.split('<<')[0], ag = new Set([...k.matchAll(AG)].map((m) => m[1].split(/\s/)[0])), l = [];
+  if (ag.delete('gh')) l.push({ tur: 'site', ad: 'github.com' });
+  if (ag.size) for (const [a] of k.matchAll(/https?:\/\/[^\s"'`<>()\\]+/g)) l.push(siteYeri(a));
+  return l;
+}
+const program = (komut) => /^\s*(?:\w+=\S*\s+)*(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*)?([\w./-]+)/.exec(komut)?.[1].split('/').at(-1) || '';
+
+// Claude uygulamasının bağlantıları kayıtta adla değil kimlikle durur. Tanınanlar araç adından bulunur.
+const BAGLANTI = [[/^notion-/, 'Notion'], [/^vidiq_/, 'vidIQ'], [/^(creative|agents|voices)_/, 'ElevenLabs'], [/^(search_threads|get_thread|list_drafts|create_draft|send_message|get_message)$/, 'Gmail'], [/^(create|delete|get|update|respond_to|search|list)_(event|events|calendars)$/, 'Google Calendar'], [/^(read_file_content|download_file_content|search_files|list_recent_files|get_file_metadata)$/, 'Google Drive']];
+const KIMLIK = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
+const IC = /^(ccd_|visualize$|mcp-registry$|scheduled-tasks$|easel$)/;      // Claude uygulamasının kendi işleri
+const TARAYICI = /^(claude[_-]browser|claude-in-chrome)$|chrome|playwright|puppeteer|browser/i;
+const baglantiAdi = (sunucu, arac) => (KIMLIK.test(sunucu) ? BAGLANTI.find(([r]) => r.test(arac))?.[1] || '' : sunucu.replace(/^(plugin|claude_ai)_/, '').replace(/[_-]+/g, ' ').trim());
+
+// sekmeler: tarayıcının son açık sitesi. Tıklama ve okuma adres taşımaz, o yüzden son gidilen site sayılır.
+function tarayici(sunucu, arac, g, sekmeler) {
+  if (arac.endsWith('browser_batch')) return (Array.isArray(g.actions) ? g.actions : []).flatMap((x) => (typeof x?.name === 'string' ? tarayici(sunucu, x.name, x.input || {}, sekmeler) : []));
+  if (/tabs_(context|close|select)|preview_(stop|logs|list)|resize/.test(arac)) return [];
+  const sekme = g.tabId == null ? sunucu : `${sunucu}:${g.tabId}`;
+  let y = /^(back|forward)$/.test(g.url) ? null : siteYeri(g.url) || (arac === 'preview_start' && g.name ? { tur: 'yerel' } : null);
+  if (y) { sekmeler.set(sekme, y); sekmeler.set(sunucu, y); } else y = sekmeler.get(sekme) || sekmeler.get(sunucu) || { tur: 'tarayici' };
+  return [y];
+}
+// 'com.google.Chrome' ve '/Applications/Chrome.app' -> 'Chrome'
+const uygulamaAdi = (a) => { if (typeof a !== 'string') return ''; const s = a.split('/').at(-1).replace(/\.app$/, ''); return (/^[a-z]+(\.[\w-]+){2,}$/.test(s) ? s.split('.').at(-1) : s).slice(0, 40); };
+function yerBul(ad, g, sekmeler) {
+  if (ad === 'Bash' || ad === 'PowerShell') return [{ tur: 'terminal' }, ...komutSiteleri(String(g.command || ''))];
+  if (/^(Read|Edit|Write|MultiEdit|NotebookEdit)$/.test(ad)) return [{ tur: 'dosya' }];
+  if (/^(Grep|Glob|LS)$/.test(ad)) return [{ tur: 'dosyaara' }];
+  if (ad === 'WebFetch') return [siteYeri(g.url)];
+  if (ad === 'WebSearch') return [{ tur: 'arama' }];
+  if (ad === 'Agent' || ad === 'Task') return [{ tur: 'yardimci' }];
+  const m = /^mcp__(.+?)__(.+)$/.exec(ad); if (!m || IC.test(m[1])) return [];
+  if (m[1] === 'terminal') return [{ tur: 'terminal' }];
+  if (m[1] === 'computer-use') return [{ tur: 'uygulama', ad: uygulamaAdi(g.app) }];
+  return TARAYICI.test(m[1]) ? tarayici(m[1], m[2], g, sekmeler) : [{ tur: 'baglanti', ad: baglantiAdi(m[1], m[2]).slice(0, 40) }];
+}
+// Bir araç çağrısının yerleri, en çok altı: [{ tur, ad }]
+export function yerler(ad, g, sekmeler = new Map()) {
+  const l = new Map();
+  for (const y of yerBul(String(ad), g && typeof g === 'object' ? g : {}, sekmeler)) if (y) l.set(y.tur + ':' + (y.ad || ''), { tur: y.tur, ad: y.ad || '' });
+  return [...l.values()].slice(0, 6);
+}
+export function neYapti(ad, g) {
+  const o = g && typeof g === 'object' ? g : {}, yol = o.file_path || o.notebook_path;
+  const m = typeof yol === 'string' ? yol.split(/[\\/]/).at(-1) : o.description || o.action_summary || (ad === 'WebSearch' && o.query) || (/^(Grep|Glob)$/.test(ad) && o.pattern) || (typeof o.command === 'string' && program(o.command)) || '';
+  return String(m).slice(0, 80);
+}
+export const yazarMi = (ad) => /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(ad);
+
+// Kaydın sonundaki satırlardan son hareketler
+export function gecmisHareket(metin, simdi = Date.now(), sure = 864e5) {
+  const sekmeler = new Map(), out = [];
+  for (const s of metin.split('\n')) {
+    if (!s.includes('"tool_use"')) continue;
+    let o; try { o = JSON.parse(s); } catch { continue; }
+    const z = Date.parse(o?.timestamp); if (o?.type !== 'assistant' || o.isSidechain || !(simdi - z < sure)) continue;
+    for (const b of Array.isArray(o.message?.content) ? o.message.content : []) if (b?.type === 'tool_use') {
+      const l = yerler(b.name, b.input, sekmeler); if (l.length) out.push({ id: b.id, z, yerler: l, ne: neYapti(b.name, b.input), yaz: yazarMi(b.name) });
+    }
+  }
+  return out;
+}

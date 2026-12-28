@@ -41,6 +41,8 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | `araclar.mjs` | skills, hooks and MCP servers of an agent, read-only |
 | `public/app.js` | pages, commands, dialogs |
 | `public/canli.js` | live map |
+| `hareket.mjs`, `public/hareket.js` | Computer mode of the map: which site, app or tool Claude is using |
+| `public/logo.js` | logos of known sites, add yours here |
 | `public/sohbet.js`, `public/sohbetler.js` | chat panel, chat list |
 | `public/diller/` | interface text, one file per language |
 | `public/dil.js`, `public/ceviri.js` | picks the language, finds the text |
