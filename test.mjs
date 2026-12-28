@@ -76,7 +76,7 @@ test('baştan, gizli ve geri alma ayar dosyasını bozmaz', async () => {
   assert.equal((await api('gorunurluk', { alan: 'Ajan Bir', p: YALNIZ, durum: 'bastan' })).kod, 200);
   assert.equal(await hal(YALNIZ), 'bastan'); assert.match(oku(REHBER), /@\.\.\/\.\.\/baska\/yalniz\.md/);
   await api('gorunurluk', { alan: 'Ajan Bir', p: YALNIZ, durum: 'gizli' });
-  assert.equal(await hal(YALNIZ), 'gizli'); assert.ok(JSON.parse(oku(AYAR)).permissions.deny.includes(`Read(/${YALNIZ})`));
+  assert.equal(await hal(YALNIZ), 'gizli'); assert.ok(JSON.parse(oku(AYAR)).permissions.deny.includes(okumaYasagi(YALNIZ)));
   await api('gorunurluk', { alan: 'Ajan Bir', p: YALNIZ, durum: 'gerekince' });
   assert.equal(await hal(YALNIZ), 'habersiz'); assert.deepEqual(JSON.parse(oku(AYAR)), once); assert.ok(!fs.existsSync(path.join(T, REHBER)));
   for (const p of [A, GENELK]) { await api('gorunurluk', { alan: 'Ajan Bir', p, durum: 'gerekince' }); assert.notEqual(await hal(p), 'bastan'); await api('gorunurluk', { alan: 'Ajan Bir', p, durum: 'bastan' }); assert.equal(await hal(p), 'bastan'); }
