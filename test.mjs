@@ -7,7 +7,7 @@ import path from 'node:path';
 import v8 from 'node:v8';
 import { spawn } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
-import { tokenTahmini } from './cekirdek.mjs';
+import { tokenTahmini, baglantilariBul } from './cekirdek.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 
 const T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-')));
@@ -49,6 +49,20 @@ test('görünürlük doğru hesaplanır', async () => {
   const b = (await api('durum')).j.dosyalar.find((d) => d.yol === A).baglar;
   assert.deepEqual(b.filter((l) => l.kirik).map((l) => l.ref), ['kurallar/yok.md']);
   assert.ok(!b.some((l) => l.ref.includes('kod-icinde')));
+});
+test('code fences close only on a matching fence with no trailing text', () => {
+  const cases = [
+    '```md\n```not a closing fence\n@inside.md\n```\n@outside.md',
+    '~~~md\n~~~~ trailing text\n@inside.md\n~~~~\n@outside.md',
+    '````\n```\n@inside.md\n`````\n@outside.md',
+    '~~~\r\n```\r\n@inside.md\r\n~~~\r\n@outside.md',
+  ];
+  for (const text of cases) {
+    const refs = baglantilariBul(text);
+    assert.deepEqual(refs.map((l) => l.ref), ['outside.md']);
+    assert.equal(text.slice(refs[0].bas, refs[0].son), 'outside.md');
+  }
+  assert.deepEqual(baglantilariBul('```md\n@inside.md'), []);
 });
 test('token tahmini karakter sayısından hesaplanır ve dosyayla birlikte gelir', async () => {
   assert.deepEqual(['', 'abcd', 'abcde', 'şğıü', '🎬🎬🎬🎬'].map(tokenTahmini), [0, 1, 2, 1, 1]);

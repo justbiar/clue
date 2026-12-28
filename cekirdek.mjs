@@ -6,8 +6,22 @@ const YER_TUTUCU = /[<>*{}…]|YYYY|XX/;
 
 function kodBloklari(text) {
   const out = [];
-  const re = /^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1?[ \t]*\2[^\n]*$|(?![\s\S]))/gm;
-  for (let m; (m = re.exec(text)); ) { out.push([m.index, m.index + m[0].length]); if (!m[0]) re.lastIndex++; }
+  let acik = null, bas = 0;
+  for (const satir of text.split('\n')) {
+    const m = /^[ \t]*(`{3,}|~{3,})([^\n]*)$/.exec(satir);
+    if (m) {
+      const [, isaret, kalan] = m;
+      if (!acik) {
+        // Backtick fences cannot have backticks in their info string.
+        if (isaret[0] !== '`' || !kalan.includes('`')) acik = { bas, isaret };
+      } else if (isaret[0] === acik.isaret[0] && isaret.length >= acik.isaret.length && /^[ \t\r]*$/.test(kalan)) {
+        out.push([acik.bas, bas + satir.length]);
+        acik = null;
+      }
+    }
+    bas += satir.length + 1;
+  }
+  if (acik) out.push([acik.bas, text.length]);
   return out;
 }
 
