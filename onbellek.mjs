@@ -1,7 +1,7 @@
 // Claude uygulamasındaki normal sohbetler. Bunlar Claude'un sunucusunda durur, uygulama yalnız son listeyi bu bilgisayarda saklar.
 // O kopya okunur: ad, tarih, yıldız, proje. Belgelenmemiş iç biçimdir, Claude güncellenince okunamaz hâle gelebilir. O zaman liste boş kalır.
 import fs from 'node:fs';
-import path from 'node:path';
+import path from './yol.mjs';
 import v8 from 'node:v8';
 
 function snappyAc(b) {

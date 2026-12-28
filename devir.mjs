@@ -1,7 +1,7 @@
 // Devir: Claude'un sohbetini başka bir araca (ChatGPT için Codex, Gemini için Antigravity veya Gemini CLI) taşır.
 // Burada yalnız okuma ve çeviri var. Süreci server.mjs başlatır.
 import fs from 'node:fs';
-import path from 'node:path';
+import path from './yol.mjs';
 
 // ---------- bağlam: sohbet ne kadar dolu ----------
 // Claude Code belgesi: Fable, Opus 4.7+, Sonnet 5+ ve Haiku 5.5 1M pencereyle açılır, eskiler 200K. Claude'un kendi bildirdiği değer varsa o geçer.
@@ -111,13 +111,6 @@ export const ARACLAR = {
   },
 };
 export const HEDEFLER = { codex: { ad: 'ChatGPT', araclar: ['codex'] }, gemini: { ad: 'Gemini', araclar: ['agy', 'gemini'] } };
-
-// Komutu bilinen yerlerde arar: Mac uygulaması kabuğun PATH'ini görmez
-export function komutBul(ev, tek) {
-  const alt = (p) => { try { return fs.readdirSync(p); } catch { return []; } }, nvm = path.join(ev, '.nvm/versions/node');
-  const yerler = tek ? [tek] : [path.join(ev, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', path.join(ev, '.npm-global/bin'), path.join(ev, '.bun/bin'), ...alt(nvm).sort().reverse().map((v) => path.join(nvm, v, 'bin'))];
-  return (ad) => yerler.map((y) => path.join(y, ad)).find((p) => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } }) || null;
-}
 
 // ---------- sınır ----------
 // Claude her yanıtta 5 saatlik ve haftalık pencerenin ne kadarının kullanıldığını bildirir. En dolu olan esas alınır.

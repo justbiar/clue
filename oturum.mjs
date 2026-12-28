@@ -1,6 +1,6 @@
 // Claude uygulamasındaki Code sohbetleri: liste, sabitleme ve arşiv. Uygulamanın kendi kayıtları yalnız okunur.
 import fs from 'node:fs';
-import path from 'node:path';
+import path, { duz } from './yol.mjs';
 
 const json = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
 const alt = (p) => { try { return fs.readdirSync(p); } catch { return []; } };
@@ -20,7 +20,7 @@ export function oturumDefteri({ masaustu, projeler, veri, hata }) {
       let e = bellek.get(p);
       if (!e || e.m !== m) {
         const j = json(p); if (!j?.sessionId) { if (e) out.push(e.k); continue; }   // yazılırken yakalandıysa eskisi kalır
-        e = { m, k: { id: j.sessionId, cli: j.cliSessionId || null, baslik: j.title || '', cwd: j.originCwd || j.cwd || '', sabit: !!j.isStarred, claudeArsiv: !!j.isArchived || j.archivedInTerminalAtMs !== undefined, mtime: j.lastActivityAt || j.createdAt || 0, hesap: h + '/' + o } };
+        e = { m, k: { id: j.sessionId, cli: j.cliSessionId || null, baslik: j.title || '', cwd: duz(j.originCwd || j.cwd || ''), sabit: !!j.isStarred, claudeArsiv: !!j.isArchived || j.archivedInTerminalAtMs !== undefined, mtime: j.lastActivityAt || j.createdAt || 0, hesap: h + '/' + o } };
         bellek.set(p, e);
       }
       out.push(e.k);

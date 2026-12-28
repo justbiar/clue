@@ -12,9 +12,20 @@
 
 </div>
 
-Masaüstündeki MD dosyalarını tek yerden gösterir, düzenletir, birbirine bağlar ve Claude'un neyi göreceğini yönetir.
+MD dosyalarını tek yerden gösterir, düzenletir, birbirine bağlar ve Claude'un neyi göreceğini yönetir.
 
 ## Kur
+
+Tek komutla, tarayıcıda (macOS, Linux ve Windows). [Node.js 22+](https://nodejs.org) ve git gerekir:
+
+```bash
+npx github:justbiar/clue           # bulunduğun klasör
+npx github:justbiar/clue ~/code    # bir klasördeki bütün projeler
+```
+
+Linux ve Windows desteği yeni. Sorun görürsen [issue aç](https://github.com/justbiar/clue/issues).
+
+### Mac uygulaması
 
 macOS 13+, [Node.js 22+](https://nodejs.org) ve [Claude Code](https://code.claude.com/docs) gerekir. Uygulamayı derlemek için `xcode-select --install`.
 
@@ -24,7 +35,7 @@ cd clue
 ./mac/kur.sh
 ```
 
-`Clue.app`, `~/Applications` içine kurulur ve indirdiğin klasörden çalışır. Klasör taşınırsa yeniden kur. Uygulamasız: `node server.mjs`, sonra <http://localhost:8791>.
+`Clue.app`, `~/Applications` içine kurulur ve indirdiğin klasörden çalışır. Klasör taşınırsa yeniden kur.
 
 Arayüz Türkçe ve İngilizce. Sistem dilini izler, Genel bakış sayfasının sağ üstünden değişir.
 
@@ -32,7 +43,7 @@ Kısayollar: ⌘K ara, ⌘N yeni dosya, ⌘1 genel bakış, ⌘2 harita, ⌘[ ge
 
 ## Nasıl çalışır
 
-Masaüstünde içinde MD olan her klasör bir ajandır. Dosyalar kopyalanmaz, yerlerinde düzenlenir.
+İçinde MD olan her klasör bir ajandır. Dosyalar kopyalanmaz, yerlerinde düzenlenir.
 
 | Seçenek | Ne yazar |
 |---|---|

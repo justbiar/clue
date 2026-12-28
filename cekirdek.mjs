@@ -1,5 +1,5 @@
 // Dosya sistemine dokunmayan mantık: bağlantı bulma, yol çözme, ajan görünürlüğü.
-import path from 'node:path';
+import path, { WINDOWS } from './yol.mjs';
 
 export const sluglastir = (p) => p.replace(/[^a-zA-Z0-9]/g, '-');
 const YER_TUTUCU = /[<>*{}…]|YYYY|XX/;
@@ -70,7 +70,7 @@ export function coz(ref, tur, dosya, ctx) {
   }
   if (YER_TUTUCU.test(ham)) return { hedef: null, kirik: false };
   if (ham.startsWith('~/')) return sonuc(path.join(ctx.ev, ham.slice(2)), 'ev');
-  if (ham.startsWith('/')) return sonuc(ham, 'mutlak');
+  if (path.isAbsolute(ham)) return sonuc(path.normalize(ham), 'mutlak');
   const goreli = path.resolve(path.dirname(dosya), ham);
   if (ctx.var(goreli)) return { hedef: goreli, bicim: 'goreli' };
   if (tur === 'ice') return { hedef: null, kirik: true };
@@ -113,15 +113,17 @@ export function desenRegex(p) {
     else if (p[i] === '?') s += '[^/]';
     else s += p[i].replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }
-  return new RegExp('^' + s + '(?:/.*)?$');
+  return new RegExp('^' + s + '(?:/.*)?$', WINDOWS ? 'i' : '');
 }
 
+// Claude Code izin kurallarında C:/klasor yolunu /c/klasor diye yazar.
+export const okumaYasagi = (p) => `Read(/${p.replace(/^([a-z]):\//i, (_, s) => `/${s.toLowerCase()}/`)})`;
 // "Read(//mutlak/yol)" biçimindeki kuralı mutlak desene çevirir.
 export function okumaKurali(kural, ayarKlasoru, kok, ev) {
   const m = /^Read\((.+)\)$/.exec(kural);
   if (!m) return null;
   const p = m[1];
-  if (p.startsWith('//')) return desenRegex(p.slice(1));
+  if (p.startsWith('//')) return desenRegex(WINDOWS ? p.slice(1).replace(/^\/([a-z])\//i, '$1:/') : p.slice(1));
   if (p.startsWith('~/')) return desenRegex(path.join(ev, p.slice(2)));
   if (p.startsWith('/')) return desenRegex(path.join(ayarKlasoru, p));
   const q = p.replace(/^\.\//, '');
@@ -132,7 +134,7 @@ export function okumaKurali(kural, ayarKlasoru, kok, ev) {
 export const tokenTahmini = (text) => Math.ceil([...text].length / 4);
 
 export function basligiBul(text, yol) {
-  const g = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
+  const g = text.replace(/^---\r?\n[\s\S]*?\n---\r?\n?/, '');
   const m = /^#\s+(.+)$/m.exec(g);
   return m ? m[1].replace(/[`*_]/g, '').trim() : path.basename(yol, '.md');
 }

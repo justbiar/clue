@@ -11,7 +11,7 @@ npm test
 node server.mjs
 ```
 
-There is nothing to install: Clue has no npm dependencies. You need Node.js 22+ and macOS.
+There is nothing to install: Clue has no npm dependencies. You need Node.js 22+ on macOS, Linux or Windows. The tests run on all three for every pull request.
 
 `npm test` works in a temporary folder and never touches your real files. To try the app on sample data instead of your own Desktop, point it somewhere else:
 
@@ -23,7 +23,7 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | Variable | Meaning | Default |
 |---|---|---|
 | `DEFTER_KOK` | folder that is scanned for agents | `~/Desktop` |
-| `DEFTER_VERI` | history and settings | `~/Library/Application Support/Clue` |
+| `DEFTER_VERI` | history and settings | see `VERI_YERI` in `sistem.mjs` |
 | `DEFTER_CLAUDE_DIR` | Claude Code folder | `~/.claude` |
 | `DEFTER_PORT` | port | `8791` |
 
@@ -33,6 +33,9 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 |---|---|
 | `server.mjs` | files, history, live watching, chat through `claude -p` |
 | `cekirdek.mjs` | finds links, works out what each agent sees |
+| `bin/clue.mjs` | the `npx` command: folder, free port, browser |
+| `yol.mjs` | use this instead of `node:path`, so paths have `/` on Windows too |
+| `sistem.mjs` | what differs per system: folders, Trash, opening links, starting commands |
 | `devir.mjs` | hands a chat and its files to Codex or Gemini |
 | `oturum.mjs`, `onbellek.mjs` | Code sessions and normal chats from the Claude app |
 | `araclar.mjs` | skills, hooks and MCP servers of an agent, read-only |

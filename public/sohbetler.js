@@ -58,16 +58,17 @@ const tasi = dene(async (ctx, s, alan) => {
 function yeniKlasor(ctx, s) {
   const ad = h('input', { type: 'text', value: s.alan ? '' : (s.klasor || '').trim(), placeholder: cevir('folderExample') });
   const w = ctx.pencere('', h('form.ic', { onsubmit: dene(async (e) => { e.preventDefault(); const r = await api('yeni-klasor', { ad: ad.value }); w.close(); await ctx.yenile(); await tasi(ctx, s, r.alan); }) },
-    h('h2', cevir('newFolder')), h('p', cevir('newFolderText')), h('label', cevir('name'), ad),
+    h('h2', cevir('newFolder')), h('p', cevir('newFolderText', { folder: ctx.D().sistem.kok })), h('label', cevir('name'), ad),
     h('div.alt_', h('button.dugme', { type: 'button', onclick: () => w.close() }, cevir('cancel')), h('button.dugme.ana', cevir('createAndMove')))));
   ad.focus(); ad.select();
 }
 const tasiAc = (ctx, e, s) => menuAc(e, [s.tasindi && ['gecmis', cevir('backToOwnFolder'), s.tasindi, () => tasi(ctx, s, null)],
-  ...ctx.ajanlar().filter((a) => a.id !== s.alan).map((a) => ['klasor', a.ad, null, () => tasi(ctx, s, a.id)]), ['yeni', cevir('newFolderDots'), cevir('createsOnDesktop'), () => yeniKlasor(ctx, s)]]);
+  ...ctx.ajanlar().filter((a) => a.id !== s.alan).map((a) => ['klasor', a.ad, null, () => tasi(ctx, s, a.id)]), !ctx.D().sistem.tek && ['yeni', cevir('newFolderDots'), cevir('createsInFolder', { folder: ctx.D().sistem.kok }), () => yeniKlasor(ctx, s)]]);
 export function sohbetMenu(ctx, e, s) {
   const yer = { type: 'contextmenu', clientX: e.clientX || 80, clientY: e.clientY || 120, preventDefault() {}, stopPropagation() {} };
-  if (s.chat) return menuAc(e, [['disari', cevir('openInClaude'), null, () => claudedaAc(s)]]);
-  menuAc(e, [!s.terminal && !s.baskaHesap && ['disari', cevir('openInClaude'), null, () => claudedaAc(s)], s.alan && s.cli && ['sohbet', cevir('continueCopy'), cevir('originalUntouched'), () => ctx.devamEt(s)], !s.baskaHesap && ['tasi', cevir('moveToFolder'), null, () => tasiAc(ctx, yer, s)], ...(s.terminal || s.baskaHesap ? [] : arsivOgeleri(s))]);
+  const uygulama = ctx.D().sistem.claude;
+  if (s.chat) return uygulama && menuAc(e, [['disari', cevir('openInClaude'), null, () => claudedaAc(s)]]);
+  menuAc(e, [uygulama && !s.terminal && !s.baskaHesap && ['disari', cevir('openInClaude'), null, () => claudedaAc(s)], s.alan && s.cli && ['sohbet', cevir('continueCopy'), cevir('originalUntouched'), () => ctx.devamEt(s)], !s.baskaHesap && ['tasi', cevir('moveToFolder'), null, () => tasiAc(ctx, yer, s)], ...(s.terminal || s.baskaHesap ? [] : arsivOgeleri(s))]);
 }
 
 const GUN = 864e5;

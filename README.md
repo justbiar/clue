@@ -6,11 +6,15 @@
 
 **See what your Claude agents know. Then change it.**
 
-A Mac app that puts every Markdown file your agents read on one live map.
+One live map of every Markdown file your agents read. On macOS, Linux and Windows.
+
+```bash
+npx github:justbiar/clue
+```
 
 [![Tests](https://github.com/justbiar/clue/actions/workflows/test.yml/badge.svg)](https://github.com/justbiar/clue/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f0a030.svg)](LICENSE)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-23273a.svg)
+![macOS, Linux, Windows](https://img.shields.io/badge/macOS%20%7C%20Linux%20%7C%20Windows-23273a.svg)
 ![Zero dependencies](https://img.shields.io/badge/npm_dependencies-0-23273a.svg)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-4caf7d.svg)](CONTRIBUTING.md)
 
@@ -34,7 +38,7 @@ Clue shows all three and lets you change the answer by dragging a file. The name
 
 ### See what is where
 
-Every folder on your Desktop that contains Markdown is an agent. The Overview shows what each one loads, and points out trouble: agents that start without rules, broken links, files over the line limit you set.
+Every folder that contains Markdown is an agent. The Overview shows what each one loads, and points out trouble: agents that start without rules, broken links, files over the line limit you set.
 
 <img src="docs/overview.webp" width="100%" alt="Overview page: four agents, each with a bar of always loaded, read when needed and not mentioned files">
 
@@ -86,7 +90,22 @@ Your Claude chats and Code sessions in one list. Search, archive, move a session
 
 ## Install
 
-You need macOS 13 or later, [Node.js 22+](https://nodejs.org), [Claude Code](https://code.claude.com/docs) and the Xcode command line tools (`xcode-select --install`).
+### Try it in the browser
+
+Works on macOS, Linux and Windows. You need [Node.js 22+](https://nodejs.org) and git.
+
+```bash
+npx github:justbiar/clue           # the folder you are in
+npx github:justbiar/clue ~/code    # every project in a folder
+```
+
+Your browser opens with the map. Stop it with <kbd>Ctrl</kbd> <kbd>C</kbd>. Add `--help` to see the options. Chatting with Claude inside Clue also needs [Claude Code](https://code.claude.com/docs).
+
+Linux and Windows support is new. If something looks wrong, please [open an issue](https://github.com/justbiar/clue/issues). On Linux, deleting a file needs `gio` or `trash-cli`.
+
+### Mac app
+
+For a window of its own that shows the folders on your Desktop. You need macOS 13 or later, Node.js 22+, Claude Code and the Xcode command line tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/justbiar/clue.git
@@ -96,11 +115,11 @@ cd clue
 
 This builds `Clue.app` into `~/Applications` and puts a shortcut on your Desktop. The app runs from the cloned folder, so keep it. If you move the folder, run the script again.
 
-**No build, just the browser:** run `node server.mjs` and open <http://localhost:8791>.
-
 **Update:** run `git pull` and `./mac/kur.sh`, then quit Clue and open it again.
 
 ### Shortcuts
+
+In the browser on Linux and Windows, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. Overview / Map, the sidebar and Ask Claude have shortcuts in the Mac app only.
 
 | Keys | Action |
 |---|---|
@@ -129,12 +148,12 @@ Good to know:
 - **Hidden is not a safe.** If Claude searches a whole folder with a terminal command, it may still see parts of a hidden file. Do not keep passwords in Markdown.
 - Token counts are a rough estimate (characters divided by four).
 
-Under the hood: plain Node.js on the server, plain ES modules in the page, a thin Swift window around them. The code map is in [CONTRIBUTING.md](CONTRIBUTING.md).
+Under the hood: plain Node.js on the server, plain ES modules in the page, and on the Mac a thin Swift window around them. The code map is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy
 
 - The server listens on `127.0.0.1` only. There is no account and no telemetry.
-- Your files stay in place. History and settings live in `~/Library/Application Support/Clue`.
+- Your files stay in place. History and settings live in `~/Library/Application Support/Clue` on macOS, `~/.local/share/clue` on Linux and `%APPDATA%\Clue` on Windows.
 - The chat panel runs your own `claude` command, so those messages go to Anthropic like any Claude Code session.
 - A hand off sends the text you see in the preview, with the chat and the files you picked, to OpenAI or Google, through your own account there. Common key formats are blanked out first, but check for private details. Hidden files are left out, and the other tool is told not to open them.
 - Chat lists come from files the Claude desktop app keeps on your Mac. Clue only reads them. "Archive in Claude too" adds a small marker next to the transcript.

@@ -1,7 +1,7 @@
 // Ajanın skill, hook ve MCP sunucuları. Yalnız okunur.
 // Komut, adres, başlık ve ortam değişkenleri anahtar içerebilir: buradan yalnız ad, tür ve yer çıkar.
 import fs from 'node:fs';
-import path from 'node:path';
+import path from './yol.mjs';
 
 const json = (p) => { try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
 const nesne = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
@@ -30,6 +30,6 @@ export function araclar({ kok, claude, claudeJson }) {
   return {
     skill: [...skiller(path.join(kok, '.claude/skills'), 'proje'), ...skiller(path.join(claude, 'skills'), 'genel')],
     hook: [...hooklar(json(path.join(kok, '.claude/settings.json')), 'proje'), ...hooklar(json(path.join(kok, '.claude/settings.local.json')), 'yerel'), ...hooklar(json(path.join(claude, 'settings.json')), 'genel')],
-    mcp: [...sunucular(json(path.join(kok, '.mcp.json')).mcpServers, 'proje'), ...sunucular(nesne(nesne(kayit.projects)[kok]).mcpServers, 'yerel'), ...sunucular(kayit.mcpServers, 'genel')],
+    mcp: [...sunucular(json(path.join(kok, '.mcp.json')).mcpServers, 'proje'), ...sunucular(nesne(nesne(kayit.projects)[kok] || nesne(kayit.projects)[kok.replace(/\//g, '\\')]).mcpServers, 'yerel'), ...sunucular(kayit.mcpServers, 'genel')],
   };
 }

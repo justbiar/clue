@@ -2,30 +2,30 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import path from 'node:path';
-import os from 'node:os';
+import path, { WINDOWS, duz } from './yol.mjs';
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { spawn, execFile } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, desenRegex, sluglastir } from './cekirdek.mjs';
+import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, okumaYasagi, desenRegex, sluglastir } from './cekirdek.mjs';
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
 import { araclar } from './araclar.mjs';
-import { ARACLAR, HEDEFLER, komutBul, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
+import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
+import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
 import { cevirici } from './public/ceviri.js';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
-const EV = os.homedir();
 const PORT = Number(process.env.DEFTER_PORT || 8791);
-const VERI = process.env.DEFTER_VERI || path.join(EV, 'Library/Application Support/Clue');
-const TARANAN = process.env.DEFTER_KOK || path.join(EV, 'Desktop');
-const CLAUDE = process.env.DEFTER_CLAUDE_DIR || path.join(EV, '.claude');
+const VERI = duz(process.env.DEFTER_VERI) || VERI_YERI;
+const TARANAN = duz(process.env.DEFTER_KOK) || path.join(EV, 'Desktop');
+const TEK = !!process.env.DEFTER_TEK;   // taranan klasörün kendisi bir projedir
+const CLAUDE = duz(process.env.DEFTER_CLAUDE_DIR) || path.join(EV, '.claude');
 const CLAUDE_JSON = process.env.DEFTER_CLAUDE_DIR ? path.join(CLAUDE, '.claude.json') : path.join(EV, '.claude.json');
 const PROJELER = process.env.DEFTER_PROJELER || path.join(CLAUDE, 'projects');
-const MASAUSTU = process.env.DEFTER_MASAUSTU || path.join(EV, 'Library/Application Support/Claude/claude-code-sessions');
-const ONBELLEK = process.env.DEFTER_ONBELLEK || path.join(EV, 'Library/Application Support/Claude/IndexedDB/https_claude.ai_0.indexeddb.blob');
-const komut = komutBul(EV, process.env.DEFTER_BIN);
+const MASAUSTU = process.env.DEFTER_MASAUSTU || path.join(CLAUDE_UYGULAMASI, 'claude-code-sessions');
+const ONBELLEK = process.env.DEFTER_ONBELLEK || path.join(CLAUDE_UYGULAMASI, 'IndexedDB/https_claude.ai_0.indexeddb.blob');
+const komut = komutBul(process.env.DEFTER_BIN);
 const claudeBin = () => komut('claude') || (process.env.DEFTER_BIN ? path.join(process.env.DEFTER_BIN, 'claude') : 'claude');   // testte gerçek Claude asla açılmaz
 const ANAHTAR = crypto.randomBytes(24).toString('hex');
 const ATLA = new Set(['node_modules', 'venv', 'dist', 'build', 'target', '__pycache__', 'site-packages', 'Pods']);
@@ -77,12 +77,13 @@ function dosyaOku(p, alan, rel, hafiza) {
 }
 
 function alanlariBul() {
-  const liste = [];
-  for (const g of fs.readdirSync(TARANAN, { withFileTypes: true })) {
+  const liste = [], ekle = (kok) => { const ad = path.basename(kok); liste.push({ id: ad, ad, kok, hafiza: path.join(CLAUDE, 'projects', sluglastir(kok), 'memory') }); };
+  if (TEK) ekle(TARANAN);
+  else for (const g of fs.readdirSync(TARANAN, { withFileTypes: true })) {
     if (!g.isDirectory() || g.name.startsWith('.') || g.name.endsWith('.app')) continue;
     const kok = path.join(TARANAN, g.name);
     if (kok === BURASI) continue;
-    liste.push({ id: g.name, ad: g.name, kok, hafiza: path.join(CLAUDE, 'projects', sluglastir(kok), 'memory') });
+    ekle(kok);
   }
   liste.push({ id: GENEL, ad: '', kok: CLAUDE, hafiza: null });
   return liste;
@@ -94,7 +95,7 @@ function tara() {
     const once = dosyalar.size;
     const ekle = (p, rel, hafiza = false) => { const d = dosyaOku(p, a, rel, hafiza); if (d) dosyalar.set(p, d); };
     if (a.id === GENEL) {
-      for (const ad of fs.readdirSync(a.kok)) if (ad.endsWith('.md')) ekle(path.join(a.kok, ad), ad);
+      for (const ad of fs.existsSync(a.kok) ? fs.readdirSync(a.kok) : []) if (ad.endsWith('.md')) ekle(path.join(a.kok, ad), ad);
       for (const alt of ['rules', 'agents', 'commands']) gez(path.join(a.kok, alt), (p) => ekle(p, path.relative(a.kok, p)));
     } else {
       gez(a.kok, (p) => { const rel = path.relative(a.kok, p); if (rel !== UYGULAMA_DOSYASI && !rel.startsWith(ORTAK_KLASOR + '/')) ekle(p, rel); });
@@ -110,7 +111,7 @@ function baglariKur() {
   adDizini = new Map();
   for (const d of dosyalar.values()) {
     const adlar = new Set([path.basename(d.yol, '.md')]);
-    const n = /^---\n[\s\S]*?^name:\s*["']?([^\n"']+)/m.exec(d.metin);
+    const n = /^---\r?\n[\s\S]*?^name:\s*["']?([^\r\n"']+)/m.exec(d.metin);
     if (n && d.hafiza) adlar.add(n[1].trim());
     for (const ad of adlar) { const k = d.alan + '\0' + ad; if (!adDizini.has(k)) adDizini.set(k, []); adDizini.get(k).push(d.yol); }
   }
@@ -172,7 +173,7 @@ function ayarlar(a) {
   }
   return { gizliMi: (p) => yasak.some((r) => r.test(p)), haricMi: (p) => haric.some((r) => r.test(p)) };
 }
-const kosullu = (d) => /^---\n[\s\S]*?^paths:/m.test(d.metin.split('\n---')[0] + '\n');
+const kosullu = (d) => /^---\r?\n[\s\S]*?^paths:/m.test(d.metin.split('\n---')[0] + '\n');
 const rehberYolu = (a) => path.join(a.kok, UYGULAMA_DOSYASI);
 function icRehber(a) {
   const m = oku(rehberYolu(a));
@@ -251,7 +252,7 @@ function gorunurluk(a, p, istenen) {
   const ham = oku(ap);
   let j;
   try { j = JSON.parse(ham || '{}'); } catch { throw hata(409, 'errBrokenJson', null, { path: ap }); }
-  const yasak = `Read(/${p})`;
+  const yasak = okumaYasagi(p);
   const deny = (j.permissions?.deny || []).filter((x) => x !== yasak);
   const haric = (j.claudeMdExcludes || []).filter((x) => x !== p);
   const rehber = rehberOku(a).filter((x) => x !== p);
@@ -299,6 +300,7 @@ function sinirlar() {
 const disari = (d) => ({ yol: d.yol, alan: d.alan, rel: d.rel, hafiza: d.hafiza, baslik: d.baslik, satir: d.satir, token: d.token, mtime: d.mtime,
   baglar: d.baglar.filter((l) => l.hedef || l.kirik).map((l) => ({ ref: l.ref, tur: l.tur, hedef: l.hedef, kirik: !!l.kirik })) });
 const durum = () => ({
+  sistem: { kok: path.basename(TARANAN), tek: TEK, claude: MAC || WINDOWS },
   alanlar: alanlar.map((a) => ({ id: a.id, ad: a.id === GENEL ? cevir('allAgents') : a.ad, kok: a.kok })),
   dosyalar: [...dosyalar.values()].map(disari),
   ajanlar: Object.fromEntries(alanlar.map((a) => [a.id, ajan(a)])),
@@ -318,7 +320,7 @@ function yeniYol(a, rel) {
   if (!p.startsWith(a.kok + '/') || rel.split('/').some((x) => x === '..' || ATLA.has(x) || x === '.git')) throw hata(400, 'errPathNotAllowed');
   let ust = path.dirname(p);
   while (!fs.existsSync(ust)) ust = path.dirname(ust);
-  if (!(fs.realpathSync(ust) + '/').startsWith(fs.realpathSync(a.kok) + '/')) throw hata(400, 'errPathOutside');
+  if (!(duz(fs.realpathSync(ust)) + '/').startsWith(duz(fs.realpathSync(a.kok)) + '/')) throw hata(400, 'errPathOutside');
   if (fs.existsSync(p)) throw hata(409, 'errFileExists');
   return p;
 }
@@ -353,10 +355,10 @@ function tasi(p, rel) {
   for (const x of alanlar) {
     const ap = path.join(x.kok, '.claude/settings.local.json');
     const ham = x.id === GENEL ? null : oku(ap);
-    if (!ham || !ham.includes(p)) continue;
+    if (!ham || (!ham.includes(p) && !ham.includes(okumaYasagi(p)))) continue;
     try {
       const j = JSON.parse(ham);
-      if (j.permissions?.deny) j.permissions.deny = j.permissions.deny.map((q) => (q === `Read(/${p})` ? `Read(/${y})` : q));
+      if (j.permissions?.deny) j.permissions.deny = j.permissions.deny.map((q) => (q === okumaYasagi(p) ? okumaYasagi(y) : q));
       if (j.claudeMdExcludes) j.claudeMdExcludes = j.claudeMdExcludes.map((q) => (q === p ? y : q));
       fs.writeFileSync(ap, JSON.stringify(j, null, 2) + '\n');
     } catch {}
@@ -424,9 +426,8 @@ function sohbet(req, res, g) {
   claudeKos({ a, g, mesaj: geri + mesaj, mod, yolla, is, son, oto, devret: (kaynak) => devret(oto, kaynak, devirMetni(a, kaynak, mesaj), true) });
 }
 function surecKos(is, bin, arg, a, girdi, isle, kapandi) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|DEFTER)/.test(k)));
-  env.PATH = [path.dirname(bin), path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':');
-  const c = spawn(bin, arg, { cwd: a.kok, env }); is.surec = c;
+  let c; try { c = baslat(bin, arg, { cwd: a.kok, env: altOrtam(bin) }); } catch (e) { return kapandi(-1, e.message); }
+  is.surec = c;
   let kalan = '', err = '', bitti = false;
   const satir = (s) => { let o; try { o = JSON.parse(s); } catch { return; } if (o && typeof o === 'object') isle(o); };
   const kapan = (...x) => { if (!bitti) { bitti = true; kapandi(...x); } };
@@ -501,7 +502,7 @@ function baglamBilgisi(a, oturum) {
 }
 // Antigravity başka modellerle de çalışır, burada Gemini istendi. Her ailenin kotası ayrıdır: her aileden bir model, sırayla denenir.
 let agyModelleri;
-const agyModelBul = (bin) => (agyModelleri ??= new Promise((ok) => execFile(bin, ['models'], { timeout: 20e3 }, (e, c) => {
+const agyModelBul = (bin) => (agyModelleri ??= new Promise((ok) => execFile(...komutCoz(bin, ['models']), { timeout: 20e3 }, (e, c) => {
   const l = [...(c || '').matchAll(/^(gemini-\S+)-medium\b/gm)].map((x) => x[0]); if (!l.length) agyModelleri = null;
   ok(l.length ? l : [null]);
 }).stdin.end()));
@@ -557,7 +558,7 @@ function degisti(p) {
   }, 200);
 }
 function izle() {
-  const kur = (dir, recursive, suz) => { try { fs.watch(dir, { recursive }, (_, f) => { if (f && (!suz || suz(f))) degisti(path.join(dir, f)); }).on('error', () => {}); } catch {} };
+  const kur = (dir, recursive, suz) => { try { fs.watch(dir, { recursive }, (_, f) => { if (f && (!suz || suz(duz(f)))) degisti(path.join(dir, f)); }).on('error', () => {}); } catch {} };
   kur(TARANAN, true);
   kur(CLAUDE, false, (f) => /\.(md|json)$/.test(f));
   for (const alt of ['rules', 'agents', 'commands']) kur(path.join(CLAUDE, alt), true);
@@ -635,8 +636,8 @@ function kayitOku(a, p) {
 function sohbetleriIzle() {
   for (const a of alanlar) if (a.id !== GENEL) for (const k of kayitlar(a)) konumlar.set(k.p, k.boy);
   try {
-    fs.watch(PROJELER, { recursive: true }, (_, f) => {
-      const m = f && /^([^/]+)\/([^/]+\.jsonl)$/.exec(f); if (!m) return;
+    fs.watch(PROJELER, { recursive: true }, (_, ham) => {
+      const f = duz(ham), m = f && /^([^/]+)\/([^/]+\.jsonl)$/.exec(f); if (!m) return;
       const a = slugAlan().get(m[1]); if (!a || bekleyenKayit.has(f)) return;
       bekleyenKayit.set(f, setTimeout(() => { bekleyenKayit.delete(f); try { kayitOku(a, path.join(PROJELER, f)); } catch (e) { console.error(e.message); } }, 40));
     }).on('error', () => {});
@@ -679,11 +680,12 @@ const YOLLAR = {
   },
   // Yeni ajan: masaüstünde klasör + AGENTS.md. Klasör var ama içinde MD yoksa yalnız dosya eklenir.
   'POST /api/yeni-klasor': (q, g) => {
+    if (TEK) throw hata(400, 'errPathNotAllowed');
     const ad = typeof g.ad === 'string' ? g.ad.trim() : '', kok = path.join(TARANAN, ad);
     if (!ad || ad.length > 100 || /[\/\\:\0]/.test(ad) || ad.startsWith('.') || ad.endsWith('.app') || ad === GENEL || kok === BURASI) throw hata(400, 'errFolderName');
     if (alanlar.some((a) => a.id.toLowerCase() === ad.toLowerCase())) throw hata(409, 'errFolderExists');
     const st = fs.lstatSync(kok, { throwIfNoEntry: false });
-    if (st && !st.isDirectory()) throw hata(409, 'errDesktopTaken');
+    if (st && !st.isDirectory()) throw hata(409, 'errNameTaken', null, { folder: path.basename(TARANAN) });
     fs.mkdirSync(kok, { recursive: true });
     const p = path.join(kok, 'AGENTS.md');
     if (!fs.existsSync(p)) fs.writeFileSync(p, `# ${ad}\n`, { flag: 'wx' });
@@ -694,7 +696,7 @@ const YOLLAR = {
   'POST /api/bagla': (q, g) => { bagla(g.kimden, g.kime); bildir({ t: 'degisti', yollar: [g.kimden] }); return {}; },
   'POST /api/cop': async (q, g) => {
     const d = dosyaSart(g.p); surumSakla(d.yol, d.metin, 'sen');
-    await new Promise((ok, no) => execFile('/usr/bin/trash', [d.yol], (e) => (e ? no(hata(500, 'errTrash')) : ok())));
+    try { await copeAt(d.yol); } catch { throw hata(500, 'errTrash'); }
     for (const x of alanlar) if (x.id !== GENEL) { const l = rehberOku(x), s = siraOku(x), f = (q) => q !== d.yol; if (l.includes(d.yol) || s.includes(d.yol)) rehberYaz(x, l.filter(f), s.filter(f)); }
     tara(); bildir({ t: 'degisti', yollar: [d.yol] }); return {};
   },
@@ -742,7 +744,7 @@ const YOLLAR = {
   },
   'POST /api/claude-ac': async (q, g) => {
     if (!/^(local_)?[0-9a-f-]{36}$/.test(g.id || '')) throw hata(400, 'errChat');
-    await new Promise((ok, no) => execFile('/usr/bin/open', [`claude://claude.ai/${g.id.startsWith('local_') ? 'epitaxy' : 'chat'}/${g.id}`], (e) => (e ? no(hata(500, 'errClaudeApp')) : ok()))); return {};
+    try { await baglantiAc(`claude://claude.ai/${g.id.startsWith('local_') ? 'epitaxy' : 'chat'}/${g.id}`); } catch { throw hata(500, 'errClaudeApp'); } return {};
   },
   'GET /api/devir': () => devirDurumu(),
   'POST /api/devir': (q, g) => {
@@ -807,4 +809,5 @@ const sunucu = http.createServer((req, res) => istekDili.run(Object.hasOwn(DILLE
 const kapat = () => { for (const c of sohbetler.values()) c.kill(); process.exit(0); };
 process.on('SIGTERM', kapat); process.on('SIGINT', kapat);
 tara(); izle(); sohbetleriIzle(); masaustunuIzle();
-sunucu.listen(PORT, '127.0.0.1', () => console.log(`Clue: http://localhost:${PORT}`));
+sunucu.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Choose another one with DEFTER_PORT.` : e.message); process.exit(1); });
+export const hazir = new Promise((ok) => sunucu.listen(PORT, '127.0.0.1', () => { console.log(`Clue: http://localhost:${PORT}`); ok(); }));

@@ -3,14 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
+import nodePath from 'node:path';
+import path, { WINDOWS, duz, yolYap } from './yol.mjs';
+import { komutCoz } from './sistem.mjs';
 import v8 from 'node:v8';
 import { spawn } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
-import { tokenTahmini, baglantilariBul } from './cekirdek.mjs';
+import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 
-const T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-')));
+const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
 const oku = (p) => fs.readFileSync(path.join(T, p), 'utf8');
 const A = y('kok/Ajan Bir/AGENTS.md', '# Harita\n\nKurgu: `kurallar/kurgu.md`, notlar `notlar/`.\nKopuk: `kurallar/yok.md`. Örnek: `videolar/<ad>/x.md`\n@kurallar/dil.md\n\n```\n`kurallar/kod-icinde.md`\n```\n');
@@ -260,7 +262,8 @@ test('skill, hook ve MCP listelenir, gizli değerler sayfaya gitmez', async () =
 });
 
 // ---------- devir: gerçek Claude, Codex ve Gemini yerine sahte komutlar ----------
-const komutYaz = (ad, govde) => fs.chmodSync(y('bin/' + ad, `#!/usr/bin/env node\nconst fs=require('fs'),T=${JSON.stringify(T)},m=fs.readFileSync(0,'utf8'),yaz=(o)=>process.stdout.write(JSON.stringify(o)+'\\n');fs.writeFileSync(T+'/${ad}.girdi',m);fs.writeFileSync(T+'/${ad}.arg',JSON.stringify(process.argv.slice(2)));\n${govde}`), 0o755);
+// Windows'ta npm'in yazdığı gibi: çalışan betik ve onu gösteren .cmd
+const komutYaz = (ad, govde) => { if (WINDOWS) y(`bin/${ad}.cmd`, `@ECHO off\r\n"%_prog%"  "%dp0%\\${ad}.js" %*\r\n`); fs.chmodSync(y('bin/' + ad + (WINDOWS ? '.js' : ''), `#!/usr/bin/env node\nconst fs=require('fs'),T=${JSON.stringify(T)},m=fs.readFileSync(0,'utf8'),yaz=(o)=>process.stdout.write(JSON.stringify(o)+'\\n');fs.writeFileSync(T+'/${ad}.girdi',m);fs.writeFileSync(T+'/${ad}.arg',JSON.stringify(process.argv.slice(2)));\n${govde}`), 0o755); };
 const DEVIRID = '22222222-2222-4222-8222-222222222222', KOD = '33333333-3333-4333-8333-333333333333';
 const sohbetEt = async (g) => (await (await fetch(U + '/api/sohbet', { method: 'POST', headers: { 'x-anahtar': K }, body: JSON.stringify({ alan: 'Ajan Bir', ...g }) })).text()).trim().split('\n').map((x) => JSON.parse(x));
 const satir = (o) => JSON.stringify(o) + '\n';
@@ -318,4 +321,30 @@ test('devir: sınır, pencere, anahtar gizleme ve Gemini olayları doğru okunur
   const adim = (x) => ({ event: 'step_update', step_update: { conversation_id: 'c', step_index: 1, ...x } });
   assert.deepEqual(topla('agy', [{ event: 'init', conversation_id: 'c' }, adim({ state: 'ACTIVE', step_type: 'tool', tool_name: 'read_file', tool_info: { parameters: { StartLine: 1, Path: '/a.md' } } }), adim({ state: 'DONE', step_type: 'tool' }), adim({ step_index: 2, step_type: 'agent_response', text_delta: 'ta' }), adim({ step_index: 2, step_type: 'agent_response', text_delta: 'mam' }), { event: 'result', result: { status: 'ERROR', error: 'kota' } }]), ['o:c', 'Read:/a.md', 'bitti', 'yeni', 'ta', 'mam', 'son:kota']);
   assert.deepEqual(topla('gemini', [{ type: 'init', session_id: 's' }, { type: 'message', role: 'user', content: 'x' }, { type: 'message', role: 'assistant', content: 'ok' }, { type: 'tool_use', tool_id: 't', tool_name: 'write_file', parameters: { file_path: 'b.md' } }, { type: 'tool_result', tool_id: 't' }, { type: 'result', status: 'success' }]), ['o:s', 'yeni', 'ok', 'Edit:b.md', 'bitti', 'son:null']);
+});
+test('Windows yolları / ile yazılır, izin kuralı Claude Code biçimindedir', () => {
+  const w = yolYap(nodePath.win32);
+  assert.deepEqual([w.join('C:\\a', 'b', 'c.md'), w.relative('C:/a', 'C:/a/b/c.md'), w.dirname('C:\\a\\b.md'), w.resolve('C:/a', '../d')], ['C:/a/b/c.md', 'b/c.md', 'C:/a', 'C:/d']);
+  assert.deepEqual([okumaYasagi('C:/Users/x/a.md'), okumaYasagi('/home/x/a.md')], ['Read(//c/Users/x/a.md)', 'Read(//home/x/a.md)']);
+});
+test('npm .cmd dosyasındaki asıl program bulunur, kabuk açılmaz', () => {
+  const bas = '@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n', c = (ad, ic) => komutCoz(y(`kabuk/${ad}.cmd`, bas + ic), ['-p', 'a & b']);
+  assert.deepEqual(c('codex', '"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*'), [process.execPath, [path.join(T, 'kabuk/node_modules/@openai/codex/bin/codex.js'), '-p', 'a & b']]);
+  assert.deepEqual(c('claude', '"%dp0%\\node_modules\\x\\claude.exe"   %*'), [path.join(T, 'kabuk/node_modules/x/claude.exe'), ['-p', 'a & b']]);
+  assert.throws(() => c('bos', 'echo x')); assert.deepEqual(komutCoz('/bin/x', ['1']), ['/bin/x', ['1']]);
+});
+test('tek komut: proje klasöründe yalnız o proje, üst klasörde hepsi, dolu porttan sonraki boş port', async () => {
+  y('bos-ev/x', ''); const ortam = { ...process.env, DEFTER_VERI: path.join(T, 'veri2'), DEFTER_BIN: path.join(T, 'bin'), DEFTER_CLAUDE_DIR: path.join(T, 'olmayan-claude'), DEFTER_MASAUSTU: path.join(T, 'yok1'), DEFTER_ONBELLEK: path.join(T, 'yok2') };
+  const ac = async (arg, cwd) => {
+    const c = spawn(process.execPath, [path.join(import.meta.dirname, 'bin/clue.mjs'), '--no-open', ...arg], { cwd, env: ortam }); let s = '';
+    try {
+      await new Promise((ok, no) => { c.stdout.on('data', (d) => { s += d; if (s.includes('Ctrl+C')) ok(); }); c.on('close', () => no(new Error(s))); c.stderr.on('data', (d) => { s += d; }); });
+      const u = /http:\S+/.exec(s)[0], k = /name="anahtar" content="(\w+)"/.exec(await (await fetch(u)).text())[1];
+      return { port: Number(u.split(':').at(-1)), d: await (await fetch(u + '/api/durum', { headers: { 'x-anahtar': k } })).json() };
+    } finally { c.kill(); }
+  };
+  const [bir, hepsi] = [await ac([], path.join(T, 'kok/Ajan Bir')), await ac([path.join(T, 'kok')], T)];
+  assert.deepEqual([bir.d.sistem.tek, bir.d.alanlar.map((a) => a.id)], [true, ['Ajan Bir', 'genel']]); assert.ok(bir.d.dosyalar.some((x) => x.rel === 'AGENTS.md'));
+  assert.equal(hepsi.d.sistem.tek, false); assert.ok(hepsi.d.alanlar.some((a) => a.id === 'Ajan İki'));
+  await assert.rejects(ac(['--port', String(PORT)], T), /in use/); await assert.rejects(ac(['yok-klasor'], T), /not found/);
 });
