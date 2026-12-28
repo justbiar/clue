@@ -380,7 +380,9 @@
   "handOffTo": "{name} devralsın",
   "handedOff": "{name} devraldı: {files} dosya ve sohbet, yaklaşık {n} token",
   "handedOffAuto": "Claude sınırına geldi. {name} sürdürüyor: {files} dosya ve sohbet, yaklaşık {n} token",
-  "handOffWarning": "Bu dosyalar ve sohbet {company} şirketine gider, kendi {name} hesabını kullanır. Bilinen anahtar biçimleri gizlenir, yine de özel bilgi var mı bak.",
+  "handedOffNoChat": "{name} devraldı, sohbet gitmedi. {files} dosya, yaklaşık {n} token",
+  "exactText": "Gidecek metni gör",
+  "handOffWarning": "Seçtiklerin {company} şirketine gider, kendi {name} hesabını kullanır. Bilinen anahtar biçimleri gizlenir, yine de metinde özel bilgi var mı bak. {name} bu klasörde çalışır, çıkardığın dosyaları da açabilir.",
   "ready": "Hazır",
   "notInstalled": "Kurulu değil",
   "whatGoes": "Yanında gidenler",
@@ -390,7 +392,7 @@
   "automatic": "Otomatik",
   "whenLimitReaches": "Claude sınırı şuna gelince",
   "doNothing": "Bir şey yapma",
-  "automaticNote": "Clue içindeki sohbetlerde çalışır. Claude uygulamasındaki ve terminaldeki sohbetlerde sınır dolunca Clue devretmeyi sorar.",
+  "automaticNote": "Clue içindeki sohbetlerde çalışır. Claude uygulamasındaki ve terminaldeki sohbetlerde sınır dolunca Clue devretmeyi sorar. Burada önizleme yoktur: sohbet ve baştan yüklenen bütün dosyalar gider.",
   "dragHere": "Ajanı buraya sürükle",
   "claudeLimit": "Claude sınırı",
   "autoAt": "%{n} olunca: {name}",
@@ -405,6 +407,7 @@
   "errHandoffTarget": "Bilinmeyen devir hedefi.",
   "errHandoffMissing": "{name} bu bilgisayarda kurulu değil.",
   "errHandoffLimit": "50 ile 100 arasında bir sınır seç.",
+  "errHandoffChanged": "Metin sen baktıktan sonra değişti, bu yüzden hiçbir şey gönderilmedi. Devir penceresini açıp yeniden bak.",
   "errHandoffSilent": "{name} cevap yazmadan bitirdi. İzni olmayan bir şeye ihtiyaç duymuş olabilir. Yazarak sürdürebilirsin.",
   "errHandoffExit": "{name} durdu ({code}). {detail}"
 }

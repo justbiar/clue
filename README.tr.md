@@ -51,7 +51,7 @@ Eski sürümler `~/Library/Application Support/Clue/gecmis` içindedir, dosya ba
 
 ## Devret
 
-Haritada her ajan bir kazandır, son sohbetin bağlamı arttıkça dolar. Kazanı sağdaki Gemini veya ChatGPT'ye sürükle: iş, sohbet ve baştan bilinen dosyalarla birlikte orada sürer. Neyin gideceği önce gösterilir, istemediğin dosyanın işaretini kaldırırsın.
+Haritada her ajan bir kazandır, son sohbetin bağlamı arttıkça dolar. Kazanı sağdaki Gemini veya ChatGPT'ye sürükle: iş, sohbet ve baştan bilinen dosyalarla birlikte orada sürer. **Gidecek metni gör** ile gönderilecek her şeyi önceden okursun. İstemediğin dosyayı veya sohbetin tamamını çıkarabilirsin. Öteki araç aynı klasörde çalışır, çıkardığın dosyayı yine de açabilir. Otomatik devirde önizleme yoktur.
 
 Otomatik de olur: aracı ve sınırı seç (örneğin %99). Claude o sınıra gelince aynı sohbeti öteki araç sürdürür. Sen açana kadar kapalıdır ve yalnız Clue içindeki sohbetlerde çalışır. Claude uygulamasındaki veya terminaldeki sohbetlerde sınır dolunca Clue devretmeyi önerir.
 

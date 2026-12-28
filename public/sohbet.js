@@ -13,7 +13,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
   const modSec = secim(cevir('permission'), [['oku', cevir('readOnly')], ['duzenle', cevir('canEdit')]], (v) => { S.mod = v; });
   const modelSec = secim(cevir('model'), [['', cevir('defaultModel')], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']], (v) => { S.model = v; });
   const gonderD = h('button.gonder', { onclick: () => (S.calisiyor ? dur() : gonder()) });
-  const devirD = h('button.ikd', { title: cevir('handOff'), 'aria-label': cevir('handOff'), onclick: () => devirAc(ctx, { alan: S.alan, oturum: S.motor === 'claude' ? S.oturum : S.claude, mod: S.mod, basla: devret }) }, ikon('devret'));
+  const devirD = h('button.ikd', { title: cevir('handOff'), 'aria-label': cevir('handOff'), onclick: () => devirAc(ctx, { alan: S.alan, oturum: S.motor === 'claude' ? S.oturum : S.claude, mod: S.mod, taslak, basla: devret }) }, ikon('devret'));
   const motorSat = h('p.motorsat');
   const gonderCiz = () => { const ne = S.calisiyor ? cevir('stop') : cevir('send'); gonderD.replaceChildren(ikon(S.calisiyor ? 'dur' : 'gonder')); gonderD.title = ne; gonderD.setAttribute('aria-label', ne); };
   gonderCiz();
@@ -44,7 +44,9 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
   }
   function claudeOl() { S.motor = 'claude'; S.claude = null; }
   // Claude'un sohbetini başka araca ver, iş orada sürsün
-  function devret({ alan, motor, oturum, dosyalar, mod }) { if (S.calisiyor) return; S.oturum = oturum; S.mod = mod; ust(); S.alan = S.oturumAlan = alan; return gonder({ devir: motor, kaynak: oturum, dosyalar }); }
+  function devret({ alan, motor, oturum, dosyalar, mod, sohbetsiz, iz }) { if (S.calisiyor) return; S.oturum = oturum; S.mod = mod; ust(); S.alan = S.oturumAlan = alan; return gonder({ devir: motor, kaynak: oturum, dosyalar, sohbetsiz, iz }); }
+  // Devirle birlikte gidecek olan: kutudaki yazı ve başka araçla konuşulanlar
+  const taslak = () => { const mesaj = yazi.value.trim(); return { mesaj, geri: S.disarida + (mesaj && S.motor !== 'claude' ? `\n[person] ${mesaj}` : '') }; };
   const dur = () => S.id && api('dur', { id: S.id }).catch(() => {});
   async function gonder(ek = null) {
     const mesaj = yazi.value.trim(); if (!mesaj && !ek) return;
@@ -67,7 +69,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
       const d = !sabit && S.dosyaEkle && ctx.acikDosya();
       const r = await fetch('/api/sohbet', { method: 'POST', headers: { 'x-anahtar': ANAHTAR, 'x-dil': DIL, 'content-type': 'application/json' }, body: JSON.stringify({ alan: S.alan, mesaj, oturum: S.oturum, catalla: S.catalla, mod: S.mod, model: S.model, dosya: d ? d.yol : null, motor: S.motor, geri, ...ek, ...(ek && { oturum: null }) }) });
       if (!r.ok) throw new Error((await r.json()).hata);
-      if (geri) S.disarida = '';
+      if (geri && !ek?.sohbetsiz) S.disarida = '';
       const o = r.body.getReader(), c = new TextDecoder(); let kalan = '';
       for (;;) {
         const { done, value } = await o.read(); if (done) break;
@@ -75,7 +77,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
         for (const x of s.filter(Boolean).map(JSON.parse)) {
           if (x.t === 'id') S.id = x.id;
           else if (x.t === 'oturum') { S.oturum = x.oturum; S.catalla = false; bekle.textContent = cevir('thinkingDots'); }
-          else if (x.t === 'devir') { if (S.motor === 'claude') S.claude = x.kaynak; S.motor = x.motor; S.oturum = null; kutu = null; if (!akis.querySelector('.ben,.devirsat')) bekle.remove(); akis.append(h('p.devirsat', ikon('devret'), cevir(x.oto ? 'handedOffAuto' : 'handedOff', { name: x.ad, files: x.adet, n: kisa(x.token) })), bekle); bekle.textContent = cevir('startingName', { name: x.ad }); ust(); }
+          else if (x.t === 'devir') { if (S.motor === 'claude') S.claude = x.kaynak; S.motor = x.motor; S.oturum = null; kutu = null; if (!akis.querySelector('.ben,.devirsat')) bekle.remove(); akis.append(h('p.devirsat', ikon('devret'), cevir(x.oto ? 'handedOffAuto' : x.sohbetsiz ? 'handedOffNoChat' : 'handedOff', { name: x.ad, files: x.adet, n: kisa(x.token) })), bekle); bekle.textContent = cevir('startingName', { name: x.ad }); ust(); }
           else if (x.t === 'yeni') yeniKutu();
           else if (x.t === 'metin') { if (!kutu) yeniKutu(); kutu.metin += x.s; if (S.motor !== 'claude') S.disarida += x.s; ciz(kutu); }
           else if (x.t === 'arac') { const f = x.yol && ctx.dosya(x.yol); akis.append(h('p.arac', f ? h('button', { onclick: () => ctx.ac(x.yol) }, f.rel) : x.yol ? x.yol.split('/').at(-1) : x.ne ? `"${x.ne}"` : x.ad, ' ' + (ARAC[x.ad] || '')), bekle); bekle.textContent = cevir('workingDots'); kutu = null; asagi(); }
@@ -89,5 +91,5 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
   bos(); ust();
   // başka bir sohbetin kopyasından sürdür
   function devam(s) { if (S.calisiyor) dur(); S.alan = s.alan; S.oturumAlan = s.alan; S.oturum = s.cli; S.catalla = true; claudeOl(); S.disarida = ''; baslik = s.baslik; bos(); ust(); yazi.focus(); }
-  return { ust, devam, devret, kaynak: () => (S.motor === 'claude' ? S.oturum : S.claude), odak: () => yazi.focus(), kapat: dur, sec: (a, mod) => { S.alan = a; if (mod) S.mod = mod; ust(); }, yaz: (m) => { yazi.value = m; yazi.focus(); yazi.dispatchEvent(new Event('input')); } };
+  return { ust, devam, devret, taslak, kaynak: () => (S.motor === 'claude' ? S.oturum : S.claude), odak: () => yazi.focus(), kapat: dur, sec: (a, mod) => { S.alan = a; if (mod) S.mod = mod; ust(); }, yaz: (m) => { yazi.value = m; yazi.focus(); yazi.dispatchEvent(new Event('input')); } };
 }

@@ -177,7 +177,7 @@ export function canliHarita(tuval, ctx) {
   const sonAjan = () => [...K.ajan].sort((a, b) => halAl(b).zaman - halAl(a).zaman)[0];
   function devirIste(a, motor, oturum = null) {
     const secili = a || sonAjan(); if (!secili) return;
-    devirAc(ctx, { alan: secili, motor, oturum: oturum || pencereler.get(secili)?.s.kaynak() || halAl(secili).baglam?.oturum || null, ajanlar: a ? null : K.ajan.map(ctx.alan), basla: (g) => { ajanEkle(g.alan); const p = pencereler.get(g.alan); if (!p || p.kapali || !p.kap.isConnected) sohbetAc(g.alan); pencereler.get(g.alan).s.devret(g); } });
+    devirAc(ctx, { alan: secili, motor, oturum: oturum || pencereler.get(secili)?.s.kaynak() || halAl(secili).baglam?.oturum || null, ajanlar: a ? null : K.ajan.map(ctx.alan), taslak: (x) => pencereler.get(x)?.s.taslak(), basla: (g) => { ajanEkle(g.alan); const p = pencereler.get(g.alan); if (!p || p.kapali || !p.kap.isConnected) sohbetAc(g.alan); pencereler.get(g.alan).s.devret(g); } });
   }
   // baştan okunan dosyaların ipleri ajana, oradan rafa akar; sonra kazan yeni aracın rengine döner
   function devret(a) {

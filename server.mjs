@@ -397,6 +397,9 @@ function sohbet(req, res, g) {
   if (!g.devir && (typeof g.mesaj !== 'string' || !g.mesaj.trim())) throw hata(400, 'errMessageEmpty');
   for (const o of [g.oturum, g.kaynak]) if (o && !/^[0-9a-f-]{36}$/.test(o)) throw hata(400, 'errSession');
   if (hedef && !aracBul(hedef)) throw hata(400, 'errHandoffMissing', null, { name: HEDEFLER[hedef].ad });
+  const elle = g.devir ? elleDevir(a, g) : null;
+  // Kişi önizlemeye baktıysa yalnız gördüğü metin gider
+  if (elle && g.iz && g.iz !== elle.iz) throw hata(409, 'errHandoffChanged');
   const mod = g.mod === 'duzenle' ? 'duzenle' : 'oku';
   const id = crypto.randomUUID(), is = { surec: null, durdu: false };
   // İstek bağlamı (dil) süreç olaylarında da geçerli kalır
@@ -406,20 +409,19 @@ function sohbet(req, res, g) {
   sohbetler.set(id, { kill: () => { is.durdu = true; is.surec?.kill(); } });
   res.on('close', () => sohbetler.get(id)?.kill());
   yolla({ t: 'id', id });
-  const devret = (motor, kaynak, istek, oto, dosyalar) => {
-    const { metin, adet } = devirMetni(a, kaynak, istek, dosyalar);
-    yolla({ t: 'devir', motor, ad: HEDEFLER[motor].ad, oto, kaynak, adet, token: tokenTahmini(metin) });
+  const devret = (motor, kaynak, { metin, adet }, oto, sohbetsiz = false) => {
+    yolla({ t: 'devir', motor, ad: HEDEFLER[motor].ad, oto, kaynak, adet, sohbetsiz, token: tokenTahmini(metin) });
     bildir({ t: 'canli', alan: a.id, oturum: id, e: 'devir', motor, token: tokenTahmini(metin) });
     baskaKos({ a, motor, mesaj: metin, mod, yolla, is, son });
   };
-  const geri = typeof g.geri === 'string' && g.geri.trim() ? `[Another assistant continued this job in the meantime. What was said:]\n${g.geri.slice(-24e3)}\n[End. Check the files before you rely on it.]\n\n` : '';
-  if (g.devir) { const m = (g.mesaj || '').trim(); return devret(g.devir, g.kaynak || null, geri ? geri + (m || 'Continue the job from there.') : m, false, Array.isArray(g.dosyalar) ? g.dosyalar : null); }
+  if (elle) return devret(g.devir, g.kaynak || null, elle, false, !!g.sohbetsiz);
+  const geri = geriMetni(g.geri);
   const acik = g.dosya && dosyalar.get(g.dosya);
   const mesaj = (acik ? `[${cevir('openFileNote', { path: acik.yol })}]\n\n` : '') + g.mesaj;
   if (hedef) return baskaKos({ a, motor: hedef, mesaj, mod, oturum: g.oturum, yolla, is, son });
   const oto = a.id !== GENEL && aracBul(devirAyari.oto) ? devirAyari.oto : null;
-  if (oto && sinirDolu(sinir, devirAyari.esik)) return devret(oto, g.oturum || null, geri + mesaj, true);
-  claudeKos({ a, g, mesaj: geri + mesaj, mod, yolla, is, son, oto, devret: (kaynak) => devret(oto, kaynak, mesaj, true) });
+  if (oto && sinirDolu(sinir, devirAyari.esik)) return devret(oto, g.oturum || null, devirMetni(a, g.oturum || null, geri + mesaj), true);
+  claudeKos({ a, g, mesaj: geri + mesaj, mod, yolla, is, son, oto, devret: (kaynak) => devret(oto, kaynak, devirMetni(a, kaynak, mesaj), true) });
 }
 function surecKos(is, bin, arg, a, girdi, isle, kapandi) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|DEFTER)/.test(k)));
@@ -479,11 +481,19 @@ const devirDurumu = () => ({ ayar: devirAyari, sinir, hedefler: Object.entries(H
 const dokum = (oturum) => { if (!oturum) return null; try { return fs.readdirSync(PROJELER).map((x) => path.join(PROJELER, x, oturum + '.jsonl')).find((p) => fs.existsSync(p)) || null; } catch { return null; } };
 const sonOturum = (a) => kayitlar(a).filter((k) => k.boy).sort((x, y) => y.mtime - x.mtime)[0] || null;
 const BOS_KONUSMA = { mesajlar: [], yazilan: [], ilk: null, ozet: null };
-function devirMetni(a, kaynak, istek, secili) {
-  const p = dokum(kaynak), durumlar = Object.entries(ajan(a));
+function devirMetni(a, kaynak, istek, secili, sohbetsiz) {
+  const p = sohbetsiz ? null : dokum(kaynak), durumlar = Object.entries(ajan(a));
   const l = bastanlar(a).filter((x) => !secili || secili.includes(x)).map((x) => dosyalar.get(x));
   const gizliler = durumlar.filter(([x, s]) => s.d === 'gizli' && dosyalar.get(x)?.alan === a.id).map(([x]) => x);
   return { metin: anlati({ kok: a.kok, dosyalar: l, gizliler, k: p ? konusma(p) : BOS_KONUSMA, istek }), adet: l.length };
+}
+const geriMetni = (g) => (typeof g === 'string' && g.trim() ? `[Another assistant continued this job in the meantime. What was said:]\n${g.slice(-24e3)}\n[End. Check the files before you rely on it.]\n\n` : '');
+// Kişinin başlattığı devir. Önizleme ve gönderme aynı yerden geçer, gösterilen metin giden metindir.
+function elleDevir(a, g) {
+  const m = typeof g.mesaj === 'string' ? g.mesaj.trim() : '', geri = g.sohbetsiz ? '' : geriMetni(g.geri);
+  const istek = geri ? geri + (m || 'Continue the job from there.') : m || (g.sohbetsiz ? 'The person chose not to send the earlier chat. Ask what to do next.' : '');
+  const { metin, adet } = devirMetni(a, g.kaynak, istek, Array.isArray(g.dosyalar) ? g.dosyalar : null, !!g.sohbetsiz), tam = metin + (aracBul(g.devir)?.not || '');
+  return { metin, adet, tam, iz: ozet(tam) };
 }
 function baglamBilgisi(a, oturum) {
   const p = oturum ? dokum(oturum) : sonOturum(a)?.p, k = p && sonKullanim(p);
@@ -745,6 +755,12 @@ const YOLLAR = {
     const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound');
     const b = baglamBilgisi(a, q.get('o')), k = b && q.get('tam') ? konusma(dokum(b.oturum)) : null;
     return { baglam: b, konusma: k ? tokenTahmini(anlati({ kok: a.kok, dosyalar: [], k })) : 0, dosyalar: bastanlar(a).map((p) => ({ yol: p, token: dosyalar.get(p).token })) };
+  },
+  'POST /api/devir-onizle': (q, g) => {
+    const a = alanBul(g.alan); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound');
+    if (!Object.hasOwn(HEDEFLER, g.devir)) throw hata(400, 'errHandoffTarget');
+    if (g.kaynak && !/^[0-9a-f-]{36}$/.test(g.kaynak)) throw hata(400, 'errSession');
+    const { tam, iz } = elleDevir(a, g); return { metin: tam, iz, token: tokenTahmini(tam) };
   },
   'POST /api/dur': (q, g) => { sohbetler.get(g.id)?.kill(); return {}; },
 };

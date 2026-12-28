@@ -286,8 +286,18 @@ test('devir: sohbet ve baştan okunan dosyalar gider, gizli dosya ve anahtar git
   assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'gemini' })).kod, 400); assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'constructor' })).kod, 400);
   await api('gorunurluk', { alan: 'Ajan Bir', p: KURGU, durum: 'gerekince' });
 });
+test('devir önizlemesi giden metnin aynısı, sohbet çıkarılabilir, değişen metin gönderilmez', async () => {
+  devirKur(.2); const g = { alan: 'Ajan Bir', devir: 'codex', kaynak: DEVIRID, dosyalar: [A], mesaj: 'Buradan sür', geri: '[person] ARADA-DENEN' };
+  const o = (await api('devir-onizle', g)).j; for (const x of ['# Harita', 'Başladım.', 'Buradan sür', 'ARADA-DENEN']) assert.ok(o.metin.includes(x), x);
+  assert.ok(!o.metin.includes('cok-gizli-deger')); await sohbetEt({ ...g, iz: o.iz }); assert.equal(oku('codex.girdi'), o.metin);
+  const s = (await api('devir-onizle', { ...g, sohbetsiz: true })).j.metin; assert.ok(s.includes('# Harita') && s.includes('Buradan sür'));
+  for (const x of ['OZET-BURADA', 'Giriş sayfasını yap', 'Başladım.', 'giris.js', 'ARADA-DENEN']) assert.ok(!s.includes(x), x);
+  await sohbetEt({ ...g, sohbetsiz: true }); assert.equal(oku('codex.girdi'), s);
+  fs.rmSync(path.join(T, 'codex.girdi')); assert.equal((await api('sohbet', { ...g, mesaj: 'Başka', iz: o.iz })).kod, 409); assert.ok(!fs.existsSync(path.join(T, 'codex.girdi')));
+  assert.equal((await api('devir-onizle', { ...g, devir: 'constructor' })).kod, 400); assert.equal((await api('devir-onizle', { ...g, kaynak: '../x' })).kod, 400);
+});
 test('otomatik devir: kapalıyken Claude sürer, açıkken sınırda iş ortasında el değişir', async () => {
-  devirKur(.99); fs.rmSync(path.join(T, 'codex.girdi'));
+  devirKur(.99); fs.rmSync(path.join(T, 'codex.girdi'), { force: true });
   assert.ok(!(await sohbetEt({ mesaj: 'İşi yap' })).some((x) => x.t === 'devir')); assert.ok(!fs.existsSync(path.join(T, 'codex.girdi')));
   assert.equal((await api('devir', { oto: 'gemini', esik: 99 })).kod, 400); assert.equal((await api('devir', { oto: 'codex', esik: 20 })).kod, 400);
   assert.equal((await api('devir', { oto: 'codex', esik: 99 })).j.sinir.yuzde, 99);

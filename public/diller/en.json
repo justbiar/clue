@@ -416,7 +416,9 @@
   "handOffTo": "Hand off to {name}",
   "handedOff": "Handed off to {name}: the chat and its files ({files}), about {n} tokens",
   "handedOffAuto": "Claude reached its limit. {name} continues with the chat and its files ({files}), about {n} tokens",
-  "handOffWarning": "These files and the chat go to {company} and use your own {name} account. Common key formats are hidden first, but check for private details.",
+  "handedOffNoChat": "Handed off to {name} without the chat. Files: {files}, about {n} tokens",
+  "exactText": "See the exact text",
+  "handOffWarning": "What you picked goes to {company} through your own {name} account. Common key formats are hidden first, but check the text for private details. {name} works in this folder, so it can also open files you leave out.",
   "ready": "Ready",
   "notInstalled": "Not installed",
   "whatGoes": "What goes along",
@@ -426,7 +428,7 @@
   "automatic": "Automatic",
   "whenLimitReaches": "When Claude's limit reaches",
   "doNothing": "Do nothing",
-  "automaticNote": "Works for chats inside Clue. For chats in the Claude app or a terminal, Clue offers the hand off when the limit is hit.",
+  "automaticNote": "Works for chats inside Clue. For chats in the Claude app or a terminal, Clue offers the hand off when the limit is hit. There is no preview here: the chat and every always loaded file go along.",
   "dragHere": "Drag an agent here",
   "claudeLimit": "Claude limit",
   "autoAt": "At {n}%: {name}",
@@ -441,6 +443,7 @@
   "errHandoffTarget": "Unknown hand off target.",
   "errHandoffMissing": "{name} is not installed on this computer.",
   "errHandoffLimit": "Choose a limit between 50 and 100.",
+  "errHandoffChanged": "The text changed after you looked at it, so nothing was sent. Open the hand off window and check it again.",
   "errHandoffSilent": "{name} ended without an answer. It may have needed a permission it does not have. Write to it to go on.",
   "errHandoffExit": "{name} stopped ({code}). {detail}"
 }
