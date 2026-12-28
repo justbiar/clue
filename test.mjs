@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
 import { spawn } from 'node:child_process';
+import { tokenTahmini } from './cekirdek.mjs';
 
 const T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-')));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -46,6 +47,11 @@ test('görünürlük doğru hesaplanır', async () => {
   const b = (await api('durum')).j.dosyalar.find((d) => d.yol === A).baglar;
   assert.deepEqual(b.filter((l) => l.kirik).map((l) => l.ref), ['kurallar/yok.md']);
   assert.ok(!b.some((l) => l.ref.includes('kod-icinde')));
+});
+test('token tahmini karakter sayısından hesaplanır ve dosyayla birlikte gelir', async () => {
+  assert.deepEqual(['', 'abcd', 'abcde', 'şğıü', '🎬🎬🎬🎬'].map(tokenTahmini), [0, 1, 2, 1, 1]);
+  const d = (await api('durum')).j.dosyalar.find((x) => x.yol === KURGU);
+  assert.equal(d.token, tokenTahmini(oku('kok/Ajan Bir/kurallar/kurgu.md')));
 });
 test('baştan, gizli ve geri alma ayar dosyasını bozmaz', async () => {
   const once = JSON.parse(oku(AYAR));

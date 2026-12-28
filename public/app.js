@@ -194,11 +194,12 @@ function durumSec(a, d) {
   return h('select', { 'aria-label': `${d.rel} görünürlüğü`, onchange: dene(async (e) => { const v = e.target.value; e.target.value = su; if (v === 'ilk') await oneAl(a, d.yol); else if (su === 'ilk' && v === 'bastan') await siraVer(a, [...D.sira[a].slice(1), d.yol], 'Sıranın sonuna alındı.'); else await durumVer(a, d.yol, v); }) },
     [['ilk', 'İlk önce okusun'], ['bastan', 'Baştan bilsin'], ['gerekince', 'Gerekince okusun'], ['gizli', 'Göremesin']].map(([v, t]) => h('option', { value: v, selected: v === su }, t)));
 }
+const sayi = (n) => n.toLocaleString('tr-TR');
 function ajanSayfasi(id) {
   const a = alan(id), s = D.ajanlar[id];
   const grup = { bastan: [], gerekince: [], habersiz: [], gizli: [] };
   for (const d of D.dosyalar) { const x = s[d.yol]; if (x) (grup[x.d === 'yol' || x.d === 'klasor' ? 'gerekince' : x.d]).push(d); }
-  const satirT = grup.bastan.reduce((t, d) => t + d.satir, 0);
+  const satirT = grup.bastan.reduce((t, d) => t + d.satir, 0), tokenT = grup.bastan.reduce((t, d) => t + d.token, 0);
   const sirali = D.siraVar.includes(id), sira = D.sira[id];
   const DURUM = { 's-bastan': 'bastan', 's-yol': 'gerekince', 's-gizli': 'gizli' };
   function tut(o, p) {
@@ -230,8 +231,9 @@ function ajanSayfasi(id) {
     const x = s[d.yol], ayarlanir = !d.hafiza && (d.alan === id || d.alan === 'genel');
     const kim = x.kim && dosya(x.kim);
     const b = Number.isInteger(no);
+    const olcu = b && `~${sayi(d.token)} token · ${d.satir} satır · ${d.alan === 'genel' ? 'Bütün ajanlarda' : d.alan !== id ? alan(d.alan).ad : d.hafiza ? 'Hafıza' : 'Bu klasör'}`;
     const k = h('div.kart' + (ayarlanir || b ? '.tutulur' : ''), { onpointerdown: (e) => (ayarlanir || b) && tut(e, d.yol) }, b && sirali && h('b.no', no + 1), simge(d.yol, 'dosya'),
-      h('button.g', { onclick: () => ac(d.yol), title: d.rel }, h('span', d.rel.split('/').at(-1).replace(/\.md$/, '')), h('small.kisa', x.d === 'yol' && kim ? `${kim.rel.split('/').at(-1)} söylüyor` : b ? `${d.alan === 'genel' ? 'Bütün ajanlarda' : d.alan !== id ? alan(d.alan).ad : d.hafiza ? 'Hafıza' : 'Bu klasör'} · ${d.satir} satır` : d.baslik)),
+      h('button.g', { onclick: () => ac(d.yol), title: d.rel }, h('span', d.rel.split('/').at(-1).replace(/\.md$/, '')), h('small.kisa', b && { title: olcu }, x.d === 'yol' && kim ? `${kim.rel.split('/').at(-1)} söylüyor` : b ? olcu : d.baslik)),
       b && (no > 0 || !sirali) && h('button.one', { title: 'İlk önce okusun', 'aria-label': `${d.rel} ilk önce okunsun`, onclick: dene(() => oneAl(id, d.yol)) }, ikon('gonder')), ayarlanir && durumSec(id, d));
     k.dataset.p = d.yol;
     return k;
@@ -246,7 +248,7 @@ function ajanSayfasi(id) {
       h('p.alt', 'Dosyayı sütundan sütuna sürükle. Baştan bilinenleri kendi içinde de sıralayabilirsin. Bir sonraki Claude oturumunda geçerli olur.'))),
     h('div.cubuk', h('button.dugme', { onclick: () => git({ sayfa: 'harita', a: id }) }, ikon('harita'), 'Haritada gör'), h('button.dugme', { onclick: () => { sohbetAc(); panel.sec(id); panel.odak(); } }, ikon('sohbet'), 'Bu ajanla konuş')),
     h('div.sutunlar',
-      sutun('bastan', 'bastan', 'Baştan bilir', `Oturum açılınca okunur. Şu an ${grup.bastan.length} dosya, ${satirT} satır. Ne kadar kısaysa o kadar iyi uyar.`, h('div.sirabas', h('span', sirali ? 'Okuma sırası' : 'Sıra verilmedi. Sürükle veya oka bas.'), sirali && h('button.dugme', { onclick: dene(() => siraVer(id, [], 'Okuma sırası kalktı.')) }, 'Sırayı kaldır')), sira.map((p, i) => kart(dosya(p), i))),
+      sutun('bastan', 'bastan', 'Baştan bilir', `Oturum açılınca okunur. Şu an ${grup.bastan.length} dosya, ${satirT} satır, tahminen ~${sayi(tokenT)} token. Ne kadar kısaysa o kadar iyi uyar.`, h('div.sirabas', h('span', sirali ? 'Okuma sırası' : 'Sıra verilmedi. Sürükle veya oka bas.'), sirali && h('button.dugme', { onclick: dene(() => siraVer(id, [], 'Okuma sırası kalktı.')) }, 'Sırayı kaldır')), sira.map((p, i) => kart(dosya(p), i))),
       sutun('yol', 'gerekince', 'Gerekince okur', 'Yolu bir kuralda veya klasör listesinde yazıyor. İşi oraya gelince açıp okur.', listele(grup.gerekince, true),
         grup.habersiz.length > 0 && [h('h3', 'Haberi yok'), h('p.bos', 'Okuyabilir ama hiçbir kural bu dosyalardan söz etmiyor.'), listele(grup.habersiz, true)]),
       sutun('gizli', 'gizli', 'Göremez', 'Dosya araçlarıyla açamaz ve baştan yüklenmez.', grup.gizli.length ? grup.gizli.map((d) => kart(d)) : h('p.bos', 'Saklamak istediğin dosyayı buraya sürükle.'))),

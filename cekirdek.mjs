@@ -114,6 +114,9 @@ export function okumaKurali(kural, ayarKlasoru, kok, ev) {
   return desenRegex(q.includes('/') ? path.join(kok, q) : path.join(kok, '**', q));
 }
 
+// Kaba tahmin: dört karakter yaklaşık bir token. Gerçek sayı modele ve dile göre değişir.
+export const tokenTahmini = (text) => Math.ceil([...text].length / 4);
+
 export function basligiBul(text, yol) {
   const g = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
   const m = /^#\s+(.+)$/m.exec(g);
