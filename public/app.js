@@ -198,7 +198,17 @@ function durumSec(a, d) {
     [['ilk', cevir('setFirst')], ['bastan', cevir('setAlways')], ['gerekince', cevir('setOnDemand')], ['gizli', cevir('setHidden')]].map(([v, t]) => h('option', { value: v, selected: v === su }, t)));
 }
 const sayi = (n) => n.toLocaleString(LOKAL);
+// Skill, hook ve MCP listesi. Sayfa canlı yenilenirken zıplamasın diye son bilinen hâli hemen çizilir.
+const aracBellek = new Map();
+function aracCiz(kutu, r) {
+  const YER = { proje: cevir('scopeProject'), yerel: cevir('scopeLocal'), genel: cevir('scopeGlobal') };
+  const sat = (ik) => (x) => h('div.kalem', ikon(ik), h('div.ic_', h('span', x.ad), (x.ek || x.adet > 1) && h('small.kisa', [x.ek, x.adet > 1 && cevir('hookCount', { n: x.adet })].filter(Boolean).join(' · '))), h('span.sag', YER[x.yer]));
+  const bolum = (baslik, l, ik, bos) => h('section', h('h2', baslik, h('span.adet', l.length)), l.length ? h('div.grupk', l.slice(0, 6).map(sat(ik))) : h('p.bos', bos), l.length > 6 && h('details', h('summary', cevir('moreItems', { n: l.length - 6 })), h('div.grupk', l.slice(6).map(sat(ik)))));
+  doldur(kutu, bolum(cevir('skills'), r.skill, 'yildiz', cevir('noSkills')), bolum(cevir('hooks'), r.hook, 'kod', cevir('noHooks')), bolum(cevir('mcpServers'), r.mcp, 'bag', cevir('noMcp')));
+}
 function ajanSayfasi(id) {
+  const aracKutu = h('div.araclar.sorun'); if (aracBellek.has(id)) aracCiz(aracKutu, aracBellek.get(id));
+  api('araclar?a=' + encodeURIComponent(id)).then((r) => { aracBellek.set(id, r); aracCiz(aracKutu, r); }).catch((e) => doldur(aracKutu, h('p.bos', e.message)));
   const a = alan(id), s = D.ajanlar[id];
   const grup = { bastan: [], gerekince: [], habersiz: [], gizli: [] };
   for (const d of D.dosyalar) { const x = s[d.yol]; if (x) (grup[x.d === 'yol' || x.d === 'klasor' ? 'gerekince' : x.d]).push(d); }
@@ -255,6 +265,7 @@ function ajanSayfasi(id) {
       sutun('yol', 'gerekince', cevir('onDemandTitle'), cevir('onDemandText'), listele(grup.gerekince, true),
         grup.habersiz.length > 0 && [h('h3', cevir('unknownTitle')), h('p.bos', cevir('unknownText')), listele(grup.habersiz, true)]),
       sutun('gizli', 'gizli', cevir('hiddenTitle'), cevir('hiddenText'), grup.gizli.length ? grup.gizli.map((d) => kart(d)) : h('p.bos', cevir('hiddenEmpty')))),
+    aracKutu,
     h('div.uyari', { style: 'margin-top:36px' }, cevir('agentNote')),
   ));
 }

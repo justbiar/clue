@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, desenRegex, sluglastir } from './cekirdek.mjs';
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
+import { araclar } from './araclar.mjs';
 import { cevirici } from './public/ceviri.js';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,7 @@ const PORT = Number(process.env.DEFTER_PORT || 8791);
 const VERI = process.env.DEFTER_VERI || path.join(EV, 'Library/Application Support/Clue');
 const TARANAN = process.env.DEFTER_KOK || path.join(EV, 'Desktop');
 const CLAUDE = process.env.DEFTER_CLAUDE_DIR || path.join(EV, '.claude');
+const CLAUDE_JSON = process.env.DEFTER_CLAUDE_DIR ? path.join(CLAUDE, '.claude.json') : path.join(EV, '.claude.json');
 const PROJELER = process.env.DEFTER_PROJELER || path.join(CLAUDE, 'projects');
 const MASAUSTU = process.env.DEFTER_MASAUSTU || path.join(EV, 'Library/Application Support/Claude/claude-code-sessions');
 const ONBELLEK = process.env.DEFTER_ONBELLEK || path.join(EV, 'Library/Application Support/Claude/IndexedDB/https_claude.ai_0.indexeddb.blob');
@@ -553,6 +555,7 @@ const govde = (req) => new Promise((ok, no) => {
 });
 const YOLLAR = {
   'GET /api/durum': () => durum(),
+  'GET /api/araclar': (q) => { const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound'); return araclar({ kok: a.kok, claude: CLAUDE, claudeJson: CLAUDE_JSON }); },
   'GET /api/dosya': (q) => { const d = dosyaSart(q.get('p')); return { metin: d.metin, ozet: ozet(d.metin) }; },
   'POST /api/dosya': (q, g) => {
     const d = dosyaSart(g.p);

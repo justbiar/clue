@@ -44,6 +44,10 @@ Drag a file between **Always loaded**, **Read when needed** and **Hidden**. Set 
 
 <img src="docs/agent.webp" width="100%" alt="Agent page with three columns: Always loaded, Read when needed, Hidden">
 
+The same page lists the agent's skills, hooks and MCP servers, and whether each comes from the project or from your global setup.
+
+<img src="docs/tools.webp" width="100%" alt="Skills, hooks and MCP servers of an agent, each marked Project, Only you or Global">
+
 ### Watch Claude work
 
 The map follows your open Claude Code sessions. When an agent reads or writes a file, the thread between them glows. Drag the dot on a file to an agent to load it, or cut the thread to hide it.

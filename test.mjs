@@ -227,3 +227,19 @@ test('satır sınırı Türkçe ve İngilizce tabloda okunur', async () => {
   y('kok/Ajan Bir/baska/sinir.md', '| File | Job | Limit |\n|---|---|---|\n| `uzun.md` | x | 2 lines |\n| `kisa.md` | x | 3 satır |\n'); await new Promise((r) => setTimeout(r, 900));
   assert.deepEqual((await api('durum')).j.sinirlar.map((s) => [path.basename(s.yol), s.sinir]).sort(), [['kisa.md', 3], ['uzun.md', 2]]);
 });
+test('skill, hook ve MCP listelenir, gizli değerler sayfaya gitmez', async () => {
+  const A1 = path.join(T, 'kok/Ajan Bir'), G = 'GIZLI-DEGER';
+  y('kok/Ajan Bir/.claude/skills/yayin/SKILL.md', '# Yayın\n'); y('claude/skills/ozetle/SKILL.md', '# Özetle\n'); y('claude/skills/bos/not.txt', '');
+  y('kok/Ajan Bir/.claude/settings.json', JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: `curl -H ${G}` }, { type: 'command', command: 'x' }] }] } }));
+  y('claude/settings.json', JSON.stringify({ env: { K: G }, hooks: { Stop: [{ hooks: [{ type: 'command', command: G }] }] } }));
+  y('kok/Ajan Bir/.mcp.json', JSON.stringify({ mcpServers: { depo: { command: 'npx', args: [G], env: { TOKEN: G } } } }));
+  y('claude/.claude.json', JSON.stringify({ mcpServers: { takvim: { type: 'streamable-http', url: `https://x/?k=${G}`, headers: { a: G } }, tuhaf: { type: G } }, projects: { [A1]: { mcpServers: { benim: { type: 'sse', url: G } } } } }));
+  const r = await api('araclar?a=' + encodeURIComponent('Ajan Bir'));
+  assert.deepEqual(r.j, {
+    skill: [{ ad: 'yayin', yer: 'proje' }, { ad: 'ozetle', yer: 'genel' }],
+    hook: [{ ad: 'PreToolUse', ek: 'Bash', yer: 'proje', adet: 2 }, { ad: 'Stop', ek: '', yer: 'genel', adet: 1 }],
+    mcp: [{ ad: 'depo', ek: 'stdio', yer: 'proje' }, { ad: 'benim', ek: 'sse', yer: 'yerel' }, { ad: 'takvim', ek: 'http', yer: 'genel' }, { ad: 'tuhaf', ek: '', yer: 'genel' }],
+  });
+  y('kok/Ajan Bir/.mcp.json', '{bozuk'); assert.equal((await api('araclar?a=' + encodeURIComponent('Ajan Bir'))).j.mcp.length, 3);
+  assert.equal((await api('araclar?a=yok')).kod, 400);
+});
