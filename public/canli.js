@@ -1,6 +1,6 @@
 // Canlı harita: ajanlar, dosyalar ve aralarındaki ipler. Olaylar açık bütün Claude sohbetlerinden gelir.
 import { cevir } from './dil.js';
-import { h, doldur, api, tost, dene, ikon } from './ortak.js';
+import { h, doldur, api, tost, dene, ikon, md } from './ortak.js';
 import { sohbetYenile, sohbetleri, sohbetDinle } from './sohbetler.js';
 import { sohbetYap } from './sohbet.js';
 import { devir, devirAc, devirDinle, kazan, kisa, motorAdi, sinirYazi } from './devir.js';
@@ -250,19 +250,31 @@ export function canliHarita(tuval, ctx) {
 
   // ---- dosya kartı ----
   function kartKapat() { seciliKart?.remove(); seciliKart = null; }
+  // Kartın yeri: düğümün altı, ekranın içinde kalacak şekilde
+  function kartYerlestir(n, kart) {
+    const x = n.x * G.o + G.x, y = n.y * G.o + G.y + 26;
+    kart.style.left = Math.max(8, Math.min(kok.clientWidth - kart.offsetWidth - 8, x - kart.offsetWidth / 2)) + 'px';
+    kart.style.top = Math.max(8, Math.min(kok.clientHeight - kart.offsetHeight - 8, y)) + 'px';
+  }
   function kartAc(n) {
     kartKapat(); const p = n.d.yol;
-    seciliKart = h('div.dkart', h('b', n.d.baslik), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`),
+    // Dosyanın içeriği kartta okunur, içindeki bağlantılar o dosyayı açar
+    const onizle = h('div.donizle.md', { onclick: (o) => { const a = o.target.closest('.bag'); if (a) ctx.ac(a.dataset.p); } }, h('p.bos', '…'));
+    const kart = seciliKart = h('div.dkart', h('b', n.d.baslik), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`), onizle,
       n.d.hafiza ? h('p.bos', cevir('memoryManaged')) : K.ajan.filter((a) => D().ajanlar[a][p] || n.d.alan !== a).map((a) => {
         const s = D().ajanlar[a][p]?.d, su = s === 'bastan' ? 'bastan' : !s || s === 'gizli' ? 'gizli' : 'gerekince', dis = n.d.alan !== a && n.d.alan !== 'genel';
         return h('label', h('span', ctx.alan(a).ad), h('select', { onchange: (o) => (o.target.value === 'bastan' ? bagla(a, p) : ctx.durumVer(a, p, o.target.value).catch((x) => { tost(x.message); guncelle(); })) },
           [['bastan', cevir('alwaysReads')], (!dis || su === 'gerekince') && ['gerekince', cevir('onDemandTitle')], ['gizli', cevir('doesNotRead')]].filter(Boolean).map(([v, t]) => h('option', { value: v, selected: v === su }, t))));
       }),
       h('div.alt_', h('button.dugme', { onclick: () => ctx.ac(p) }, cevir('openAndEdit')), K.serbest.includes(p) && h('button.dugme', { onclick: () => { K.serbest = K.serbest.filter((x) => x !== p); sakla(); guncelle(); } }, cevir('removeFromMap'))));
-    kok.append(seciliKart);
-    const x = n.x * G.o + G.x, y = n.y * G.o + G.y + 26;
-    seciliKart.style.left = Math.max(8, Math.min(kok.clientWidth - seciliKart.offsetWidth - 8, x - seciliKart.offsetWidth / 2)) + 'px';
-    seciliKart.style.top = Math.max(8, Math.min(kok.clientHeight - seciliKart.offsetHeight - 8, y)) + 'px';
+    kok.append(kart); kartYerlestir(n, kart);
+    const bagBul = (ref) => n.d.baglar?.find((l) => l.ref === ref || l.ref.replace(/\\ /g, ' ') === ref);
+    api('dosya?p=' + encodeURIComponent(p)).then((v) => {
+      if (seciliKart !== kart) return;
+      const m = v.metin.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
+      if (m) onizle.innerHTML = md(m, bagBul); else doldur(onizle, h('p.bos', cevir('emptyFile')));
+      kartYerlestir(n, kart);
+    }).catch((e) => { if (seciliKart === kart) doldur(onizle, h('p.hata', e.message)); });
   }
 
   // ---- küçük sohbet pencereleri ----

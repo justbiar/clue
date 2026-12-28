@@ -66,7 +66,7 @@ The other tool works in the same folder, so it can still open a file you left ou
 
 It can also happen by itself, without a preview: pick a tool and a limit, 99% for example. When Claude gets there, the other tool takes over in the same chat. Automatic is off until you turn it on, and works for chats inside Clue. For chats in the Claude app or a terminal, Clue offers the hand off when the limit is hit.
 
-You need [Codex CLI](https://github.com/openai/codex) for ChatGPT, and Antigravity CLI (`agy`) or [Gemini CLI](https://github.com/google-gemini/gemini-cli) for Gemini, signed in with your own account.
+You need [Codex CLI](https://github.com/openai/codex) for ChatGPT, and Antigravity CLI (`agy`) or [Gemini CLI](https://github.com/google-gemini/gemini-cli) for Gemini, signed in with your own account. Google closed Gemini CLI for personal accounts, so use Antigravity unless you have an API key or a work account.
 
 <img src="docs/handoff.webp" width="100%" alt="Hand off window: Gemini is selected, with the list of files that go along and the automatic setting">
 
@@ -131,6 +131,7 @@ In the browser on Linux and Windows, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kb
 | <kbd>⌘</kbd> <kbd>[</kbd> / <kbd>⌘</kbd> <kbd>]</kbd> | Back / Forward |
 | <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | Show or hide the sidebar |
 | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | Ask Claude |
+| <kbd>⌃</kbd> <kbd>`</kbd> | Show or hide the terminal (macOS and Linux) |
 
 ## How it works
 

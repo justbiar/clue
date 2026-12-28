@@ -39,7 +39,7 @@ cd clue
 
 Arayüz Türkçe ve İngilizce. Sistem dilini izler, Genel bakış sayfasının sağ üstünden değişir.
 
-Kısayollar: ⌘K ara, ⌘N yeni dosya, ⌘1 genel bakış, ⌘2 harita, ⌘[ geri, ⌃⌘S kenar çubuğu, ⌥⌘C Claude.
+Kısayollar: ⌘K ara, ⌘N yeni dosya, ⌘1 genel bakış, ⌘2 harita, ⌘[ geri, ⌃⌘S kenar çubuğu, ⌥⌘C Claude, ⌃` terminal (macOS ve Linux).
 
 ## Nasıl çalışır
 
@@ -68,7 +68,7 @@ Haritada her ajan bir kazandır, son sohbetin bağlamı arttıkça dolar. Kazan�
 
 Otomatik de olur: aracı ve sınırı seç (örneğin %99). Claude o sınıra gelince aynı sohbeti öteki araç sürdürür. Sen açana kadar kapalıdır ve yalnız Clue içindeki sohbetlerde çalışır. Claude uygulamasındaki veya terminaldeki sohbetlerde sınır dolunca Clue devretmeyi önerir.
 
-ChatGPT için [Codex CLI](https://github.com/openai/codex), Gemini için Antigravity CLI (`agy`) veya [Gemini CLI](https://github.com/google-gemini/gemini-cli) kurulu ve kendi hesabınla giriş yapılmış olmalı. Seçtiğin dosyalar ve sohbet OpenAI'a veya Google'a gider. Bilinen anahtar biçimleri önce silinir, yine de özel bilgi var mı bak. Gizli dosyalar gönderilmez ve öteki araca bunları açmaması söylenir.
+ChatGPT için [Codex CLI](https://github.com/openai/codex), Gemini için Antigravity CLI (`agy`) veya [Gemini CLI](https://github.com/google-gemini/gemini-cli) kurulu ve kendi hesabınla giriş yapılmış olmalı. Google kişisel hesaplarda Gemini CLI'yi kapattı, API anahtarın veya iş hesabın yoksa Antigravity kullan. Seçtiğin dosyalar ve sohbet OpenAI'a veya Google'a gider. Bilinen anahtar biçimleri önce silinir, yine de özel bilgi var mı bak. Gizli dosyalar gönderilmez ve öteki araca bunları açmaması söylenir.
 
 ## Okuma sırası ve simgeler
 

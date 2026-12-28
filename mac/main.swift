@@ -55,9 +55,9 @@ final class Uygulama: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         NSApp.activate(ignoringOtherApps: true)
     }
     // ---------- araç çubuğu: düğmeler sayfadaki window.defter(...) işlevini çağırır ----------
-    let dugmeler: [(id: String, simge: String, metin: String)] = [("yan", "sidebar.leading", "sidebar"), ("geri", "chevron.left", "back"), ("ileri", "chevron.right", "forward"), ("ara", "magnifyingglass", "searchShortcut"), ("yeni", "square.and.pencil", "newFileShortcut"), ("sohbet", "bubble.left.and.text.bubble.right", "macAskTooltip")]
+    let dugmeler: [(id: String, simge: String, metin: String)] = [("yan", "sidebar.leading", "sidebar"), ("geri", "chevron.left", "back"), ("ileri", "chevron.right", "forward"), ("ara", "magnifyingglass", "searchShortcut"), ("yeni", "square.and.pencil", "newFileShortcut"), ("terminal", "terminal", "terminalShortcut"), ("sohbet", "bubble.left.and.text.bubble.right", "macAskTooltip")]
     func toolbarAllowedItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(t) }
-    func toolbarDefaultItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { ["yan", "geri", "ileri"].map { .init($0) } + [.flexibleSpace] + ["ara", "yeni"].map { .init($0) } + [.space, .init("sohbet")] }
+    func toolbarDefaultItemIdentifiers(_ t: NSToolbar) -> [NSToolbarItem.Identifier] { ["yan", "geri", "ileri"].map { .init($0) } + [.flexibleSpace] + ["ara", "yeni"].map { .init($0) } + [.space, .init("terminal"), .init("sohbet")] }
     func toolbar(_ t: NSToolbar, itemForItemIdentifier k: NSToolbarItem.Identifier, willBeInsertedIntoToolbar w: Bool) -> NSToolbarItem? {
         guard let d = dugmeler.first(where: { $0.id == k.rawValue }) else { return nil }
         let o = NSToolbarItem(itemIdentifier: k)
@@ -137,7 +137,7 @@ final class Uygulama: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         sayfa(g, cevir("macSearch"), "ara", "k"); g.addItem(.separator()); sayfa(g, cevir("overview"), "genel", "1"); sayfa(g, cevir("map"), "harita", "2"); g.addItem(.separator()); sayfa(g, cevir("back"), "geri", "["); sayfa(g, cevir("forward"), "ileri", "]")
         ekle(cevir("macView"), [(cevir("macReload"), #selector(WKWebView.reload(_:)), "r"), (cevir("macFullScreen"), #selector(NSWindow.toggleFullScreen(_:)), "f")]); let v = ana.items[4].submenu!
         v.items[1].keyEquivalentModifierMask = [.command, .control]; v.addItem(.separator())
-        sayfa(v, cevir("macSidebar"), "yan", "s", [.command, .control]); sayfa(v, cevir("macAskClaude"), "sohbet", "c", [.command, .option])
+        sayfa(v, cevir("macSidebar"), "yan", "s", [.command, .control]); sayfa(v, cevir("macAskClaude"), "sohbet", "c", [.command, .option]); sayfa(v, cevir("macTerminal"), "terminal", "`", [.control])
         // seçim sayfada saklanır, sayfa yenilenince menüler de değişir
         let dm = NSMenu(title: cevir("language")), du = NSMenuItem(title: cevir("language"), action: nil, keyEquivalent: ""); du.submenu = dm; v.addItem(.separator()); v.addItem(du)
         sayfa(dm, cevir("systemLanguage"), "dil:", ""); dm.addItem(.separator())

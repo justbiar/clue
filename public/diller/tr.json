@@ -156,6 +156,7 @@
   "alwaysReads": "Baştan okur",
   "doesNotRead": "Okumaz",
   "openAndEdit": "Aç ve düzenle",
+  "emptyFile": "Bu dosya boş.",
   "removeFromMap": "Haritadan kaldır",
   "dragOrClick": "Haritaya sürükle veya tıkla",
   "showLess": "Daha az göster",
@@ -427,5 +428,14 @@
   "errHandoffLimit": "50 ile 100 arasında bir sınır seç.",
   "errHandoffChanged": "Metin sen baktıktan sonra değişti, bu yüzden hiçbir şey gönderilmedi. Devir penceresini açıp yeniden bak.",
   "errHandoffSilent": "{name} cevap yazmadan bitirdi. İzni olmayan bir şeye ihtiyaç duymuş olabilir. Yazarak sürdürebilirsin.",
-  "errHandoffExit": "{name} durdu ({code}). {detail}"
+  "errHandoffExit": "{name} durdu ({code}). {detail}",
+  "errGeminiMoved": "Google kişisel hesaplarda Gemini CLI'yi kapattı. Antigravity CLI'yi kur, Terminal'de bir kez agy çalıştırıp giriş yap, sonra yeniden devret.",
+  "errGeminiSignIn": "Gemini CLI'de giriş yapılmamış. Terminal'de bir kez gemini çalıştırıp giriş yap, sonra yeniden devret.",
+  "terminalShortcut": "Terminal (⌃`)",
+  "terminalNew": "Yeni terminal",
+  "terminalHide": "Terminali gizle",
+  "terminalResize": "Boyutu değiştirmek için sürükle",
+  "terminalEnded": "[Kabuk kapandı ({code}). Yenisini açmak için Return'e bas.]",
+  "errTerminalUnsupported": "Terminal henüz Windows'ta çalışmıyor.",
+  "macTerminal": "Terminal"
 }

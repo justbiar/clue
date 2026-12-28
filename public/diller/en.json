@@ -159,6 +159,7 @@
   "alwaysReads": "Always loaded",
   "doesNotRead": "Not read",
   "openAndEdit": "Open and edit",
+  "emptyFile": "This file is empty.",
   "removeFromMap": "Remove from map",
   "dragOrClick": "Drag to the map or click",
   "showLess": "Show less",
@@ -463,5 +464,14 @@
   "errHandoffLimit": "Choose a limit between 50 and 100.",
   "errHandoffChanged": "The text changed after you looked at it, so nothing was sent. Open the hand off window and check it again.",
   "errHandoffSilent": "{name} ended without an answer. It may have needed a permission it does not have. Write to it to go on.",
-  "errHandoffExit": "{name} stopped ({code}). {detail}"
+  "errHandoffExit": "{name} stopped ({code}). {detail}",
+  "errGeminiMoved": "Google no longer supports Gemini CLI for personal accounts. Install Antigravity CLI, run agy once to sign in, then hand off again.",
+  "errGeminiSignIn": "Gemini CLI is not signed in. Run gemini once in Terminal, sign in, then hand off again.",
+  "terminalShortcut": "Terminal (⌃`)",
+  "terminalNew": "New terminal",
+  "terminalHide": "Hide terminal",
+  "terminalResize": "Drag to resize",
+  "terminalEnded": "[The shell ended ({code}). Press Return to start a new one.]",
+  "errTerminalUnsupported": "The terminal does not work on Windows yet.",
+  "macTerminal": "Terminal"
 }

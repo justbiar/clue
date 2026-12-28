@@ -8,6 +8,7 @@ import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
 import { simgeCiz, simgePenceresi } from './simge.js';
 import { sohbetListesi, sohbetYenile, sohbetMenu } from './sohbetler.js';
+import { terminalYap } from './terminal.js';
 
 const yerel = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('defter.' + k)); localStorage.setItem('defter.' + k, JSON.stringify(v)); } catch { return null; } };
 let D = null;                                  // sunucudan gelen durum
@@ -79,7 +80,9 @@ const KOMUT = {
   geri: () => history.back(), ileri: () => history.forward(), ara: () => ara(), yeni: () => !$('dialog[open]') && yeniDosya(),
   genel: () => git({ sayfa: 'genel' }), harita: () => git({ sayfa: 'harita', a: suankiAjan() || ajanlar()[0].id }),
   sohbet: () => { if (document.body.classList.contains('canlisayfa')) return; const kapali = $('#sohbet').classList.contains('kapali'); sohbetAc(kapali); if (kapali) panel.odak(); },
+  terminal: () => terminal?.goster(),
 };
+let terminal = null;
 window.defter = (ne) => { if (ne.startsWith('dil:')) return dilDegis(ne.slice(4)); if (D && KOMUT[ne]) KOMUT[ne](); };
 function cubukCiz() {
   const canli = document.body.classList.contains('canlisayfa'), d = yer.sayfa === 'dosya' && dosya(yer.p);
@@ -88,7 +91,7 @@ function cubukCiz() {
   document.title = baslik;
   window.webkit?.messageHandlers?.defter?.postMessage({ baslik, alt, dil: DIL, sohbet: !canli });
   const b = (ne, ik, t, ek) => h('button' + (ne === 'yeni' ? '.itici' : ''), { title: t, 'aria-label': t, onclick: KOMUT[ne], ...ek }, ikon(ik));
-  doldur($('#cubuk'), b('yan', 'yan', cevir('sidebar')), b('geri', 'geri', cevir('back')), b('ileri', 'ok', cevir('forward')), h('b', baslik), b('yeni', 'yeni', cevir('newFileShortcut')), b('ara', 'ara', cevir('searchShortcut')), b('sohbet', 'sohbet', cevir('askClaude'), { disabled: canli }));
+  doldur($('#cubuk'), b('yan', 'yan', cevir('sidebar')), b('geri', 'geri', cevir('back')), b('ileri', 'ok', cevir('forward')), h('b', baslik), b('yeni', 'yeni', cevir('newFileShortcut')), b('ara', 'ara', cevir('searchShortcut')), b('terminal', 'terminal', cevir('terminalShortcut')), b('sohbet', 'sohbet', cevir('askClaude'), { disabled: canli }));
 }
 
 // ---------- yan menü ----------
@@ -444,6 +447,7 @@ function dinle() {
   e.onmessage = dene(async (m) => {
     const o = JSON.parse(m.data);
     if (o.t === 'canli') { hareketOlay(o); return canliOlay(o, ctx); }
+    if (o.t === 'terminal') return terminal?.olay(o);
     if (o.t === 'sohbetler') return sohbetYenile();
     if (o.t === 'sinir') { sinirGeldi(o.sinir); return devirYenile(); }
     await yenile();
@@ -465,6 +469,7 @@ function dinle() {
   };
 }
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Backquote' && D) { e.preventDefault(); return KOMUT.terminal(); }
   if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !D) return;
   const k = e.key.toLowerCase();
   if (k === 'k') { e.preventDefault(); ara(); } else if (k === 'n') { e.preventDefault(); KOMUT.yeni(); }
@@ -474,5 +479,5 @@ document.addEventListener('keydown', (e) => {
 try {
   D = await api('durum');
   if (!acikDallar.size) for (const a of ajanlar()) if (Object.entries(D.ajanlar[a.id]).some(([p, s]) => s.d === 'bastan' && dosya(p).alan === a.id && !dosya(p).hafiza)) acikDallar.add(a.id);
-  sohbetKur(); sohbetYenile(); devirYenile().catch(() => {}); yer = adrestenOku(); ciz(); dinle();
+  sohbetKur(); terminal = terminalYap($('#terminal'), { klasor: () => suankiAjan() }); sohbetYenile(); devirYenile().catch(() => {}); yer = adrestenOku(); ciz(); dinle();
 } catch (e) { doldur($('#ana'), h('div.sayfa', h('h1.bas', cevir('couldNotOpen')), h('p.alt', e.message))); }

@@ -153,6 +153,24 @@ test('açık sohbetin okuduğu dosya canlı bildirilir, eski satırlar yok sayı
   const l = s.split('\n').filter((x) => x.startsWith('data:')).map((x) => JSON.parse(x.slice(5))).filter((x) => x.t === 'canli');
   assert.deepEqual(l.map((x) => [x.e, x.id, x.yollar?.[0]]), [['basla', 'a1', A], ['basla', 'a2', YALNIZ], ['bitir', 'a1', undefined]]);
 });
+test('terminal ajanın klasöründe açılır, boyu değişir, çıkınca kapanır', async () => {
+  if (WINDOWS) return assert.equal((await api('terminal', { alan: 'Ajan Bir' })).kod, 400);
+  const r = await fetch(`${U}/api/olay?k=${K}`), o = r.body.getReader(), c = new TextDecoder();
+  const t = (await api('terminal', { alan: 'Ajan Bir', sutun: 100, satir: 30 })).j;
+  assert.match(t.id, /^\w+$/);
+  await new Promise((ok) => setTimeout(ok, 800));   // kabuk tty adını yazsın
+  assert.equal((await api('terminal-boyut', { id: t.id, sutun: 120, satir: 40 })).j.var, true);
+  await new Promise((ok) => setTimeout(ok, 300));
+  await api('terminal-yaz', { id: t.id, s: 'stty size; pwd; exit\r' });
+  let s = ''; const bitis = Date.now() + 15000;
+  while (!s.includes('"son"') && Date.now() < bitis) s += c.decode((await Promise.race([o.read(), new Promise((ok) => setTimeout(() => ok({}), 15000))])).value || new Uint8Array());
+  o.cancel();
+  const l = s.split('\n').filter((x) => x.startsWith('data:')).map((x) => JSON.parse(x.slice(5))).filter((x) => x.t === 'terminal' && x.id === t.id);
+  const cikti = l.map((x) => x.s || '').join('');
+  assert.match(cikti, /\b40 120\b/); assert.ok(cikti.includes(path.join(T, 'kok/Ajan Bir'))); assert.ok(!cikti.includes('\x1b]7777;'));
+  assert.ok(l.some((x) => x.son != null));
+  assert.equal((await api('terminal-yaz', { id: t.id, s: 'x' })).j.var, false);
+});
 test('sohbetler Claude ile aynı, iki arşiv ayrı çalışır', async () => {
   const bul = async (id) => (await api('sohbetler')).j.find((x) => x.id === id), ISARET = path.join(T, KAYIT, CLI, 'archived.json');
   const a = await bul('local_a'); assert.deepEqual([a.sabit, a.arsiv, a.alan, a.baskaHesap], [true, null, 'Ajan Bir', false]);
@@ -289,6 +307,16 @@ test('devir: sohbet ve baştan okunan dosyalar gider, gizli dosya ve anahtar git
   assert.deepEqual([oku('codex.girdi'), r.slice(-3), r.includes('read-only')], ['Devam', ['resume', KOD, '-'], true]);
   assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'gemini' })).kod, 400); assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'constructor' })).kod, 400);
   await api('gorunurluk', { alan: 'Ajan Bir', p: KURGU, durum: 'gerekince' });
+});
+test('Gemini: Antigravity önce gelir, Gemini CLI giriş hatasında ne yapılacağı yazar', async () => {
+  const dene = async () => { const o = await sohbetEt({ devir: 'gemini', dosyalar: [A], mesaj: 'Sür' }); return [o.filter((x) => x.t === 'metin').map((x) => x.s).join(''), o.at(-1).hata]; };
+  const cik = (kod, s) => komutYaz('gemini', `if(process.env.NO_BROWSER!=='true')process.exit(9);console.error(${JSON.stringify(s)});process.exit(${kod});`);
+  cik(41, 'Please set an Auth method'); assert.match((await dene())[1], /not signed in/);
+  cik(1, 'This client is no longer supported for individuals. Please migrate to the Antigravity suite.\n\nIf you are using an Enterprise account, see the docs'); assert.match((await dene())[1], /Install Antigravity/);
+  cik(1, 'Başka hata'); assert.match((await dene())[1], /stopped \(1\)\. Başka hata/);
+  komutYaz('agy', `yaz({event:'init',conversation_id:'${KOD}',init:{model:'a'}});yaz({event:'step_update',step_update:{conversation_id:'${KOD}',step_index:1,step_type:'agent_response',text_delta:'AGY'}});yaz({event:'result',result:{status:'SUCCESS'}});`);
+  assert.deepEqual(await dene(), ['AGY', null]);
+  for (const x of ['gemini', 'agy'].flatMap((x) => [x, x + '.js', x + '.cmd'])) fs.rmSync(path.join(T, 'bin', x), { force: true });
 });
 test('devir önizlemesi giden metnin aynısı, sohbet çıkarılabilir, değişen metin gönderilmez', async () => {
   devirKur(.2); const g = { alan: 'Ajan Bir', devir: 'codex', kaynak: DEVIRID, dosyalar: [A], mesaj: 'Buradan sür', geri: '[person] ARADA-DENEN' };

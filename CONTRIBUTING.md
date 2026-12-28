@@ -39,11 +39,13 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | `devir.mjs` | hands a chat and its files to Codex or Gemini |
 | `oturum.mjs`, `onbellek.mjs` | Code sessions and normal chats from the Claude app |
 | `araclar.mjs` | skills, hooks and MCP servers of an agent, read-only |
+| `terminal.mjs` | the built-in terminal: a real shell through the system `script` command (macOS and Linux) |
 | `public/app.js` | pages, commands, dialogs |
 | `public/canli.js` | live map |
 | `hareket.mjs`, `public/hareket.js` | Computer mode of the map: which site, app or tool Claude is using |
 | `public/logo.js` | logos of known sites, add yours here |
 | `public/sohbet.js`, `public/sohbetler.js` | chat panel, chat list |
+| `public/terminal.js` | terminal panel and its small VT100/xterm screen |
 | `public/diller/` | interface text, one file per language |
 | `public/dil.js`, `public/ceviri.js` | picks the language, finds the text |
 | `public/stil.css` | all colors and styles, theme variables at the top |

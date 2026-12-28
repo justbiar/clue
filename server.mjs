@@ -12,6 +12,7 @@ import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, ok
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
 import { araclar } from './araclar.mjs';
+import { terminaller, TERMINAL_VAR } from './terminal.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
 import { cevirici } from './public/ceviri.js';
@@ -426,8 +427,8 @@ function sohbet(req, res, g) {
   if (oto && sinirDolu(sinir, devirAyari.esik)) return devret(oto, g.oturum || null, devirMetni(a, g.oturum || null, geri + mesaj), true);
   claudeKos({ a, g, mesaj: geri + mesaj, mod, yolla, is, son, oto, devret: (kaynak) => devret(oto, kaynak, devirMetni(a, kaynak, mesaj), true) });
 }
-function surecKos(is, bin, arg, a, girdi, isle, kapandi) {
-  let c; try { c = baslat(bin, arg, { cwd: a.kok, env: altOrtam(bin) }); } catch (e) { return kapandi(-1, e.message); }
+function surecKos(is, bin, arg, a, girdi, isle, kapandi, ek) {
+  let c; try { c = baslat(bin, arg, { cwd: a.kok, env: { ...altOrtam(bin), ...ek } }); } catch (e) { return kapandi(-1, e.message); }
   is.surec = c;
   let kalan = '', err = '', bitti = false;
   const satir = (s) => { let o; try { o = JSON.parse(s); } catch { return; } if (o && typeof o === 'object') isle(o); };
@@ -529,8 +530,12 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
     if (sonuc?.hata && !basladi && !is.durdu && /quota/i.test(sonuc.hata) && sira + 1 < modeller.length) return baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira: sira + 1 });
     if (sonuc && !sonuc.hata && !yazdi) return son(cevir('errHandoffSilent', { name: ad }));   // izin reddedilince araç sessizce bitebiliyor
     if (sonuc) return son(sonuc.hata && `${ad}: ${sonuc.hata}`);
+    if (x.ad === 'gemini' && !is.durdu) {
+      if (/no longer supported[\s\S]*antigravity/i.test(err)) return son(cevir('errGeminiMoved'));   // Google kişisel hesaplarda Gemini CLI'yi kapattı
+      if (kod === 41) return son(cevir('errGeminiSignIn'));
+    }
     son(is.durdu || kod === null ? cevir('stopped') : cevir('errHandoffExit', { name: ad, code: kod, detail: err.split('\n').at(-1).slice(0, 400) }));
-  });
+  }, x.ad === 'gemini' && { NO_BROWSER: 'true' });   // giriş için tarayıcı onayı bekleyip takılmasın
 }
 
 // ---------- canlı izleme ----------
@@ -778,7 +783,19 @@ const YOLLAR = {
     const { tam, iz } = elleDevir(a, g); return { metin: tam, iz, token: tokenTahmini(tam) };
   },
   'POST /api/dur': (q, g) => { sohbetler.get(g.id)?.kill(); return {}; },
+  // Terminal: var olan oturum verilirse ona bağlanılır (sayfa yenilendiğinde), yoksa yeni kabuk açılır.
+  'POST /api/terminal': (q, g) => {
+    if (!TERMINAL_VAR) throw hata(400, 'errTerminalUnsupported');
+    const eski = typeof g.id === 'string' && terminal.bul(g.id);
+    if (eski) { terminal.boyut(eski.id, g.sutun, g.satir); return terminal.bilgi(eski); }
+    const a = alanBul(g.alan);
+    return terminal.bilgi(terminal.ac({ kok: a && a.id !== GENEL ? a.kok : TARANAN, sutun: g.sutun, satir: g.satir }));
+  },
+  'POST /api/terminal-yaz': (q, g) => ({ var: terminal.yaz(g.id, g.s) }),
+  'POST /api/terminal-boyut': (q, g) => ({ var: terminal.boyut(g.id, g.sutun, g.satir) }),
+  'POST /api/terminal-kapat': (q, g) => ({ var: terminal.kapat(g.id) }),
 };
+const terminal = terminaller((id, o) => bildir({ t: 'terminal', id, ...o }));
 
 const istek = async (req, res) => {
   const json = (kod, o) => { res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
@@ -819,7 +836,7 @@ const istek = async (req, res) => {
   }
 };
 const sunucu = http.createServer((req, res) => istekDili.run(Object.hasOwn(DILLER, req.headers['x-dil'] || '') ? req.headers['x-dil'] : 'en', () => istek(req, res)));
-const kapat = () => { for (const c of sohbetler.values()) c.kill(); process.exit(0); };
+const kapat = () => { for (const c of sohbetler.values()) c.kill(); terminal.hepsiniKapat(); process.exit(0); };
 process.on('SIGTERM', kapat); process.on('SIGINT', kapat);
 tara(); izle(); sohbetleriIzle(); masaustunuIzle();
 sunucu.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Choose another one with DEFTER_PORT.` : e.message); process.exit(1); });
