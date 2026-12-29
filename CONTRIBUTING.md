@@ -35,7 +35,7 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | `cekirdek.mjs` | finds links, works out what each agent sees |
 | `bin/clue.mjs` | the `npx` command: folder, free port, browser |
 | `yol.mjs` | use this instead of `node:path`, so paths have `/` on Windows too |
-| `calisan.mjs` | who is working right now: Gemini and ChatGPT started outside Clue (each gets its own pot on the map), the ones Clue started, and background commands |
+| `calisan.mjs` | who is working right now: Gemini and ChatGPT started outside Clue (their logo is on the pot of their folder), the ones Clue started, and background commands |
 | `sistem.mjs` | what differs per system: folders, Trash, opening links, starting commands |
 | `devir.mjs` | hands a chat and its files to Codex or Gemini |
 | `oturum.mjs`, `onbellek.mjs` | Code sessions and normal chats from the Claude app |

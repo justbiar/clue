@@ -24,3 +24,4 @@
 @keyframes askkare1{0%{visibility:visible}50%,100%{visibility:hidden}}@keyframes askkare2{0%{visibility:hidden}50%,100%{visibility:visible}}
 @keyframes askzipla{0%{transform:none}50%,100%{transform:translateY(1px)}}@keyframes askoku{0%{transform:none}50%,100%{transform:translateY(-1px)}}
 @keyframes askuyku{from{transform:translate(-2px,4px);opacity:1}to{transform:translate(2px,-3px);opacity:0}}
+[data-stil=askeri] .amblem.cok{left:92%;width:46%}[data-stil=askeri] .amblem.cok svg{width:17px;height:17px}

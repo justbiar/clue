@@ -36,3 +36,4 @@
 @keyframes sirinuyku{0%{transform:translate(-6px,8px);opacity:0}40%{opacity:1}100%{transform:translate(8px,-10px);opacity:0}}
 @keyframes sirinoku{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}@keyframes sirinyaz{from{transform:translate(-9px,-1px)}to{transform:translate(-4px,4px)}}
 @keyframes sirinfokur{0%,100%{transform:scale(1,1)}50%{transform:scale(1.050,.950)}}@keyframes sirinel{to{transform:rotate(-150deg)}}
+[data-stil=sirin] .amblem.cok{left:92%;width:44%}[data-stil=sirin] .amblem.cok svg{width:17px;height:17px}

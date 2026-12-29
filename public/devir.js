@@ -29,7 +29,7 @@ export function kazan(motor = 'claude') {
     svg('path', { class: 'govde', d: GOVDE }), svg('g', { 'clip-path': `url(#${id})` }, sivi, svg('g', { class: 'kabar' }, ...kabar)),
     svg('path', { class: 'kenar', d: GOVDE }), svg('rect', { class: 'agiz', x: -39, y: -32, width: 78, height: 9, rx: 4.5 }), yazi);
   const amblem = h('span.amblem'), kok = h('div.kazank', e, amblem);
-  kok.motor = (m) => { if (kok.dataset.motor === m) return; kok.dataset.motor = m; doldur(amblem, motorIkon(m)); };
+  kok.motor = (m, hepsi = [m]) => { const k = hepsi.join(); if (kok.dataset.motor === m && amblem.dataset.kim === k) return; kok.dataset.motor = m; amblem.dataset.kim = k; amblem.classList.toggle('cok', hepsi.length > 1); doldur(amblem, hepsi.map((x) => motorIkon(x))); };
   // oran: 0..1, bilinmiyorsa null
   kok.doldur = (oran, metin = '') => { sivi.style.transform = `translateY(${oran == null ? 48 : 38 - Math.min(1, Math.max(.03, oran)) * 60}px)`; yazi.textContent = metin; e.classList.toggle('dolu', oran >= .8); };
   kok.motor(motor); kok.doldur(null); return kok;

@@ -11,7 +11,7 @@ export function stilKazan(motor = 'claude', s = stil()) {
   if (!s.kazan) return kazan(motor);
   const kok = h('div.kazank', { html: s.kazan.replaceAll('{id}', 'stilkazan' + ++no) }), e = kok.firstElementChild, sivi = e.querySelector('.sivi'), yazi = e.querySelector('.yuzde'), amblem = h('span.amblem');
   e.classList.add('kazan'); kok.append(amblem);
-  kok.motor = (m) => { if (kok.dataset.motor === m) return; kok.dataset.motor = m; doldur(amblem, motorIkon(m)); };
+  kok.motor = (m, hepsi = [m]) => { const k = hepsi.join(); if (kok.dataset.motor === m && amblem.dataset.kim === k) return; kok.dataset.motor = m; amblem.dataset.kim = k; amblem.classList.toggle('cok', hepsi.length > 1); doldur(amblem, hepsi.map((x) => motorIkon(x))); };
   kok.doldur = (oran, metin = '') => { const [bos, dolu] = s.dolum; sivi.style.transform = `translateY(${oran == null ? bos + 8 : bos + (dolu - bos) * Math.min(1, Math.max(.06, oran))}px)`; yazi.textContent = metin; e.classList.toggle('dolu', oran >= .8); e.classList.toggle('bosk', oran == null); };
   kok.motor(motor); kok.doldur(null); return kok;
 }
