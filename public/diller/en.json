@@ -706,6 +706,7 @@
   "dtErased": "Erased",
   "dtErasedLines": "Erased lines",
   "dtFailed": "Failed",
+  "dtUsed": "Used",
   "dtFilesRead": "Files read",
   "dtFilesChanged": "Files changed",
   "dtLines": "Lines",

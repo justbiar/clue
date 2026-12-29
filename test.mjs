@@ -13,7 +13,7 @@ import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
 import { siteBul, yerler, neYapti, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
 import { arkaplanDefteri } from './arkaplan.mjs';
-import { kutular, dosyaGrubu } from './detay.mjs';
+import { kutular, dosyaGrubu, aciklama } from './detay.mjs';
 import { kurallaraBol, kuralListesi, tekrarlar, altKapsam, cevapCoz, soru } from './kurallar.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
@@ -670,6 +670,7 @@ test('detay haritası: çağrı doğru kutulara düşer, komutun kendisi taşın
   assert.deepEqual(k('Bash', { command: 'cd /a && npm test' }), ['terminal:npm']);
   for (const command of ['for x in 1; do y; done', 'P="/a/gizli not.md"; cat "$P"', '"$BIN" x']) assert.deepEqual(k('Bash', { command }), ['terminal:']);
   assert.deepEqual(k('Grep', { pattern: 'x' }), ['terminal:']); assert.deepEqual(k('WebFetch', { url: 'https://x.com/a?k=gizli' }), ['site:x.com']); assert.deepEqual(k('ToolSearch', {}), []);
+  assert.deepEqual([aciklama('Bash', { command: 'cat x' }), aciklama('Bash', { command: 'cat x', description: 'Oku' }), aciklama('Bash', null), aciklama('Grep', { pattern: 'x' }), aciklama('Read', { file_path: '/a/b.md' })], ['', 'Oku', '', 'x', 'b.md']);
 });
 test('detay haritası: ajanın son 24 saati, olmayan iş işaretli ve canlı olay kutularıyla gelir', async () => {
   const simdi = Date.now(), dosya = KAYIT + '/' + '22222222-2222-4222-8222-222222222222.jsonl', satir_ = (type, content, z = simdi) => JSON.stringify({ type, timestamp: new Date(z).toISOString(), message: { content } }) + '\n';

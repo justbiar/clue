@@ -1,6 +1,6 @@
 // Ajan detay haritası: bir araç çağrısının hangi kutulara düştüğünü bulur. Komutun kendisi değil, yalnız programın adı çıkar.
 import path from './yol.mjs';
-import { program } from './hareket.mjs';
+import { program, neYapti } from './hareket.mjs';
 
 const KOD = /\.(m?[jt]sx?|c[jt]s|vue|svelte|astro|css|s[ac]ss|less|html?|py|ipynb|rb|php|go|rs|java|kts?|swift|m|mm|c|cc|cpp|cxx|h|hpp|cs|fs|scala|clj|exs?|erl|hs|lua|r|jl|dart|zig|nim|sol|move|sql|graphql|proto|sh|bash|zsh|fish|ps1|bat|json[c5]?|ya?ml|toml|xml|gradle|tf|vert|frag|glsl)$/i;
 const KODAD = /^(Dockerfile|Makefile|Gemfile|Rakefile|Podfile|Brewfile|Procfile|\.[\w-]+(rc|ignore|config)|\.editorconfig)$/;
@@ -18,3 +18,5 @@ export function kutular(ad, g, { yerler, yollar, goreli }) {
   }
   return [...new Map(l.map((x) => [`${x.g}:${x.tur}:${x.ad}`, x])).values()];
 }
+// Claude'un yazdığı açıklama. Komutta yoksa boş döner: programın adı zaten kutunun başlığıdır.
+export const aciklama = (ad, g) => (ad === 'Bash' && !g?.description ? '' : neYapti(ad, g));

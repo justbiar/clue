@@ -40,7 +40,7 @@ export function detayHaritasi(tuval, ctx, alan) {
   const topla = (n) => n.olay.reduce((t, e) => { if (e.h) t.hata++; else { t[e.ey.ne]++; t.arti += e.ey.arti || 0; t.eksi += e.ey.eksi || 0; } return t; }, { oku: 0, yaz: 0, sil: 0, arti: 0, eksi: 0, hata: 0 });
   const fark = (t) => (t.arti || t.eksi) > 0 && h('span.dtfark', t.arti > 0 && h('span.arti', '+' + say(t.arti)), t.eksi > 0 && h('span.eksi', '−' + say(t.eksi)));
   // Dosyada ne yapıldığı, diğerlerinde Claude'un kendi kısa açıklaması yazar
-  const yapilan = (e, n) => (e.h ? cevir('dtFailed') + (n.tur === 'dosya' || !e.ne ? '' : ': ' + e.ne) : n.tur === 'dosya' ? cevir({ oku: 'dtRead', yaz: 'dtWrote', sil: e.ey.eksi ? 'dtErasedLines' : 'dtErased' }[e.ey.ne]) : e.ne || kisa(n));
+  const yapilan = (e, n) => (e.h ? cevir('dtFailed') + (n.tur === 'dosya' || !e.ne ? '' : ': ' + e.ne) : n.tur === 'dosya' ? cevir({ oku: 'dtRead', yaz: 'dtWrote', sil: e.ey.eksi ? 'dtErasedLines' : 'dtErased' }[e.ey.ne]) : e.ne || cevir('dtUsed'));
   const yanan = () => new Set([...suren.values()].flatMap((s) => s.k));
 
   function kutu(n, y) {
@@ -111,7 +111,7 @@ export function detayHaritasi(tuval, ctx, alan) {
   function olay(o) {
     if (o.e === 'istek') oturumlar.add(o.oturum);
     else if (o.e === 'cevap') { oturumlar.delete(o.oturum); for (const [id, s] of suren) if (s.oturum === o.oturum) suren.delete(id); }
-    else if (o.e === 'basla' && o.d?.length) { oturumlar.add(o.oturum); isle({ ...o, ne: o.motor ? o.ne : o.yapti, z: Date.now() }); suren.set(o.id, { oturum: o.oturum, k: olaylar.get(o.id).k, z: Date.now() }); }
+    else if (o.e === 'basla' && o.d?.length) { oturumlar.add(o.oturum); isle({ ...o, ne: o.motor ? o.ne : o.ac, z: Date.now() }); suren.set(o.id, { oturum: o.oturum, k: olaylar.get(o.id).k, z: Date.now() }); }
     else if (o.e === 'bitir') { const e = olaylar.get(o.id), s = suren.get(o.id); if (e && o.h) e.h = true; if (s) setTimeout(() => { suren.delete(o.id); ciz(); }, Math.max(0, 1500 - (Date.now() - s.z))); }
     else if (o.e === 'yer' && olaylar.has(o.id)) {   // sitesi sonradan öğrenildi
       const e = olaylar.get(o.id); for (const k of e.k) { const n = N.get(k); n.olay = n.olay.filter((x) => x !== e); if (!n.olay.length) { N.delete(k); if (secili === k) secili = null; } }

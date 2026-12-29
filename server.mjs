@@ -19,7 +19,7 @@ import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
 import { modelleriSor, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
-import { kutular } from './detay.mjs';
+import { kutular, aciklama } from './detay.mjs';
 import { kimCalisiyor } from './calisan.mjs';
 import { kuralListesi, tekrarlar, celiskiler, altKapsam, kuralIzi, soru, cevapCoz, SEMA, YONERGE } from './kurallar.mjs';
 import { cevirici } from './public/ceviri.js';
@@ -723,7 +723,7 @@ function ajanDetayi(a) {
   const l = k.slice(0, DETAY_SOHBET).flatMap((x) => {
     let m; try { m = parcaOku(x.p, Math.max(0, x.boy - DETAY_BOY), x.boy).toString('utf8'); } catch { return []; }
     if (x.boy > DETAY_BOY && !(Date.parse(/"timestamp":"([^"]+)"/.exec(m)?.[1]) < gun)) kesik = true;
-    return gecmisHareket(m, Date.now(), 864e5, new Map(), (b, yer) => ({ d: kutuAl(a, b.name, b.input, yer), ey: eylem(b.name, b.input) })).map(({ id, z, ne, d, ey, h }) => ({ id, z, ne, d, ey, h }));
+    return gecmisHareket(m, Date.now(), 864e5, new Map(), (b, yer) => ({ d: kutuAl(a, b.name, b.input, yer), ey: eylem(b.name, b.input), ac: aciklama(b.name, b.input) })).map(({ id, z, ac, d, ey, h }) => ({ id, z, ne: ac, d, ey, h }));
   });
   return { kesik, liste: l.filter((x) => x.d.length).sort((x, y) => x.z - y.z) };
 }
@@ -757,7 +757,7 @@ function satirIsle(a, oturum, satir, p) {
     if (!id || gorulenArac.has(id)) return; gorulenArac.add(id); if (gorulenArac.size > 5000) gorulenArac.clear();
     const ey = eylem(ad, g), yollar = dokunulan(a, ad, g); sekmeBekle(id, ad, sekmeAl(oturum, p));
     const yer = yerler(ad, g, sekmeAl(oturum, p)); if (yer[0]?.tur === 'tarayici' && g?.tabId != null) { if (yersiz.size > 100) yersiz.clear(); yersiz.set(id, { oturum, ad, g: { tabId: g.tabId } }); }
-    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yer, d: kutuAl(a, ad, g, yer), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
+    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yer, d: kutuAl(a, ad, g, yer), yapti: neYapti(ad, g), ac: aciklama(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
   const k = kullanim(o); if (k) yolla({ e: 'baglam', model: k.model, token: k.token, pencere: pencere(k.model, k.token, pencereler) });
   if (sinirHatasi(o)) yolla({ e: 'sinir' });
