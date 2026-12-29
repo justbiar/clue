@@ -592,12 +592,12 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
 const dinleyenler = new Set();
 const bildir = (o) => { for (const r of dinleyenler) r.write(`data: ${JSON.stringify(o)}\n\n`); };
 // Kim çalışıyor: sayfa açıkken birkaç saniyede bir bakılır, yalnız değişince haber verilir
-const GECICI = process.env.DEFTER_GECICI || path.join(process.env.CLAUDE_CODE_TMPDIR || '/tmp', `claude-${process.getuid?.() ?? 0}`);
 let calisan = {}, calisanBakiyor = false;
 async function calisanBak() {
   if (calisanBakiyor || !dinleyenler.size) return; calisanBakiyor = true;
   try {
-    const y = await kimCalisiyor(alanlar.filter((a) => a.id !== GENEL).map((a) => ({ id: a.id, kok: a.kok, slug: sluglastir(a.kok) })), GECICI);
+    const is = arkaplan.guncelle(); if (arkaplan.hazir()) await is;   // ilk okuma uzun sürebilir, harita onu beklemez
+    const y = await kimCalisiyor(alanlar.filter((a) => a.id !== GENEL).map((a) => ({ id: a.id, kok: a.kok, slug: sluglastir(a.kok) })), arkaplan.hazir() ? await arkaplan.surenler() : []);
     if (JSON.stringify(y) !== JSON.stringify(calisan)) { calisan = y; bildir({ t: 'calisan', alanlar: y }); }
   } catch (e) { console.error(e.message); } finally { calisanBakiyor = false; }
 }

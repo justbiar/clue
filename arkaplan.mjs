@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import path, { WINDOWS, duz } from './yol.mjs';
 import { dosyaOku } from './kullanim.mjs';
 import { gizle } from './devir.mjs';
+import { yazilanDosyalar } from './calisan.mjs';
 
 const GUN = 864e5, CIKTI = 24e3;
 const IZ = ['"name":"Bash"', '"name":"PowerShell"', '"name":"TaskStop"', '"backgroundTaskId"', '"tool_use_id"', '<task-notification>'].map((x) => Buffer.from(x));
@@ -51,9 +52,7 @@ function yazilanlar(yollar) {
   if (WINDOWS) return Promise.resolve(null);
   return new Promise((ok) => execFile('lsof', ['-w', '-Fan', '--', ...yollar], { timeout: 5000, maxBuffer: 4 << 20 }, (e, cikti) => {
     if (e && typeof e.code !== 'number') return ok(null);
-    const out = new Set(); let yaz = false;
-    for (const s of cikti.split('\n')) if (s[0] === 'a') yaz = /[wu]/.test(s[1]); else if (s[0] === 'n' && yaz) out.add(s.slice(1));
-    ok(out);
+    ok(yazilanDosyalar(cikti));
   }));
 }
 const gercek = (p) => fsp.realpath(p).then(duz, () => null);
@@ -85,12 +84,18 @@ export function arkaplanDefteri({ projeler, sure = 7 * GUN }) {
     for (const d of D.values()) for (const [id, s] of d.sonlar) { const k = out.get(id); if (k && (!k.durum || k.durum === 'durduruldu')) Object.assign(k, { durum: s.durum, son: s.son, kod: s.kod ?? null, cikti: k.cikti || s.cikti || '' }); }
     return [...out.values()];
   }
-  async function liste() {
-    const l = topla(), acik = l.filter((k) => !k.durum), yol = new Map();
-    await Promise.all(acik.map(async (k) => { const p = GECERLI.test(duz(k.cikti)) && await gercek(k.cikti); if (p) yol.set(k, p); }));
+  // Durduruldu veya bitti yazan komut geride program bırakabilir: çıktısına yazan varsa hâlâ çalışıyordur
+  async function durumlar() {
+    const l = topla(), yol = new Map();
+    await Promise.all(l.map(async (k) => { const p = GECERLI.test(duz(k.cikti)) && await gercek(k.cikti); if (p) yol.set(k, p); }));
     const canli = await yazilanlar([...new Set(yol.values())]);
-    for (const k of acik) k.durum = canli?.has(yol.get(k)) ? 'calisiyor' : canli || !yol.has(k) ? 'kayitsiz' : 'bilinmiyor';
-    return l.filter((k) => k.durum === 'calisiyor' || Date.now() - k.z < sure)
+    for (const k of l) if (canli?.has(yol.get(k))) Object.assign(k, { durum: 'calisiyor', son: null, kod: null }); else k.durum ??= canli || !yol.has(k) ? 'kayitsiz' : 'bilinmiyor';
+    return l;
+  }
+  // Harita için: süren her komutun proje klasörü, <geçici>/<proje>/<sohbet>/tasks/<no>.output yolundan
+  const surenler = async () => (await durumlar()).filter((k) => k.durum === 'calisiyor').map((k) => duz(k.cikti).split('/').at(-4));
+  async function liste() {
+    return (await durumlar()).filter((k) => k.durum === 'calisiyor' || Date.now() - k.z < sure)
       .sort((a, b) => (b.durum === 'calisiyor') - (a.durum === 'calisiyor') || b.z - a.z)
       .map(({ arac, cikti, ...k }) => ({ ...k, ne: gizle(k.ne).slice(0, 200), komut: gizle(k.komut).slice(0, 4000), ciktiVar: GECERLI.test(duz(cikti)) }));
   }
@@ -107,5 +112,5 @@ export function arkaplanDefteri({ projeler, sure = 7 * GUN }) {
       } finally { await f.close(); }
     } catch { return null; }
   }
-  return { ilerleme, hazir: () => hazir, guncelle: () => (is ??= guncelle().finally(() => { is = null; })), liste, cikti };
+  return { ilerleme, hazir: () => hazir, guncelle: () => (is ??= guncelle().finally(() => { is = null; })), liste, surenler, cikti };
 }

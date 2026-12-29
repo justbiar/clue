@@ -16,7 +16,7 @@ import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
-import { islemCoz, yazilanDosyalar } from './calisan.mjs';
+import { islemCoz, kimCalisiyor, yazilanDosyalar } from './calisan.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -559,7 +559,7 @@ test('arka plan: çalışan, biten, hatalı ve durdurulan ayrılır, anahtar gö
     + S({ type: 'attachment', attachment: { prompt: haber('bozuk', 'failed', 'Background command "x" failed with exit code 144') } })
     + S({ type: 'user', message: { content: 'örnek: ' + haber('canli', 'completed', 'x') } })   // metnin içindeki örnek sayılmaz
     + cagri(9, 'TaskStop', { task_id: 'duran' }) + sonuc(9));
-  const yazan = process.platform === 'win32' ? null : fs.openSync(cik('canli'), 'a');
+  let yazan = process.platform === 'win32' ? null : fs.openSync(cik('canli'), 'a');
   try {
     const a = arkaplanDefteri({ projeler: path.join(T, 'ap/projeler') }); await a.guncelle();
     const l = await a.liste(), bul = (id) => l.find((k) => k.id === id);
@@ -570,7 +570,11 @@ test('arka plan: çalışan, biten, hatalı ve durdurulan ayrılır, anahtar gö
     assert.deepEqual(await a.cikti('biten'), { metin: 'TOKEN=[hidden]\nhazır\n', kesik: false });
     assert.equal(await a.cikti('../../x'), null);
     fs.appendFileSync(path.join(T, p), S({ type: 'user', message: { content: haber('canli', 'completed', 'x (exit code 0)') } }));
-    await a.guncelle(); assert.equal((await a.liste()).find((k) => k.id === 'canli').durum, 'bitti');
+    await a.guncelle(); const lsof = yazan && !spawnSync('lsof', ['-v']).error, durum = async () => (await a.liste()).find((k) => k.id === 'canli').durum;
+    // Bitti yazsa da çıktısına yazan program varsa sürüyordur. Kaydı olmayan (ön plandaki) komut haritada sayılmaz.
+    const on = lsof && (y('ap/tasks/onplan.output', 'x'), fs.openSync(cik('onplan'), 'a'));
+    try { assert.equal(await durum(), lsof ? 'calisiyor' : 'bitti'); assert.equal((await a.surenler()).length, lsof ? 1 : 0); } finally { if (on) fs.closeSync(on); }
+    if (yazan) { fs.closeSync(yazan); yazan = null; } assert.equal(await durum(), 'bitti'); assert.deepEqual(await a.surenler(), []);
   } finally { if (yazan) fs.closeSync(yazan); }
 });
 test('arka plan: API listeyi verir, bilinmeyen komutun çıktısı boş döner', async () => {
@@ -584,4 +588,8 @@ test('dışarıda çalışan Gemini ve ChatGPT işlem listesinden tanınır, ist
   for (const s of ['12 1 codex app-server', '12 1 agy --hub', '12 1 vim gemini', '12 1 /bin/zsh -c agy -p x', '12 1 constructor', '']) assert.equal(c(s), null);
   assert.deepEqual(Object.keys(islemCoz('12 1 agy -p gizli istek')).sort(), ['durum', 'model', 'motor', 'pid', 'ust']);
   assert.deepEqual([...yazilanDosyalar('p1\nf1\naw\nn/a.output\nf3\nar\nn/b.output\n')], ['/a.output']);
+});
+test('haritada arka plan komutu kendi klasörüne yazılır, bilinmeyen klasör atlanır', async () => {
+  const r = await kimCalisiyor([{ id: 'A', kok: '/yok/a', slug: '-yok-a' }], ['-yok-a', '-yok-a', '-yok-b']);
+  assert.deepEqual(r, process.platform === 'win32' ? {} : { A: { motorlar: [], arka: 2 } });
 });

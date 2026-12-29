@@ -1,12 +1,11 @@
-// Şu an kim çalışıyor: Clue'nun dışında açılmış Gemini ve ChatGPT, bir de Claude'un arkada süren komutları.
-// Yalnız işlem listesi ve açık dosyalar okunur. Komut satırları istek metni taşıyabildiği için bu dosyadan dışarı çıkmaz.
+// Şu an kim çalışıyor: Clue'nun dışında açılmış Gemini ve ChatGPT, bir de Claude'un arkada süren komutları (onları arkaplan.mjs bulur).
+// Yalnız işlem listesi ve programların klasörü okunur. Komut satırları istek metni taşıyabildiği için bu dosyadan dışarı çıkmaz.
 import fsp from 'node:fs/promises';
 import { execFile } from 'node:child_process';
-import path, { WINDOWS, duz } from './yol.mjs';
+import { WINDOWS, duz } from './yol.mjs';
 
 const MOTOR = { agy: 'gemini', gemini: 'gemini', codex: 'codex' };
 const HIZMET = /^(app-server|mcp|mcp-server|acp|mic-serve|login|logout|models|help|install|update|plugins?|agents?|changelog|conversations)$/;
-const GUN = 864e5, YENI = 8000;   // kısa komutlar sayılmaz, Claude onları beklerken zaten çalışıyor görünür
 
 // `ps` satırı -> { pid, ust, motor, durum, model }. Tek seferlik istek çalışıyordur, terminalde açık duran yalnız açıktır.
 export function islemCoz(satir) {
@@ -37,26 +36,15 @@ async function motorlar() {
   const kok = l.filter((x) => !hepsi.has(x.ust)), yer = await klasorler(kok.map((x) => x.pid));   // `codex` kendini ikinci kez başlatır, bir kez sayılır
   return kok.flatMap(({ pid, motor, durum, model }) => (yer.has(pid) ? [{ motor, durum, model, klasor: yer.get(pid) }] : []));
 }
-// Claude her arka plan komutunun çıktısını <geçici>/<proje>/<sohbet>/tasks/<no>.output dosyasına yazar.
-async function arkadakiler(gecici, sluglar) {
-  const l = [], ls = (p) => fsp.readdir(p).catch(() => []);
-  await Promise.all(sluglar.map(async (s) => { for (const o of await ls(path.join(gecici, s))) for (const f of await ls(path.join(gecici, s, o, 'tasks'))) if (f.endsWith('.output')) {
-    const p = path.join(gecici, s, o, 'tasks', f), d = await fsp.lstat(p).catch(() => null), simdi = Date.now();
-    if (d?.isFile() && simdi - d.mtimeMs < GUN && simdi - (d.birthtimeMs || 0) > YENI) l.push(p);
-  } }));
-  if (!l.length) return [];
-  return [...yazilanDosyalar(await kos('lsof', ['-w', '-Fan', '--', ...l]))].map((p) => p.split('/').at(-4));
-}
-// alanlar: [{ id, kok, slug }] -> { ajan: { motorlar: [{ motor, durum, model }], arka: adet } }
-export async function kimCalisiyor(alanlar, gecici) {
+// alanlar: [{ id, kok, slug }], arka: arka planda süren her komutun proje klasörü (arkaplan.mjs bulur) -> { ajan: { motorlar: [{ motor, durum, model }], arka: adet } }
+export async function kimCalisiyor(alanlar, arka) {
   if (WINDOWS) return {};
-  const out = {}, al = (id) => (out[id] ??= { motorlar: [], arka: 0 }), yer = await fsp.realpath(gecici).catch(() => null);
-  const [m, a] = await Promise.all([motorlar(), yer ? arkadakiler(yer, alanlar.map((x) => x.slug)) : []]);
+  const out = {}, al = (id) => (out[id] ??= { motorlar: [], arka: 0 }), m = await motorlar();
   for (const { klasor, ...x } of m) {
     const alan = alanlar.filter((q) => klasor === q.kok || klasor.startsWith(q.kok + '/')).sort((p, q) => q.kok.length - p.kok.length)[0]; if (!alan) continue;
     const l = al(alan.id).motorlar, eski = l.find((y) => y.motor === x.motor);
     if (!eski) l.push(x); else if (eski.durum === 'acik' && x.durum === 'calisiyor') Object.assign(eski, x);
   }
-  for (const s of a) { const alan = alanlar.find((x) => x.slug === s); if (alan) al(alan.id).arka++; }
+  for (const s of arka) { const alan = alanlar.find((x) => x.slug === s); if (alan) al(alan.id).arka++; }
   return out;
 }
