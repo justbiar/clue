@@ -32,7 +32,7 @@ function kimler(x) {
 const kazanMotorlari = (x) => { const l = kimler(x).map((m) => m.motor); return l.length ? l : [x.motor]; };
 // Clue'nun dışında açılan Gemini ve ChatGPT, klasörü haritada yoksa kendi kazanını alır
 let disAjan = [];
-const ayriAjan = () => disAjan.filter((m) => !K.ajan.includes(m.alan));
+const ayriAjan = () => disAjan.filter((m) => !K.ajan?.includes(m.alan));
 const disAdi = (m, ctx) => `${motorAdi(m.motor)} · ${(m.alan && ctx.alan(m.alan)?.ad) || m.klasor}`;
 export function calisanOlay({ alanlar, disarda = [] }) {
   for (const x of hal.values()) x.dis = BOSTA;
