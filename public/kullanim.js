@@ -1,6 +1,6 @@
 // Kullanım sayfası: plan limitleri, gün gün token, modele ve sohbete göre dağılım, gerçekten çalışan skill ve araçlar.
 import { cevir, LOKAL } from './dil.js';
-import { h, doldur, api, ikon, tost } from './ortak.js';
+import { h, doldur, api, ikon, tost, modelAdi } from './ortak.js';
 
 const AILE = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable', diger: null };
 const secim = { aralik: '30', gun: null, olcu: 'maliyet', sira: 'maliyet' };
@@ -12,7 +12,6 @@ const para = (n) => new Intl.NumberFormat(LOKAL, { style: 'currency', currency: 
 const tarih = (g, oz) => new Date(g + 'T12:00:00').toLocaleDateString(LOKAL, oz);
 const uzunGun = (g) => tarih(g, { weekday: 'long', day: 'numeric', month: 'long' });
 const gunYaz = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-const modelAdi = (m) => { const x = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(m); return x ? `${x[1][0].toUpperCase()}${x[1].slice(1)} ${x[2]}${x[3] ? '.' + x[3] : ''}` : m; };
 const tutar = (x) => (x.fiyatsiz && !x.maliyet ? cevir('noPrice') : dolar(x.maliyet));
 const aileAdi = (a) => AILE[a] || cevir('familyOther');
 const aileler = (g) => { const o = {}; for (const [a, x] of Object.entries(g.aile)) { const k = a in AILE ? a : 'diger'; o[k] = { maliyet: (o[k]?.maliyet || 0) + x.maliyet, token: (o[k]?.token || 0) + x.token }; } return Object.keys(AILE).filter((a) => o[a]).map((a) => [a, o[a]]); };

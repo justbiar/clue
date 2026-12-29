@@ -2,7 +2,7 @@ import { cevir, LOKAL, DILLER, SECILI, DIL, MAC, dilSec, dilAdi } from './dil.js
 import { $, h, doldur, api, tost, dene, ikon, fark, ANAHTAR, ISTEMCI } from './ortak.js';
 import { duzenleyici } from './duzenleyici.js';
 import { haritaCiz } from './harita.js';
-import { canliHarita, canliOlay, motorVer } from './canli.js';
+import { canliHarita, canliOlay, calisanOlay, motorVer } from './canli.js';
 import { stil } from './stiller/index.js';
 import { stilDugmesi, stilSecici } from './stilli.js';
 import { hareketHaritasi, hareketOlay } from './hareket.js';
@@ -462,6 +462,7 @@ function dinle() {
   e.onmessage = dene(async (m) => {
     const o = JSON.parse(m.data);
     if (o.t === 'canli') { hareketOlay(o); return canliOlay(o, ctx); }
+    if (o.t === 'calisan') return calisanOlay(o);
     if (o.t === 'terminal') return terminal?.olay(o);
     if (o.t === 'sohbetler') return sohbetYenile();
     if (o.t === 'sinir') { sinirGeldi(o.sinir); return devirYenile(); }

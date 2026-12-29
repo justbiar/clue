@@ -1,6 +1,6 @@
 // Canlı harita: ajanlar, dosyalar ve aralarındaki ipler. Olaylar açık bütün Claude sohbetlerinden gelir.
 import { cevir } from './dil.js';
-import { h, doldur, api, tost, dene, ikon, md, eylemIkon } from './ortak.js';
+import { h, doldur, api, tost, dene, ikon, md, eylemIkon, motorIkon, modelAdi } from './ortak.js';
 import { sohbetYenile, sohbetleri, sohbetDinle } from './sohbetler.js';
 import { sohbetYap } from './sohbet.js';
 import { devir, devirAc, devirDinle, kisa, motorAdi, sinirYazi } from './devir.js';
@@ -19,7 +19,21 @@ const sakla = () => { try { localStorage.setItem('defter.canli', JSON.stringify(
 const pencereler = new Map();     // ajan -> { kap, s }
 const isler = new Map();          // araç kimliği -> { alan, uclar, t0 }
 const hal = new Map();            // ajan -> { yazi, zaman, oturumlar: Map(id -> zaman) }
-const halAl = (a) => { if (!hal.has(a)) hal.set(a, { yazi: '', zaman: 0, oturumlar: new Map(), motor: 'claude', baglam: null, sorulan: 0 }); return hal.get(a); };
+const BOSTA = { motorlar: [], arka: 0 };
+const halAl = (a) => { if (!hal.has(a)) hal.set(a, { yazi: '', zaman: 0, oturumlar: new Map(), motor: 'claude', baglam: null, sorulan: 0, dis: BOSTA }); return hal.get(a); };
+// Kim çalışıyor: sohbetlerden gelen ile Clue'nun dışında çalışan (Gemini, ChatGPT, arkadaki komutlar) birleşir
+const isteMi = (x) => x.oturumlar.size > 0 || x.dis.arka > 0 || x.dis.motorlar.some((m) => m.durum === 'calisiyor');
+function kimler(x) {
+  const l = x.dis.motorlar.map((m) => ({ ...m }));
+  if (x.oturumlar.size && !l.some((m) => m.motor === x.motor && m.durum === 'calisiyor')) l.unshift({ motor: x.motor, durum: 'calisiyor', model: x.motor === 'claude' ? x.baglam?.model : null });
+  return l.filter((m, i) => l.findIndex((q) => q.motor === m.motor) === i);
+}
+const kazanMotoru = (x) => (x.oturumlar.size ? x.motor : x.dis.motorlar.find((m) => m.durum === 'calisiyor')?.motor || x.motor);
+export function calisanOlay({ alanlar }) {
+  for (const x of hal.values()) x.dis = BOSTA;
+  for (const [a, d] of Object.entries(alanlar)) halAl(a).dis = d;
+  sahne?.halCiz();
+}
 const gecici = new Map();         // `ajan>yol` -> bitiş: ipi olmayan ama okunan dosya
 let sahne = null; const hepsiAcik = new Set();
 
@@ -30,7 +44,7 @@ export function motorVer(alan, motor, token) {
 }
 export function canliOlay(o, ctx) {
   const x = halAl(o.alan);
-  if (o.e === 'baglam') { x.baglam = { oturum: o.oturum, token: o.token, pencere: o.pencere }; return sahne?.kazanCiz(o.alan); }
+  if (o.e === 'baglam') { x.baglam = { oturum: o.oturum, model: o.model, token: o.token, pencere: o.pencere }; return sahne?.kazanCiz(o.alan); }
   if (o.e === 'devir') { x.motor = o.motor; x.tasinan = o.token; return sahne?.devret(o.alan); }
   if (o.e === 'sinir') { if (Date.now() - x.sorulan > 6e5) { x.sorulan = Date.now(); tost(cevir('limitReachedIn', { agent: ctx.alan(o.alan)?.ad || o.alan }), cevir('handOff'), () => ctx.devret(o.alan, o.oturum)); } return; }
   x.zaman = Date.now(); if (o.e === 'istek' && !o.motor) x.motor = 'claude';
@@ -128,7 +142,7 @@ export function canliHarita(tuval, ctx) {
     const nokta = h('span.nokta', { title: cevir('dragToConnect') });
     if (n.tur === 'ajan') {
       n.e = h('div.hub', { tabIndex: 0, role: 'button', 'aria-label': cevir('openChatOf', { agent: ctx.alan(n.a).ad }) });
-      n.yazi = h('div.huby'); n.kazan = stilKazan(halAl(n.a).motor); ekleHepsi(n.e, h('div.top', n.kazan, nokta), stil().gezgin && gezginYap('bekliyor', halAl(n.a).motor), h('b', ctx.alan(n.a).ad), n.yazi);
+      n.yazi = h('div.huby'); n.kazan = stilKazan(halAl(n.a).motor); ekleHepsi(n.e, h('div.top', n.kazan, n.kim = h('div.kimler'), nokta), stil().gezgin && gezginYap('bekliyor', halAl(n.a).motor), h('b', ctx.alan(n.a).ad), n.yazi);
       n.tikla = () => sohbetAc(n.a);
     } else if (n.tur === 'grup') {
       n.e = h('div.dg.grup' + (n.ajanlar.size ? '' : '.bosta'), { tabIndex: 0, role: 'button', title: K.acik.has(n.k) ? cevir('close') : cevir('showContents') }, n.hafiza ? ikon('beyin') : ctx.simge(`${ctx.alan(n.l[0].alan).kok}/${n.ad}`, 'klasor'), h('span.t', n.ad), h('span.sy', n.l.length));
@@ -161,15 +175,20 @@ export function canliHarita(tuval, ctx) {
   function halCiz() {
     for (const n of N.values()) if (n.tur === 'ajan') {
       const x = halAl(n.a); for (const [o, t] of x.oturumlar) if (Date.now() - t > 180e3) x.oturumlar.delete(o);
-      const calisiyor = x.oturumlar.size > 0; if (!calisiyor) x.yazi = '';
-      n.e.classList.toggle('calisiyor', calisiyor); n.yazi.textContent = calisiyor ? x.yazi || cevir('working') : cevir('clickToTalk');
+      const calisiyor = isteMi(x), l = kimler(x), dis = l.find((m) => m.durum === 'calisiyor'); if (!x.oturumlar.size) x.yazi = '';
+      n.e.classList.toggle('calisiyor', calisiyor); n.yazi.textContent = x.oturumlar.size ? x.yazi || cevir('working') : dis ? cevir('nameWorking', { name: motorAdi(dis.motor) }) : x.dis.arka ? cevir('backgroundRunning', { n: x.dis.arka }) : cevir('clickToTalk');
+      const imza = JSON.stringify([l, x.dis.arka]); if (n.kim.imza === imza) continue; n.kim.imza = imza;
+      doldur(n.kim, l.map((m) => { const e = h('span.kim' + (m.durum === 'acik' ? '.acik' : ''), { title: cevir(m.durum === 'acik' ? 'nameOpen' : 'nameWorking', { name: motorAdi(m.motor) }) }, motorIkon(m.motor), m.model ? modelAdi(m.model) : motorAdi(m.motor)); e.dataset.motor = m.motor; return e; }),
+        x.dis.arka > 0 && h('span.kim.arka', { title: cevir('backgroundRunning', { n: x.dis.arka }) }, ikon('terminal'), x.dis.arka));
     }
     for (const a of K.ajan) kazanCiz(a);
     tepsiCiz();
   }
   function kazanCiz(a) {
     const n = N.get('a:' + a), x = halAl(a), b = x.baglam; if (!n) return;
-    n.kazan.motor(x.motor); n.e.dataset.motor = x.motor; const g = n.e.querySelector(':scope>.gezgin'); if (g) g.dataset.motor = x.motor;
+    const m = kazanMotoru(x);
+    n.kazan.motor(m); n.e.dataset.motor = m; const g = n.e.querySelector(':scope>.gezgin'); if (g) g.dataset.motor = m;
+    if (m !== x.motor) { n.kazan.doldur(null); n.e.title = cevir('nameWorking', { name: motorAdi(m) }); return; }   // dışarıda çalışanın bağlamı bilinmez
     if (x.motor !== 'claude') { n.kazan.doldur(Math.min(1, x.tasinan / 200e3), kisa(x.tasinan)); n.e.title = cevir('carriedTokens', { name: motorAdi(x.motor), n: kisa(x.tasinan) }); return; }
     n.kazan.doldur(b ? b.token / b.pencere : null, b ? `${Math.round((b.token / b.pencere) * 100)}%` : ''); n.e.title = b ? cevir('contextOf', { n: kisa(b.token), max: kisa(b.pencere) }) : '';
   }
@@ -408,7 +427,7 @@ export function canliHarita(tuval, ctx) {
     doldur(tepsi, ctx.ajanlar().map((a) => {
       const var_ = K.ajan.includes(a.id), x = halAl(a.id);
       const sat = (sinif, ic, tik) => { const b = h('button.' + sinif, { title: cevir('dragOrClick') }, ic); b.addEventListener('pointerdown', (o) => tepsidenCek(o, a.id, tik)); b.addEventListener('keydown', (o) => { if (o.key === 'Enter') tik(); }); return b; };
-      return h('div.tajan', h('div.tsat', sat('tad' + (var_ ? '.var' : ''), [ctx.rozet(a.id), h('span.n', a.ad), h('span.canlinokta' + (x.oturumlar.size ? '.yanik' : ''))], () => (var_ ? odakla(a.id) : ajanEkle(a.id))), var_ && h('button.tx', { title: cevir('removeFromMap'), 'aria-label': cevir('removeAgentFromMap', { agent: a.ad }), onclick: () => { K.ajan = K.ajan.filter((q) => q !== a.id); pencereler.get(a.id)?.kap.remove(); sakla(); guncelle(); sigdir(); } }, '×')),
+      return h('div.tajan', h('div.tsat', sat('tad' + (var_ ? '.var' : ''), [ctx.rozet(a.id), h('span.n', a.ad), h('span.canlinokta' + (isteMi(x) ? '.yanik' : ''))], () => (var_ ? odakla(a.id) : ajanEkle(a.id))), var_ && h('button.tx', { title: cevir('removeFromMap'), 'aria-label': cevir('removeAgentFromMap', { agent: a.ad }), onclick: () => { K.ajan = K.ajan.filter((q) => q !== a.id); pencereler.get(a.id)?.kap.remove(); sakla(); guncelle(); sigdir(); } }, '×')),
         (() => {
           const canli = (s) => x.oturumlar.has(s.cli) || simdi - s.mtime < 60e3, l = sohbetleri(a.id).filter((s) => !s.terminal || canli(s)), acik = hepsiAcik.has(a.id);
           return [(acik ? l : l.slice(0, 4)).map((s) => { const b = sat('tsohbet', [h('span.canlinokta' + (canli(s) ? '.yanik' : '')), h('span.n', s.baslik), s.sabit && ikon('igne')], () => { ajanEkle(a.id); sohbetAc(a.id, { id: s.cli, baslik: s.baslik }); }); if (!s.terminal) b.addEventListener('contextmenu', (e) => ctx.sohbetMenu(e, s)); return b; }),
@@ -439,6 +458,6 @@ export function canliHarita(tuval, ctx) {
   listele().then(() => { if (canliMi) sigdir(); });
   const z = setInterval(() => { listele(); halCiz(); }, 15000), birak = sohbetDinle(() => { if (canliMi) tepsiCiz(); }), birakSinir = devirDinle(() => { if (canliMi) rafCiz(); });
   const boyut = new ResizeObserver(() => sigdir()); boyut.observe(kok);
-  sahne = { guncelle, olay, kazanCiz, devret, devirIste, kapat: () => { canliMi = false; gezen.sil(); clearInterval(z); birak(); birakSinir(); boyut.disconnect(); for (const p of pencereler.values()) p.kap.remove(); sahne = null; } };
+  sahne = { guncelle, olay, halCiz, kazanCiz, devret, devirIste, kapat: () => { canliMi = false; gezen.sil(); clearInterval(z); birak(); birakSinir(); boyut.disconnect(); for (const p of pencereler.values()) p.kap.remove(); sahne = null; } };
   return sahne;
 }

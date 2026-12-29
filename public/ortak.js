@@ -68,6 +68,12 @@ export function motorIkon(motor = 'claude') {
   else for (let i = 0; i < 6; i++) { const c = document.createElementNS(SVG, 'circle'); c.setAttribute('cx', '0'); c.setAttribute('cy', '-16'); c.setAttribute('r', '14'); c.setAttribute('transform', `rotate(${i * 60})`); s.append(c); }
   return s;
 }
+const bas = (s) => s[0].toUpperCase() + s.slice(1);
+export function modelAdi(m) {
+  const x = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(m); if (x) return `${bas(x[1])} ${x[2]}${x[3] ? '.' + x[3] : ''}`;
+  if (/^gemini-/.test(m)) return m.replace(/-(low|medium|high|xhigh)$/, '').split('-').map(bas).join(' ');
+  return m.replace(/^gpt-/, 'GPT-');
+}
 export async function api(yol, g) {
   let r;
   try {

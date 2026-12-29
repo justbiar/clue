@@ -365,6 +365,9 @@ dialog.gec{width:min(880px,94vw)}
 .hub:hover .top{transform:scale(1.05)}
 .hub b,.huby{background:var(--zemin);padding:0 6px;border-radius:5px}.hub b{margin-top:4px;font-size:14px;letter-spacing:-.005em}.huby{color:var(--silik);font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hub.calisiyor .top{filter:drop-shadow(0 0 16px color-mix(in srgb,var(--sivi) 75%,transparent))}
+.kimler{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);display:flex;gap:4px;z-index:2;pointer-events:none}.kimler:empty{display:none}.hub:has(.kim) .top{z-index:1}.hub:has(.kim)>b{margin-top:13px}.hub:has(.kim)>.gezgin{bottom:66px}
+.kim{display:flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 5px;border-radius:10px;background:var(--kagit);box-shadow:0 0 0 1.5px var(--claude),0 2px 6px rgba(0,0,0,.18);font-size:11px;font-weight:600;white-space:nowrap;color:var(--murekkep)}.kim svg{width:12px;height:12px;flex:none}
+.kim[data-motor=codex]{box-shadow:0 0 0 1.5px var(--codex,#10a37f),0 2px 6px rgba(0,0,0,.18)}.kim[data-motor=gemini]{box-shadow:0 0 0 1.5px var(--gemini,#4285f4),0 2px 6px rgba(0,0,0,.18)}.kim.arka,.kim.acik{box-shadow:0 0 0 1px var(--cizgi)}.kim.acik{opacity:.75}
 .hub.calisiyor .huby{color:var(--murekkep);font-weight:500}
 [data-motor=claude]{--sivi:var(--claude)}[data-motor=codex]{--sivi:#2b9e80}[data-motor=gemini]{--sivi:#4a80e8}
 .kazank{position:relative;width:100%;height:100%}.kazan{display:block;width:100%;height:100%;overflow:visible}

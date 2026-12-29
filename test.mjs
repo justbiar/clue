@@ -15,6 +15,7 @@ import { guvenliKlasor } from './ses.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
+import { islemCoz, yazilanDosyalar } from './calisan.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -542,4 +543,12 @@ test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
   const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
   assert.deepEqual(etki(g, an), { once: { cikti: 900, token: 10000 }, sonra: { cikti: 600, token: 5000 } });
   g.get('2026-12-01').mesaj = 10; assert.equal(etki(g, an), null);
+});
+test('dışarıda çalışan Gemini ve ChatGPT işlem listesinden tanınır, istek metni taşınmaz', () => {
+  const c = (s) => { const x = islemCoz(s); return x && [x.motor, x.durum, x.model]; };
+  assert.deepEqual(c(' 12 1 /a/b/agy -p  --input-format stream-json --model gemini-4-neon-medium'), ['gemini', 'calisiyor', 'gemini-4-neon-medium']);
+  assert.deepEqual(c('12 1 node /usr/bin/gemini.js'), ['gemini', 'acik', null]); assert.deepEqual(c('12 1 codex exec --json -'), ['codex', 'calisiyor', null]); assert.deepEqual(c('12 1 codex'), ['codex', 'acik', null]);
+  for (const s of ['12 1 codex app-server', '12 1 agy --hub', '12 1 vim gemini', '12 1 /bin/zsh -c agy -p x', '12 1 constructor', '']) assert.equal(c(s), null);
+  assert.deepEqual(Object.keys(islemCoz('12 1 agy -p gizli istek')).sort(), ['durum', 'model', 'motor', 'pid', 'ust']);
+  assert.deepEqual([...yazilanDosyalar('p1\nf1\naw\nn/a.output\nf3\nar\nn/b.output\n')], ['/a.output']);
 });

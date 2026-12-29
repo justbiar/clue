@@ -18,6 +18,7 @@ import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
 import { modelleriSor, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
+import { kimCalisiyor } from './calisan.mjs';
 import { cevirici } from './public/ceviri.js';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
@@ -547,7 +548,7 @@ function elleDevir(a, g) {
 }
 function baglamBilgisi(a, oturum) {
   const p = oturum ? dokum(oturum) : sonOturum(a)?.p, k = p && sonKullanim(p);
-  return k ? { oturum: path.basename(p, '.jsonl'), token: k.token, pencere: pencere(k.model, k.token, pencereler) } : null;
+  return k ? { oturum: path.basename(p, '.jsonl'), model: k.model, token: k.token, pencere: pencere(k.model, k.token, pencereler) } : null;
 }
 // Antigravity başka modellerle de çalışır, burada Gemini istendi. Her ailenin kotası ayrıdır: her aileden bir model, sırayla denenir.
 let agyModelleri;
@@ -589,6 +590,17 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
 // ---------- canlı izleme ----------
 const dinleyenler = new Set();
 const bildir = (o) => { for (const r of dinleyenler) r.write(`data: ${JSON.stringify(o)}\n\n`); };
+// Kim çalışıyor: sayfa açıkken birkaç saniyede bir bakılır, yalnız değişince haber verilir
+const GECICI = process.env.DEFTER_GECICI || path.join(process.env.CLAUDE_CODE_TMPDIR || '/tmp', `claude-${process.getuid?.() ?? 0}`);
+let calisan = {}, calisanBakiyor = false;
+async function calisanBak() {
+  if (calisanBakiyor || !dinleyenler.size) return; calisanBakiyor = true;
+  try {
+    const y = await kimCalisiyor(alanlar.filter((a) => a.id !== GENEL).map((a) => ({ id: a.id, kok: a.kok, slug: sluglastir(a.kok) })), GECICI);
+    if (JSON.stringify(y) !== JSON.stringify(calisan)) { calisan = y; bildir({ t: 'calisan', alanlar: y }); }
+  } catch (e) { console.error(e.message); } finally { calisanBakiyor = false; }
+}
+if (!WINDOWS) setInterval(calisanBak, 3000).unref();
 const bekleyen = new Set();
 let zaman;
 function degisti(p) {
@@ -674,7 +686,7 @@ function satirIsle(a, oturum, satir) {
     const ey = eylem(ad, g), yollar = dokunulan(a, ad, g);
     yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yerler(ad, g, sekmeAl(oturum)), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
-  const k = kullanim(o); if (k) yolla({ e: 'baglam', token: k.token, pencere: pencere(k.model, k.token, pencereler) });
+  const k = kullanim(o); if (k) yolla({ e: 'baglam', model: k.model, token: k.token, pencere: pencere(k.model, k.token, pencereler) });
   if (sinirHatasi(o)) yolla({ e: 'sinir' });
   if (o.type === 'call-started') arac(o.toolUseId, o.name, o.input);
   else if (o.type === 'assistant') {
@@ -911,7 +923,7 @@ const istek = async (req, res) => {
     }
     if (u.pathname === '/api/olay') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-      res.write(': merhaba\n\n'); dinleyenler.add(res); res.on('close', () => dinleyenler.delete(res)); return;
+      res.write(': merhaba\n\n'); dinleyenler.add(res); res.write(`data: ${JSON.stringify({ t: 'calisan', alanlar: calisan })}\n\n`); calisanBak(); res.on('close', () => dinleyenler.delete(res)); return;
     }
     if (u.pathname === '/resim') {
       const d = dosyaSart(u.searchParams.get('d')), p = path.resolve(path.dirname(d.yol), u.searchParams.get('p') || '');
