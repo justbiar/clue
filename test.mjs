@@ -540,6 +540,18 @@ test('kullanılmayan eklenti ve MCP Claude Code komutuyla kaldırılır, bilinme
     for (const g of [{ tur: 'eklenti', ad: 'bosta' }, { tur: 'skill', ad: '../../kok' }, { tur: 'hook', ad: 'Stop' }]) assert.equal((await api('arac-kaldir', g)).kod, 404);
   } finally { fs.rmSync(kayit, { force: true }); if (eski) fs.writeFileSync(ayar, eski); claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); }); }
 });
+test('kullanım: bağlam aralıkları sınırı doğru ayırır, fiyatsız cevaplar ortalamayı bozmaz', async () => {
+  const bos = ozetle([], { alanAdi: () => ({ alan: null, klasor: '' }) }).baglamlar;
+  assert.deepEqual(bos.map((b) => [b.aralik, b.mesaj, b.baglam, b.fiyatli]), [['0-25k', 0, 0, 0], ['25-50k', 0, 0, 0], ['50-100k', 0, 0, 0], ['100-200k', 0, 0, 0], ['200k+', 0, 0, 0]]);
+  const sat = (id, model, girdi, okuma, cikti = 0) => cevapSatiri(id, {}, { input_tokens: girdi, cache_creation_input_tokens: 0, cache_creation: {}, cache_read_input_tokens: okuma, output_tokens: cikti }).replace('claude-opus-5-6', model);
+  y(`ku6/projeler/p/${SOHBET}.jsonl`, sat('k0', 'claude-opus-5-6', 0, 0) + sat('k1', 'claude-opus-5-6', 5000, 20000) + sat('k2', 'gpt-5', 10000, 90000) + sat('k3', 'claude-opus-5-6', 10000, 240000));
+  const k = defter('ku6'); await k.guncelle(); const b = Object.fromEntries(ozet_(k).baglamlar.map((x) => [x.aralik, x]));
+  assert.deepEqual([b['0-25k'].mesaj, b['0-25k'].fiyatli, b['25-50k'].mesaj, b['25-50k'].baglam, b['50-100k'].mesaj], [1, 1, 1, 25000, 0]);
+  assert.deepEqual([b['100-200k'].mesaj, b['100-200k'].fiyatli, b['100-200k'].fiyatsiz, b['200k+'].mesaj, b['200k+'].fiyatli], [1, 0, 100000, 1, 1]);
+  assert.ok(Math.abs(b['25-50k'].maliyet - (5000 * 4 + 20000 * .2) / 1e6) < 1e-9);
+  assert.ok(Math.abs(b['200k+'].maliyet - (10000 * 4 + 240000 * .2) / 1e6) < 1e-9);
+  assert.equal(b['200k+'].okuma, 240000);
+});
 test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
   const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
   assert.deepEqual(etki(g, an), { once: { cikti: 900, token: 10000 }, sonra: { cikti: 600, token: 5000 } });

@@ -643,5 +643,21 @@
   "toolRemove_eklenti": "Claude Code uninstalls the plugin and keeps its saved data. You can install it again. Clue cannot see a plugin that is used only for its agents, themes or output styles.",
   "toolRemove_mcp": "Claude Code deletes this server from its settings, including its address and keys. This cannot be undone.",
   "errToolNotFound": "This tool is no longer installed.",
-  "errToolRemove": "Claude Code could not remove it."
+  "errToolRemove": "Claude Code could not remove it.",
+  "contextTitle": "Does a larger context cost more?",
+  "contextIntro": "Replies grouped by the prompt size sent on each turn.",
+  "contextMode": "Calculation",
+  "contextPerReply": "Per reply",
+  "contextTotal": "Total",
+  "contextRange": "Context size",
+  "contextAvg": "Avg context",
+  "contextAvgCost": "Avg cost",
+  "contextCostShare": "Cost share",
+  "contextRatio": "Replies in {high} averaged {ratio}× the cost of {low} ({a} vs {b}).",
+  "contextNote": "Context is the prompt size sent with each reply (new input, cache write and cache read). Longer chats reread more tokens on every turn, even when cached. Averages only count replies with a known price.",
+  "contextBucket_0_25k": "0–25K",
+  "contextBucket_25_50k": "25–50K",
+  "contextBucket_50_100k": "50–100K",
+  "contextBucket_100_200k": "100–200K",
+  "contextBucket_200k": "200K+"
 }

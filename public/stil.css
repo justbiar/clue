@@ -537,7 +537,20 @@ dialog.devir{width:min(440px,94vw);max-height:88vh;overflow-y:auto}.deviric{padd
 .kulbos{display:flex;flex-wrap:wrap;gap:6px}.kulbos button{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;margin-right:-5px;color:var(--silik)}.kulbos button:hover{background:var(--kirmizi);color:var(--kagit)}.kulbos button .ik{width:11px;height:11px;color:inherit}
 .kulbos span{display:flex;align-items:center;gap:5px;background:var(--dolgu);border-radius:7px;padding:2px 9px;color:var(--ikinci)}
 .kul details>summary{color:var(--ikinci);padding:8px 2px}
-@media (prefers-reduced-motion:reduce){.kulcubuk i{transition:none}}
+.kulbas{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:0 0 2px}
+.kulbas+.grupk,.kulbas+p+.grupk{margin-top:10px}
+.kulozet{margin:0 0 12px!important;font-size:12.5px;color:var(--murekkep)!important}
+.kulbaglam{display:flex;flex-direction:column;gap:8px}
+.kulbg-satir{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(136px,auto);gap:10px;align-items:center}
+.kulbg-satir.bos{opacity:.45}
+.kulbg-et{font-size:12px;font-weight:600;color:var(--ikinci);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kulbg-yol{height:16px;border-radius:6px;background:var(--dolgu);overflow:hidden}
+.kulbg-yol i{display:block;height:100%;border-radius:6px;background:var(--s-opus);transition:width .3s}
+.kulbg-satir.yuksek .kulbg-yol i{background:var(--s-sonnet)}
+.kulbg-deger{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kulbg-deger b{font-weight:600}.kulbg-deger small{color:var(--silik);font-size:11.5px}
+@media (max-width:560px){.kulbg-satir{grid-template-columns:62px minmax(0,1fr) auto}.kulbg-deger small{display:none}}
+@media (prefers-reduced-motion:reduce){.kulcubuk i,.kulbg-yol i{transition:none}}
 /* arka plan */
 .ap .kalem{text-align:left}.apsatir+.apsatir{border-top:.5px solid var(--cizgi)}
 .apisaret{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--dolgu);color:var(--ikinci)}.apisaret .ik{width:14px;height:14px}
