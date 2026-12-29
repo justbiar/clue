@@ -28,6 +28,7 @@ cat > "$A/Contents/Info.plist" <<PL
 <key>DefterKok</key><string>$KOK</string>
 <key>DefterNode</key><string>$NODE</string>
 <key>NSDesktopFolderUsageDescription</key><string>Clue shows and edits the Markdown files in your Desktop folders.</string>
+<key>NSMicrophoneUsageDescription</key><string>Clue listens only while you use voice input. Claude turns your speech into text.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PL

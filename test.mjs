@@ -10,7 +10,8 @@ import v8 from 'node:v8';
 import { spawn } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
 import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
-import { siteBul, yerler, neYapti, gecmisHareket } from './hareket.mjs';
+import { siteBul, yerler, neYapti, gecmisHareket, eylem } from './hareket.mjs';
+import { guvenliKlasor } from './ses.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
@@ -234,7 +235,7 @@ test('dil dosyaları tutarlı: İngilizce ve Türkçe tam, diğerlerinde fazlada
   }
 });
 test('koddaki her metin anahtarı var, kullanılmayan anahtar yok', () => {
-  const kod = ['server.mjs', 'oturum.mjs', 'mac/main.swift', ...fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((x) => x.endsWith('.js')).map((x) => 'public/' + x)].map((x) => fs.readFileSync(path.join(import.meta.dirname, x), 'utf8')).join('\n');
+  const kod = ['server.mjs', 'oturum.mjs', 'ses.mjs', 'mac/main.swift', ...fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((x) => x.endsWith('.js')).map((x) => 'public/' + x)].map((x) => fs.readFileSync(path.join(import.meta.dirname, x), 'utf8')).join('\n');
   for (const [, k] of kod.matchAll(/(?:\bcevir\(|\bhata\(\d+, )['"](\w+)['"]/g)) assert.ok(k in METIN.en, `missing in en.json: ${k}`);
   for (const x of fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((f) => /\.js$/.test(f) && f !== 'dil.js')) {
     const m = fs.readFileSync(path.join(import.meta.dirname, 'public', x), 'utf8'), al = /import \{([^}]*)\} from '\.\/dil\.js'/.exec(m)?.[1] || '';
@@ -307,6 +308,71 @@ test('devir: sohbet ve baştan okunan dosyalar gider, gizli dosya ve anahtar git
   assert.deepEqual([oku('codex.girdi'), r.slice(-3), r.includes('read-only')], ['Devam', ['resume', KOD, '-'], true]);
   assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'gemini' })).kod, 400); assert.equal((await api('sohbet', { alan: 'Ajan Bir', devir: 'constructor' })).kod, 400);
   await api('gorunurluk', { alan: 'Ajan Bir', p: KURGU, durum: 'gerekince' });
+});
+// Sahte Claude: terminalde ve ekransız modda gerçek Claude Code'un verdiği yanıtları verir
+const claudeYaz = (govde) => { if (WINDOWS) y('bin/claude.cmd', '@ECHO off\r\n"%_prog%"  "%dp0%\\claude.js" %*\r\n'); fs.chmodSync(y('bin/claude' + (WINDOWS ? '.js' : ''), `#!/usr/bin/env node\nconst fs=require('fs'),T=${JSON.stringify(T)},arg=process.argv.slice(2);\n${govde}`), 0o755); };
+test('model listesi, sürüm ve seviyeler Claude Code\'dan gelir, seçim komuta gider', async () => {
+  claudeYaz(`require('readline').createInterface({input:process.stdin}).on('line',(l)=>{const o=JSON.parse(l),y=(r)=>console.log(JSON.stringify({type:'control_response',response:{subtype:'success',request_id:o.request_id,response:r}}));
+    if(o.request.subtype==='initialize')y({account:{email:'gizli'},models:[{value:'default',resolvedModel:'claude-opus-5-5',displayName:'Default'},{value:'opus',resolvedModel:'claude-opus-5-5',displayName:'Opus 5.5',supportedEffortLevels:['low','high','uydurma']},{value:'--kotu',displayName:'x'},{value:'claude-haiku-4-5',displayName:'Haiku 4.5'}]});
+    else y({applied:{model:'claude-opus-5-5',effort:'high'}});});`);
+  const r = (await api('modeller')).j;
+  assert.deepEqual(r.modeller, [{ id: 'opus', cozum: 'claude-opus-5-5', ad: 'Opus 5.5', seviye: ['low', 'high'] }, { id: 'claude-haiku-4-5', cozum: 'claude-haiku-4-5', ad: 'Haiku 4.5', seviye: [] }]);
+  assert.deepEqual(r.varsayilan, { model: 'claude-opus-5-5', seviye: 'high' }); assert.ok(!JSON.stringify(r).includes('gizli'));
+  devirKur(.1); const arg = async (g) => { await sohbetEt({ mesaj: 'x', ...g }); return JSON.parse(oku('claude.arg')); };
+  const a = await arg({ model: 'claude-opus-5-6', seviye: 'xhigh' }); assert.equal(a[a.indexOf('--model') + 1], 'claude-opus-5-6'); assert.equal(a[a.indexOf('--effort') + 1], 'xhigh');
+  const b = await arg({ model: '--dangerously-skip-permissions', seviye: 'yok' }); assert.ok(!b.includes('--model') && !b.includes('--effort') && !b.includes('--dangerously-skip-permissions'));
+});
+test('sesle yazma Claude\'un kendi ses özelliğini açar, yazı modele gitmeden döner', async () => {
+  if (WINDOWS) return assert.equal((await api('ses-basla', {})).kod, 400);
+  const sahte = (mesaj) => claudeYaz(`fs.writeFileSync(T+'/ses.arg',JSON.stringify({arg,cwd:process.cwd()}));const ayar=JSON.parse(arg[arg.indexOf('--settings')+1]);process.stdin.setRawMode(true);
+    let kayit=false;process.stdout.write('\\x1b[2m❯ \\x1b[0m\\r\\nhold space\\x1b[1Cto speak');process.stdin.on('data',(d)=>{for(const c of String(d)){if(c===' '&&!kayit){kayit=true;process.stdout.write(${JSON.stringify(mesaj || '\r\n● REC · tap to send')});}else if(c===' '||c==='\\r'){
+    require('child_process').spawnSync('/bin/sh',['-c',ayar.hooks.UserPromptSubmit[0].hooks[0].command],{input:JSON.stringify({prompt:'uçurtma dosyasını düzelt'})});}}});`);
+  sahte(); const r = await api('ses-basla', { alan: 'Ajan Bir', dil: 'tr' }); assert.equal(r.kod, 200, JSON.stringify(r.j));
+  const g = JSON.parse(oku('ses.arg')), ayar = JSON.parse(g.arg[g.arg.indexOf('--settings') + 1]);
+  assert.deepEqual([ayar.language, ayar.voice, g.arg[g.arg.indexOf('--tools') + 1]], ['tr', { enabled: true, mode: 'tap' }, '']);
+  assert.deepEqual((await api('ses-bitir', { id: r.j.id })).j, { metin: 'uçurtma dosyasını düzelt' });
+  assert.equal((await api('ses-bitir', { id: r.j.id })).kod, 400); assert.ok(!fs.existsSync(path.join(os.tmpdir(), r.j.id)));
+  sahte('\r\nMicrophone access is denied'); assert.match((await api('ses-basla', { alan: 'Ajan Bir', dil: 'tr' })).j.hata, /microphone could not be used/);
+  claudeYaz("process.stdout.write('Yes, I trust this folder');setInterval(()=>{},1e3);"); assert.match((await api('ses-basla', {})).j.hata, /has not been used in this folder/);
+});
+test('sesle yazma yalnız kişinin Claude\'da onayladığı klasörde açılır', () => {
+  const j = y('guven.json', JSON.stringify({ projects: { [T]: { hasTrustDialogAccepted: true }, '/yok': { hasTrustDialogAccepted: true }, [path.join(T, 'kok')]: {} } }));
+  assert.deepEqual([guvenliKlasor(j, path.join(T, 'kok/Ajan Bir')), guvenliKlasor(j, '/baska'), guvenliKlasor(path.join(T, 'yok.json'), '/baska')], [path.join(T, 'kok/Ajan Bir'), T, '/baska']);
+});
+test('eylem: okuma, yazma ve silme ayrılır, değişen satırlar sayılır', () => {
+  const e = (ad, g) => { const x = eylem(ad, g); return `${x.ne} ${x.arti} ${x.eksi}`; };
+  assert.deepEqual([e('Read', {}), e('Write', { content: 'a\nb\n' }), e('Edit', { old_string: 'a\nb\nc', new_string: 'a\nc' }), e('Edit', { old_string: 'a\nc', new_string: 'a\nb\nd\nc' }), e('Edit', { old_string: 'uzun bir söz', new_string: 'uzun söz' }), e('Edit', { old_string: 'eski uzun cümle', new_string: 'yeni' })],
+    ['oku 0 0', 'yaz 2 0', 'sil 0 1', 'yaz 2 0', 'sil 1 1', 'yaz 1 1']);
+  assert.deepEqual([e('Bash', { command: 'cd x && rm notlar.md' }), e('Bash', { command: 'echo a >> notlar.md' }), e('Bash', { command: 'cat notlar.md 2>/dev/null' }), e('Bash', { command: 'npm run format notlar.md' }), e('MultiEdit', { edits: [{ old_string: 'a\n', new_string: '' }, { old_string: 'b', new_string: 'c' }] }), e('Edit', null)],
+    ['sil 0 0', 'yaz 0 0', 'oku 0 0', 'oku 0 0', 'yaz 1 2', 'yaz 0 0']);
+});
+test('yeni dal: Claude ayrı kopyada başlar, sonraki mesaj aynı kopyada sürer', async () => {
+  const kok = path.join(T, 'kok/Ajan Bir'), arg = () => JSON.parse(oku('claude.arg')); devirKur(.1);
+  assert.equal((await api('dal?a=Ajan%20Bir')).j.dal, null);
+  assert.equal((await api('sohbet', { alan: 'Ajan Bir', mesaj: 'x', yer: 'dal' })).kod, 400);
+  y('kok/Ajan Bir/.git/HEAD', 'ref: refs/heads/ozellik/deneme\n');
+  try {
+    assert.equal((await api('dal?a=Ajan%20Bir')).j.dal, 'ozellik/deneme');
+    const o = await sohbetEt({ mesaj: 'x', yer: 'dal' }), d = o.find((x) => x.t === 'dal'); assert.match(d.ad, /^clue-[0-9a-f]{8}$/); assert.equal(arg()[arg().indexOf('--worktree') + 1], d.ad);
+    assert.equal((await api('sohbet', { alan: 'Ajan Bir', mesaj: 'x', yer: 'dal', dal: d.ad })).kod, 400);   // kopya yok
+    assert.equal((await api('sohbet', { alan: 'Ajan Bir', mesaj: 'x', yer: 'dal', dal: '../../..' })).kod, 400);
+    fs.mkdirSync(path.join(kok, '.claude/worktrees', d.ad), { recursive: true });
+    y(`kok/Ajan Bir/.claude/worktrees/${d.ad}/kopya.md`, '# Kopya\n');
+    await sohbetEt({ mesaj: 'x', yer: 'dal', dal: d.ad, oturum: DEVIRID, ekler: [NOT] }); assert.equal(oku('claude.girdi'), '[Attached files, read them: notlar/bir.md]\n\nx');
+    await new Promise((ok) => setTimeout(ok, 600)); assert.ok(!(await api('durum')).j.dosyalar.some((x) => x.yol.includes('worktrees'))); assert.ok(!arg().includes('--worktree') && arg().includes('--resume'));
+  } finally { fs.rmSync(path.join(kok, '.git'), { recursive: true }); fs.rmSync(path.join(kok, '.claude/worktrees'), { recursive: true, force: true }); }
+});
+test('eklenen dosyalar mesajın başında gider, bilinmeyen yol gitmez', async () => {
+  devirKur(.1); await sohbetEt({ mesaj: 'bak', ekler: [NOT, '/etc/passwd'] }); const m = oku('claude.girdi');
+  assert.equal(m, `[Attached files, read them: ${NOT}]\n\nbak`);
+});
+test('bulut: yeni bulut sohbeti ajanın klasöründen açılır, mesaj komut sayılmaz', async () => {
+  if (WINDOWS) return;
+  const mesaj = '"; touch kotu; echo "$(id) düzelt', son = async () => { const o = await sohbetEt({ mesaj, yer: 'bulut' }); return [o.filter((x) => x.t === 'metin').map((x) => x.s).join(''), o.at(-1).hata]; };
+  claudeYaz("fs.writeFileSync(T+'/bulut.arg',JSON.stringify([arg,process.cwd()]));console.log('Created cloud session\\r\\nView: https://claude.ai/code/session_01AbC?m=0');");
+  assert.deepEqual(await son(), ['The cloud session is running. [Open it in Claude](https://claude.ai/code/session_01AbC)', null]);
+  assert.deepEqual(JSON.parse(oku('bulut.arg')), [['--cloud=' + mesaj], fs.realpathSync(path.join(T, 'kok/Ajan Bir'))]); assert.ok(!fs.existsSync(path.join(T, 'kok/Ajan Bir/kotu')));
+  claudeYaz("console.log('Not a git repository');process.exit(1);"); assert.match((await son())[1], /did not start\. Not a git repository/);
 });
 test('Gemini: Antigravity önce gelir, Gemini CLI giriş hatasında ne yapılacağı yazar', async () => {
   const dene = async () => { const o = await sohbetEt({ devir: 'gemini', dosyalar: [A], mesaj: 'Sür' }); return [o.filter((x) => x.t === 'metin').map((x) => x.s).join(''), o.at(-1).hata]; };

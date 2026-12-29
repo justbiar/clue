@@ -2,7 +2,7 @@ import { cevir, LOKAL, DILLER, SECILI, DIL, dilSec, dilAdi } from './dil.js';
 import { $, h, doldur, api, tost, dene, ikon, fark, ANAHTAR, ISTEMCI } from './ortak.js';
 import { duzenleyici } from './duzenleyici.js';
 import { haritaCiz } from './harita.js';
-import { canliHarita, canliOlay } from './canli.js';
+import { canliHarita, canliOlay, motorVer } from './canli.js';
 import { hareketHaritasi, hareketOlay } from './hareket.js';
 import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
@@ -433,7 +433,7 @@ const gecmis = dene(async (p) => {
 });
 
 // ---------- Claude sohbeti ----------
-const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, taslak: () => panel?.taslak(), basla: (g) => { sohbetAc(true); panel.devret(g); } }), sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
+const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, taslak: () => panel?.taslak(), basla: (g) => { sohbetAc(true); panel.devret(g); } }), motorVer, sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
   bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile() };
 let panel = null;
 function sohbetAc(v = true) { $('#sohbet').classList.toggle('kapali', !v); yerel('sohbet', v); }

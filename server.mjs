@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path, { WINDOWS, duz } from './yol.mjs';
-import { yerler, neYapti, yazarMi, gecmisHareket } from './hareket.mjs';
+import { yerler, neYapti, yazarMi, gecmisHareket, eylem } from './hareket.mjs';
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
@@ -12,7 +12,9 @@ import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, ok
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
 import { araclar } from './araclar.mjs';
-import { terminaller, TERMINAL_VAR } from './terminal.mjs';
+import { terminaller, TERMINAL_VAR, ptyAc, ptyKapat, duzYazi } from './terminal.mjs';
+import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
+import { modelleriSor, modelGecerli, SEVIYELER } from './modeller.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
 import { cevirici } from './public/ceviri.js';
@@ -64,7 +66,7 @@ function gez(kok, fn, derinlik = 0) {
     if (g.isSymbolicLink()) continue;
     const p = path.join(kok, g.name);
     if (g.isDirectory()) {
-      if (ATLA.has(g.name) || g.name.endsWith('.app') || (g.name.startsWith('.') && g.name !== '.claude') || derinlik > 9) continue;
+      if (ATLA.has(g.name) || (g.name === 'worktrees' && kok.endsWith('/.claude')) || g.name.endsWith('.app') || (g.name.startsWith('.') && g.name !== '.claude') || derinlik > 9) continue;
       gez(p, fn, derinlik + 1);
     } else if (g.name.endsWith('.md')) fn(p);
   }
@@ -392,10 +394,15 @@ function bagla(kimden, kime) {
 
 // ---------- Claude ----------
 const sohbetler = new Map();
-const ACIK_DOSYA = new RegExp(`^\\[(?:${herDilde('openFileNote', '[^\\]]*')})\\]\\s*`);
+const ACIK_DOSYA = new RegExp(`^(?:\\[(?:${herDilde('openFileNote', '[^\\]]*')}|${herDilde('attachedNote', '[^\\]]*')})\\]\\s*)+`);
 function sohbet(req, res, g) {
   const a = alanBul(g.alan);
   if (!a) throw hata(400, 'errAgentNotFound');
+  const bulut = g.yer === 'bulut' && !g.devir;
+  if (g.dal && !dalYolu(a, g.dal)) throw hata(400, 'errBranch');
+  if (g.yer === 'dal' && !g.dal && !g.devir && (a.id === GENEL || !gitKok(a.kok))) throw hata(400, 'errBranch');
+  if (bulut && !TERMINAL_VAR) throw hata(400, 'errCloudUnsupported');
+  if (bulut && a.id === GENEL) throw hata(400, 'errCloudAgent');
   const hedef = g.devir || (g.motor && g.motor !== 'claude' ? g.motor : null);
   if (hedef && (!Object.hasOwn(HEDEFLER, hedef) || a.id === GENEL)) throw hata(400, 'errHandoffTarget');
   if (!g.devir && (typeof g.mesaj !== 'string' || !g.mesaj.trim())) throw hata(400, 'errMessageEmpty');
@@ -418,14 +425,33 @@ function sohbet(req, res, g) {
     bildir({ t: 'canli', alan: a.id, oturum: id, e: 'devir', motor, token: tokenTahmini(metin) });
     baskaKos({ a, motor, mesaj: metin, mod, yolla, is, son });
   };
+  if (bulut) return bulutKos({ a, mesaj: g.mesaj, yolla, is, son });
   if (elle) return devret(g.devir, g.kaynak || null, elle, false, !!g.sohbetsiz);
   const geri = geriMetni(g.geri);
   const acik = g.dosya && dosyalar.get(g.dosya);
-  const mesaj = (acik ? `[${cevir('openFileNote', { path: acik.yol })}]\n\n` : '') + g.mesaj;
+  // Yeni dalda dosyanın kopyadaki hâli verilir, yoksa Claude asıl dosyaya gider
+  const repo = g.yer === 'dal' && gitKok(a.kok), yolu = (p) => (repo && p.startsWith(repo + '/') ? p.slice(repo.length + 1) : p);
+  const ekler = (Array.isArray(g.ekler) ? g.ekler : []).filter((p) => p !== g.dosya && dosyalar.has(p)).slice(0, 20);
+  const mesaj = (acik ? `[${cevir('openFileNote', { path: yolu(acik.yol) })}]\n\n` : '') + (ekler.length ? `[${cevir('attachedNote', { path: ekler.map(yolu).join(', ') })}]\n\n` : '') + g.mesaj;
   if (hedef) return baskaKos({ a, motor: hedef, mesaj, mod, oturum: g.oturum, yolla, is, son });
-  const oto = a.id !== GENEL && aracBul(devirAyari.oto) ? devirAyari.oto : null;
+  const oto = a.id !== GENEL && g.yer !== 'dal' && aracBul(devirAyari.oto) ? devirAyari.oto : null;
   if (oto && sinirDolu(sinir, devirAyari.esik)) return devret(oto, g.oturum || null, devirMetni(a, g.oturum || null, geri + mesaj), true);
   claudeKos({ a, g, mesaj: geri + mesaj, mod, yolla, is, son, oto, devret: (kaynak) => devret(oto, kaynak, devirMetni(a, kaynak, mesaj), true) });
+}
+// Bulut: `claude --cloud` yeni bir bulut sohbeti açar. Komut terminal ister, çıktısı olduğu gibi sohbete yazılır.
+function bulutKos({ a, mesaj, yolla, is, son }) {
+  const bin = claudeBin(), p = ptyAc('stty cols 200 rows 40 2>/dev/null; exec "$CLUE_CLAUDE" "--cloud=$CLUE_MESAJ"', { kok: a.kok, env: { ...altOrtam(bin), TERM: 'xterm-256color', DISABLE_AUTOUPDATER: '1', CLUE_CLAUDE: bin, CLUE_MESAJ: mesaj } });
+  let ham = '', bitti = false;
+  const yazi = () => duzYazi(ham), adres = () => /https:\/\/claude\.ai\/code\/[\w-]+/.exec(yazi())?.[0];
+  const bit = (h) => { if (bitti) return; bitti = true; clearTimeout(zaman); ptyKapat(p); son(h); };
+  const zaman = setTimeout(() => bit(cevir('errCloud', { detail: yazi().trim().slice(-400) })), 180e3);
+  is.surec = { kill: () => bit(cevir('stopped')) };
+  const gel = (d) => {
+    ham = (ham + d).slice(-64e3);
+    if (/trustthisfolder/i.test(yazi().replace(/\s+/g, ''))) bit(cevir('errCloudTrust'));
+  };
+  p.stdout.setEncoding('utf8'); p.stdout.on('data', gel); p.stderr.on('data', gel); p.stdin.on('error', () => {}); p.on('error', (e) => bit(cevir('errClaudeStart', { reason: e.message })));
+  p.on('close', () => { const u = adres(); if (!bitti && u) { yolla({ t: 'yeni' }); yolla({ t: 'metin', s: cevir('cloudStarted', { url: u }) }); } bit(u ? null : cevir('errCloud', { detail: yazi().trim().slice(-400) })); });
 }
 function surecKos(is, bin, arg, a, girdi, isle, kapandi, ek) {
   let c; try { c = baslat(bin, arg, { cwd: a.kok, env: { ...altOrtam(bin), ...ek } }); } catch (e) { return kapandi(-1, e.message); }
@@ -442,15 +468,35 @@ function surecKos(is, bin, arg, a, girdi, isle, kapandi, ek) {
   c.stdin.end(girdi);
   if (is.durdu) c.kill();
 }
+// Yeni dal: Claude Code ajanın reposunda ayrı bir kopya (git worktree) açar, asıl dosyalara dokunmaz
+const gitKok = (k) => { for (let p = k; ; p = path.dirname(p)) { if (fs.existsSync(path.join(p, '.git'))) return p; if (path.dirname(p) === p) return null; } };
+const DALLAR = '.claude/worktrees';
+function dalYolu(a, ad) {
+  const k = a.id !== GENEL && /^clue-[a-z0-9]{4,12}$/.test(ad) && gitKok(a.kok), p = k && path.join(k, DALLAR, ad);
+  return p && fs.existsSync(p) ? p : null;
+}
+function dalAdi(a) {
+  const k = a.id !== GENEL && gitKok(a.kok); if (!k) return null;
+  try {
+    let g = path.join(k, '.git'); if (fs.statSync(g).isFile()) g = path.resolve(k, fs.readFileSync(g, 'utf8').replace(/^gitdir:\s*/, '').trim());
+    const h = fs.readFileSync(path.join(g, 'HEAD'), 'utf8').trim(); return h.startsWith('ref: refs/heads/') ? h.slice(16) : h.slice(0, 7);
+  } catch { return null; }
+}
 function claudeKos({ a, g, mesaj, mod, yolla, is, son, oto, devret }) {
-  const model = ['opus', 'sonnet', 'haiku'].includes(g.model) ? g.model : null;
+  const model = modelGecerli(g.model) ? g.model : null, seviye = SEVIYELER.includes(g.seviye) ? g.seviye : null;
   const arac = mod === 'duzenle' ? 'Read,Grep,Glob,Edit,Write' : 'Read,Grep,Glob';
   const arg = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--tools', arac, '--strict-mcp-config',
     '--permission-mode', mod === 'duzenle' ? 'acceptEdits' : 'manual', '--permission-prompts', 'none', '--append-system-prompt', cevir(mod === 'duzenle' ? 'instructionsEdit' : 'instructionsRead')];
   if (model) arg.push('--model', model);
+  if (seviye) arg.push('--effort', seviye);
   if (g.oturum) arg.push('--resume', g.oturum, ...(g.catalla ? ['--fork-session'] : []));
   let sonuc, oturum = g.oturum || null, dolu = false, birak = false;
-  surecKos(is, claudeBin(), arg, a, mesaj, (o) => {
+  const dalda = g.yer === 'dal', yeniDal = dalda && !g.dal ? 'clue-' + crypto.randomBytes(4).toString('hex') : null, dal = dalda ? g.dal || yeniDal : null, kopya = dal && path.join(gitKok(a.kok), DALLAR, dal);
+  if (yeniDal) arg.push('--worktree', yeniDal);
+  surecKos(is, claudeBin(), arg, dal && !yeniDal ? { ...a, kok: kopya } : a, mesaj, (o) => {
+    // Kopyadaki dosyalar haritada asıl dosyanın üstünde görünür
+    if (dal && oturum && (o.type === 'assistant' || o.type === 'user') && !o.parent_tool_use_id) satirIsle(a, oturum, JSON.stringify(o).replaceAll(JSON.stringify(kopya).slice(1, -1), JSON.stringify(gitKok(a.kok)).slice(1, -1)));
+    if (yeniDal && o.type === 'system' && o.subtype === 'init') yolla({ t: 'dal', ad: yeniDal, dal: 'worktree-' + yeniDal });
     if (birak) return;
     if (o.type === 'system' && o.subtype === 'init') { oturum = o.session_id; yolla({ t: 'oturum', oturum, model: o.model }); }
     else if (o.type === 'rate_limit_event') { sinirYaz(sinirOku(o.rate_limit_info)); dolu = sinirDolu(sinir, devirAyari.esik); }
@@ -460,7 +506,7 @@ function claudeKos({ a, g, mesaj, mod, yolla, is, son, oto, devret }) {
       if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') yolla({ t: 'metin', s: e.delta.text });
     } else if (o.type === 'assistant') {
       if (sinirHatasi(o) || o.error === 'rate_limit') dolu = true;
-      for (const b of o.message.content) if (b.type === 'tool_use') yolla({ t: 'arac', ad: b.name, yol: b.input?.file_path || b.input?.path || null, ne: b.input?.pattern || null });
+      for (const b of o.message.content) if (b.type === 'tool_use') yolla({ t: 'arac', ad: b.name, yol: b.input?.file_path || b.input?.path || null, ne: b.input?.pattern || null, ey: eylem(b.name, b.input) });
     } else if (o.type === 'user' && !o.parent_tool_use_id && dolu && oto) { birak = true; is.surec.kill(); }   // başlayan yazma bitti, burada bırakmak güvenli
     else if (o.type === 'result') {
       for (const [m, v] of Object.entries(o.modelUsage || {})) if (v.contextWindow) pencereler[m] = v.contextWindow;
@@ -516,10 +562,11 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
   const acikIs = new Set(); let sonuc, basladi = false, yazdi = false;
   const e = {
     adim: null, oturum: (o, m) => o && yolla({ t: 'oturum', oturum: o, model: m || ad }), yeni: () => yolla({ t: 'yeni' }), metin: (s) => { if (s) { basladi = yazdi = true; yolla({ t: 'metin', s }); } },
-    basla(id, tur, yol, ne) {
+    basla(id, tur, yol, ne, sil) {
       if (acikIs.has(id)) return; acikIs.add(id); basladi = true;
-      yolla({ t: 'arac', ad: tur, yol, ne: yol ? null : String(ne || '').slice(0, 80) });
-      canli({ e: 'basla', id: no + id, ad: tur, yaz: tur === 'Edit', yollar: dokunulan(a, tur, { file_path: yol, command: ne }), ne: String(ne || '').slice(0, 60) });
+      const ey = sil ? { ne: 'sil', arti: 0, eksi: 0 } : eylem(tur, { command: ne });
+      yolla({ t: 'arac', ad: tur, yol, ne: yol ? null : String(ne || '').slice(0, 80), ey });
+      canli({ e: 'basla', id: no + id, ad: tur, ey, yaz: ey.ne !== 'oku', yollar: dokunulan(a, tur, { file_path: yol, command: ne }), ne: String(ne || '').slice(0, 60) });
     },
     bitir: (id) => { if (acikIs.delete(id)) canli({ e: 'bitir', id: no + id }); },
     son: (h) => { sonuc = { hata: h }; },
@@ -623,7 +670,8 @@ function satirIsle(a, oturum, satir) {
   const yolla = (e) => bildir({ t: 'canli', alan: a.id, oturum, ...e });
   const arac = (id, ad, g) => {
     if (!id || gorulenArac.has(id)) return; gorulenArac.add(id); if (gorulenArac.size > 5000) gorulenArac.clear();
-    yolla({ e: 'basla', id, ad, yaz: yazarMi(ad), yollar: dokunulan(a, ad, g), yerler: yerler(ad, g, sekmeAl(oturum)), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
+    const ey = eylem(ad, g), yollar = dokunulan(a, ad, g);
+    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yerler(ad, g, sekmeAl(oturum)), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
   const k = kullanim(o); if (k) yolla({ e: 'baglam', token: k.token, pencere: pencere(k.model, k.token, pencereler) });
   if (sinirHatasi(o)) yolla({ e: 'sinir' });
@@ -791,9 +839,27 @@ const YOLLAR = {
     const a = alanBul(g.alan);
     return terminal.bilgi(terminal.ac({ kok: a && a.id !== GENEL ? a.kok : TARANAN, sutun: g.sutun, satir: g.satir }));
   },
+  'GET /api/dal': (q) => { const a = alanBul(q.get('a')); return { dal: a ? dalAdi(a) : null }; },
+  'GET /api/modeller': async () => ({ ...(await modelDurumu()), ses: SES_VAR, bulut: TERMINAL_VAR }),
+  // Sesle yazma: basla kayıt başlayınca, bitir yazı hazır olunca döner
+  'POST /api/ses-basla': async (q, g) => {
+    if (!SES_VAR) throw hata(400, 'errVoiceUnsupported');
+    const a = alanBul(g.alan), bin = claudeBin();
+    return sesHata(ses.basla({ bin, env: altOrtam(bin), kok: guvenliKlasor(CLAUDE_JSON, a && a.id !== GENEL ? a.kok : TARANAN), dil: g.dil }));
+  },
+  'POST /api/ses-bitir': (q, g) => sesHata(ses.bitir(g.id)),
+  'POST /api/ses-iptal': (q, g) => { if (g.id) ses.iptal(g.id); else ses.kapat(); return {}; },
   'POST /api/terminal-yaz': (q, g) => ({ var: terminal.yaz(g.id, g.s) }),
   'POST /api/terminal-boyut': (q, g) => ({ var: terminal.boyut(g.id, g.sutun, g.satir) }),
   'POST /api/terminal-kapat': (q, g) => ({ var: terminal.kapat(g.id) }),
+};
+const ses = sesler(), sesHata = (is) => is.catch((e) => { throw hata(400, /^errVoice/.test(e.message) ? e.message : 'errVoiceStart'); });
+let modelSoz = null;
+// On dakikada bir yeniden sorulur, cevap gelmezse saklanmaz
+const modelDurumu = async () => {
+  if (!modelSoz || Date.now() - modelSoz.an > 6e5) modelSoz = { an: Date.now(), is: modelleriSor(claudeBin()) };
+  const r = await modelSoz.is; if (!r) modelSoz = null;
+  return r || { modeller: [], varsayilan: null };
 };
 const terminal = terminaller((id, o) => bildir({ t: 'terminal', id, ...o }));
 
@@ -836,7 +902,7 @@ const istek = async (req, res) => {
   }
 };
 const sunucu = http.createServer((req, res) => istekDili.run(Object.hasOwn(DILLER, req.headers['x-dil'] || '') ? req.headers['x-dil'] : 'en', () => istek(req, res)));
-const kapat = () => { for (const c of sohbetler.values()) c.kill(); terminal.hepsiniKapat(); process.exit(0); };
+const kapat = () => { for (const c of sohbetler.values()) c.kill(); terminal.hepsiniKapat(); ses.kapat(); process.exit(0); };
 process.on('SIGTERM', kapat); process.on('SIGINT', kapat);
 tara(); izle(); sohbetleriIzle(); masaustunuIzle();
 sunucu.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Choose another one with DEFTER_PORT.` : e.message); process.exit(1); });

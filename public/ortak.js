@@ -34,6 +34,7 @@ const CIZ = {
   kalem: 'M16.500 4l3.500 3.500L8.500 19 4 20l1-4.500zM14 6.500l3.500 3.500', kamera: 'M4.500 6h9A1.500 1.500 0 0 1 15 7.500v9a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 3 16.500v-9A1.500 1.500 0 0 1 4.500 6zM15 10.500l6-3v9l-6-3', oynat: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 9l5 3-5 3z', mikrofon: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21',
   nota: 'M9 18V5.500l10-2V16M6.500 15.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM16.500 13.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', makas: 'M6 4a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM6 15a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM8 8l12 10M8 16L20 6', resim: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3.500 17l5-5 4 4 3-3 5 5M15.500 8.500v.1',
   takvim: 'M5 5h14a1.500 1.500 0 0 1 1.500 1.500v12A1.500 1.500 0 0 1 19 20H5a1.500 1.500 0 0 1-1.500-1.500v-12A1.500 1.500 0 0 1 5 5zM3.500 10h17M8 3v4M16 3v4', grafik: 'M4 20h16M7 16v-4M12 16V6M17 16V9', para: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM14.800 9c-.5-1-1.500-1.500-2.800-1.500-1.600 0-2.800.8-2.800 2.200 0 3 5.700 1.600 5.700 4.500 0 1.500-1.300 2.300-2.900 2.300-1.400 0-2.500-.6-3-1.700M12 6v12', kilit: 'M6.500 11h11a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18.500v-6A1.500 1.500 0 0 1 6.500 11zM8 11V7.500a4 4 0 0 1 8 0V11', dunya: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  tik: 'M5 12.500l4.500 4.500L19 7.500', bilgisayar: 'M5.500 5h13A1.500 1.500 0 0 1 20 6.500V16H4V6.500A1.500 1.500 0 0 1 5.500 5zM2.500 19h19', bulut: 'M7 18.500a4.500 4.500 0 0 1-.500-8.970 6 6 0 0 1 11.600 1.500A3.800 3.800 0 0 1 17.500 18.500z', dal: 'M7 3.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7 16.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17 5.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7 7.500v9M17 9.500c0 4-10 2-10 7',
   imlec: 'M5.500 4l13 6.500-5.500 2-2 5.500z', dagit: 'M12 4a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM6 15a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM18 15a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM10.800 8.800L7.200 15.200M13.200 8.800l3.600 6.400',
   terminal: 'M4.500 4.500h15A1.500 1.500 0 0 1 21 6v12a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V6a1.500 1.500 0 0 1 1.500-1.500zM7 9l3 3-3 3M12.500 15.500h4.500',
   simsek: 'M13 3L5 13.500h6L10 21l9-11h-6.500z', sigdir: 'M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4', diz: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', gonder: 'M12 20V5M5.500 11.500L12 5l6.500 6.500', dur: 'M8 8h8v8H8z', carpi: 'M6 6l12 12M18 6L6 18', beyin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500v5l3 2',
@@ -43,10 +44,28 @@ export function ikon(ad, sinif = '') {
   const e = document.createElementNS(SVG, 'svg'), p = document.createElementNS(SVG, 'path');
   e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('class', 'ik ' + sinif); e.setAttribute('aria-hidden', 'true'); p.setAttribute('d', CIZ[ad]); e.append(p); return e;
 }
-// Claude ışını
+// Claude'un dosyaya ne yaptığını gösteren hareketli simge: kalem yazar, silgi siler, büyüteç okur
+export function eylemIkon(ne) {
+  const s = document.createElementNS(SVG, 'svg'), ek = (ad, oz, ust = s) => { const e = document.createElementNS(SVG, ad); for (const [k, v] of Object.entries(oz)) e.setAttribute(k, v); ust.append(e); return e; };
+  s.setAttribute('viewBox', '0 0 40 30'); s.setAttribute('class', 'eyl ' + ne); s.setAttribute('aria-hidden', 'true');
+  [['M5 8H31', 1], ['M5 16H31', 2], ['M5 24H31', 3]].forEach(([d, i]) => ek('path', { d, class: 'satir s' + i, pathLength: 1 }));
+  const g = ek('g', { class: 'alet' });
+  if (ne === 'yaz') { ek('path', { d: 'M0 0l1.800-5.600L10-13.800l3.800 3.800L5.600-1.800z', class: 'govde' }, g); ek('path', { d: 'M0 0l1.800-5.600 3.800 3.800z', class: 'uc' }, g); }
+  else if (ne === 'sil') { ek('rect', { x: -5, y: -7, width: 13, height: 10, rx: 2.5, transform: 'rotate(-28)', class: 'govde' }, g); ek('rect', { x: -5, y: -7, width: 5, height: 10, rx: 2.5, transform: 'rotate(-28)', class: 'uc' }, g); }
+  else { ek('circle', { cx: 0, cy: 0, r: 6, class: 'govde' }, g); ek('path', { d: 'M4.300 4.300L9 9', class: 'uc' }, g); }
+  return s;
+}
+// Claude ışını ve diğer motorların simgeleri
 export function isin(sinif = 'isin') {
   const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '-50 -50 100 100'); s.setAttribute('class', sinif); s.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < 12; i++) { const t = (i * Math.PI) / 6 + (i % 2 ? .06 : -.04), u = i % 2 ? 31 : 36, l = document.createElementNS(SVG, 'line'); for (const [k, v] of Object.entries({ x1: Math.cos(t) * 5, y1: Math.sin(t) * 5, x2: Math.cos(t) * u, y2: Math.sin(t) * u })) l.setAttribute(k, v); s.append(l); }
+  return s;
+}
+export function motorIkon(motor = 'claude') {
+  if (motor === 'claude') return isin();
+  const s = document.createElementNS(SVG, 'svg'); s.setAttribute('viewBox', '-50 -50 100 100'); s.setAttribute('class', `motorik ${motor}`); s.setAttribute('aria-hidden', 'true');
+  if (motor === 'gemini') { const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', 'M0 -40C4 -16 16 -4 40 0C16 4 4 16 0 40C-4 16 -16 4 -40 0C-16 -4 -4 -16 0 -40Z'); s.append(p); }
+  else for (let i = 0; i < 6; i++) { const c = document.createElementNS(SVG, 'circle'); c.setAttribute('cx', '0'); c.setAttribute('cy', '-16'); c.setAttribute('r', '14'); c.setAttribute('transform', `rotate(${i * 60})`); s.append(c); }
   return s;
 }
 export async function api(yol, g) {

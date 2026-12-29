@@ -13,6 +13,14 @@ const BASLA = 'stty cols "$CLUE_SUTUN" rows "$CLUE_SATIR" 2>/dev/null; printf \'
 // Mac'teki `script` girdisi soket olunca açılmaz, Node'un boruları ise sokettir. Girdi kabuğun kendi borusundan geçirilir.
 // Kabuk kapanınca `cat` girdi beklemeye devam eder, o yüzden süreç grubuna (yalnız bu terminal) TERM gönderilir.
 const MAC_AC = 'trap : TERM; cat | { trap : TERM; /usr/bin/script -q /dev/null /bin/sh -c "$CLUE_BASLA"; c=$?; kill -TERM 0; exit $c; }; exit $?';
+// Komutu (sh) yeni bir sözde terminalde çalıştırır. Komut CLUE_BASLA içindedir.
+export function ptyAc(basla, { kok, env }) {
+  const [bin, arg] = MAC ? ['/bin/sh', ['-c', MAC_AC]] : ['script', ['-qfec', '/bin/sh -c "$CLUE_BASLA"', '/dev/null']];
+  return spawn(bin, arg, { cwd: kok && fs.existsSync(kok) ? kok : EV, env: { ...env, CLUE_BASLA: basla }, stdio: ['pipe', 'pipe', 'pipe'], detached: true });   // kendi süreç grubu: kapanınca hepsi birlikte kapanır
+}
+export const ptyKapat = (p) => { try { process.kill(-p.pid, 'SIGHUP'); } catch { p.kill('SIGHUP'); } };
+// Terminal çıktısından renk ve imleç kodlarını atar
+export const duzYazi = (s) => s.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[\d*C/g, ' ').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b[@-_]?/g, '').replace(/\r+\n?/g, '\n');
 const kabuk = () => (process.env.SHELL && fs.existsSync(process.env.SHELL) ? process.env.SHELL : fs.existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/sh');
 const olcu = (n, en, ust) => Math.min(ust, Math.max(en, Math.round(Number(n)) || en));
 
@@ -20,12 +28,11 @@ const olcu = (n, en, ust) => Math.min(ust, Math.max(en, Math.round(Number(n)) ||
 export function terminaller(yolla) {
   const acik = new Map();
   const boyVer = (t) => { if (t.tty && /^\/dev\/[\w/.-]+$/.test(t.tty)) execFile('stty', [MAC ? '-f' : '-F', t.tty, 'cols', String(t.sutun), 'rows', String(t.satir)], () => {}); };
-  const oldur = (t) => { try { process.kill(-t.p.pid, 'SIGHUP'); } catch { t.p.kill('SIGHUP'); } };
+  const oldur = (t) => ptyKapat(t.p);
   function ac({ kok, sutun, satir }) {
     const sh = kabuk(), c = olcu(sutun, 20, 500), r = olcu(satir, 4, 300);
-    const env = { ...altOrtam(sh), SHELL: sh, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Clue', LANG: process.env.LANG || 'en_US.UTF-8', CLUE_SUTUN: String(c), CLUE_SATIR: String(r), CLUE_BASLA: BASLA };
-    const [bin, arg] = MAC ? ['/bin/sh', ['-c', MAC_AC]] : ['script', ['-qfec', '/bin/sh -c "$CLUE_BASLA"', '/dev/null']];
-    const p = spawn(bin, arg, { cwd: kok && fs.existsSync(kok) ? kok : EV, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });   // kendi süreç grubu: kapanınca hepsi birlikte kapanır
+    const env = { ...altOrtam(sh), SHELL: sh, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Clue', LANG: process.env.LANG || 'en_US.UTF-8', CLUE_SUTUN: String(c), CLUE_SATIR: String(r) };
+    const p = ptyAc(BASLA, { kok, env });
     const id = Math.random().toString(36).slice(2, 10), cozucu = new StringDecoder('utf8');
     // n: gönderilen parça sayısı. Yeniden bağlanan sayfa, geçmişte zaten olan parçaları atlar.
     const t = { id, p, tty: null, gecmis: '', bekleyen: '', zaman: null, n: 0, sutun: c, satir: r, kok: path.basename(kok || EV) };

@@ -1,6 +1,6 @@
 // Canlı harita: ajanlar, dosyalar ve aralarındaki ipler. Olaylar açık bütün Claude sohbetlerinden gelir.
 import { cevir } from './dil.js';
-import { h, doldur, api, tost, dene, ikon, md } from './ortak.js';
+import { h, doldur, api, tost, dene, ikon, md, eylemIkon } from './ortak.js';
 import { sohbetYenile, sohbetleri, sohbetDinle } from './sohbetler.js';
 import { sohbetYap } from './sohbet.js';
 import { devir, devirAc, devirDinle, kazan, kisa, motorAdi, sinirYazi } from './devir.js';
@@ -21,9 +21,14 @@ const halAl = (a) => { if (!hal.has(a)) hal.set(a, { yazi: '', zaman: 0, oturuml
 const gecici = new Map();         // `ajan>yol` -> bitiş: ipi olmayan ama okunan dosya
 let sahne = null; const hepsiAcik = new Set();
 
+export function motorVer(alan, motor, token) {
+  const x = halAl(alan); x.motor = motor;
+  if (token != null) x.tasinan = token;
+  sahne?.kazanCiz(alan);
+}
 export function canliOlay(o, ctx) {
   const x = halAl(o.alan);
-  if (o.e === 'baglam') { x.baglam = { oturum: o.oturum, token: o.token, pencere: o.pencere }; x.motor = 'claude'; return sahne?.kazanCiz(o.alan); }
+  if (o.e === 'baglam') { x.baglam = { oturum: o.oturum, token: o.token, pencere: o.pencere }; return sahne?.kazanCiz(o.alan); }
   if (o.e === 'devir') { x.motor = o.motor; x.tasinan = o.token; return sahne?.devret(o.alan); }
   if (o.e === 'sinir') { if (Date.now() - x.sorulan > 6e5) { x.sorulan = Date.now(); tost(cevir('limitReachedIn', { agent: ctx.alan(o.alan)?.ad || o.alan }), cevir('handOff'), () => ctx.devret(o.alan, o.oturum)); } return; }
   x.zaman = Date.now(); if (o.e === 'istek' && !o.motor) x.motor = 'claude';
@@ -31,8 +36,8 @@ export function canliOlay(o, ctx) {
   if (o.e === 'istek') x.yazi = cevir('thinking');
   if (o.e === 'basla') {
     const f = o.yollar.map(ctx.dosya).filter(Boolean), y = o.yollar[0]?.split('/').at(-1).replace(/\.md$/, '');
-    x.yazi = y ? cevir(o.yaz ? 'writingFile' : 'readingFile', { file: y }) : o.ne || ({ Bash: cevir('runningCommand'), WebSearch: cevir('searchingWeb'), Grep: cevir('searchingInFiles'), Glob: cevir('lookingForFile') }[o.ad] || o.ad.replace(/^mcp__.*?__/, ''));
-    isler.set(o.id, { alan: o.alan, yollar: f.map((d) => d.yol), yaz: o.yaz, t0: performance.now() });
+    x.yazi = y ? cevir(o.ey?.ne === 'sil' ? 'erasingFile' : o.yaz ? 'writingFile' : 'readingFile', { file: y }) : o.ne || ({ Bash: cevir('runningCommand'), WebSearch: cevir('searchingWeb'), Grep: cevir('searchingInFiles'), Glob: cevir('lookingForFile') }[o.ad] || o.ad.replace(/^mcp__.*?__/, ''));
+    isler.set(o.id, { alan: o.alan, yollar: f.map((d) => d.yol), yaz: o.yaz, ey: o.ey, t0: performance.now() });
     if (isler.size > 200) isler.delete(isler.keys().next().value);
   }
   sahne?.olay(o);
@@ -148,7 +153,7 @@ export function canliHarita(tuval, ctx) {
     ipler.replaceChildren(parca, ust_); ipler.ust = ust_;
     doldur(dunya, ipler, [...N.values()].map((n) => { koy(n); return n.e; }), kes);
     for (const p of parcalar) p.nokta && ust_.append(p.nokta);
-    yakCiz(); halCiz();
+    eylemCiz(); yakCiz(); halCiz();
   }
   function halCiz() {
     for (const n of N.values()) if (n.tur === 'ajan') {
@@ -191,7 +196,7 @@ export function canliHarita(tuval, ctx) {
   }
 
   // ---- görünüm: kaydır, yakınlaştır ----
-  const gorunum = () => { dunya.style.transform = `translate(${G.x}px,${G.y}px) scale(${G.o})`; kok.style.backgroundPosition = `${G.x}px ${G.y}px`; pencereKoy(); };
+  const gorunum = () => { dunya.style.setProperty('--olcek', G.o); dunya.style.transform = `translate(${G.x}px,${G.y}px) scale(${G.o})`; kok.style.backgroundPosition = `${G.x}px ${G.y}px`; pencereKoy(); };
   const dunyada = (o) => { const r = kok.getBoundingClientRect(); return [(o.clientX - r.left - G.x) / G.o, (o.clientY - r.top - G.y) / G.o]; };
   function sigdir() {
     const l = [...N.values()]; if (!l.length) return;
@@ -341,6 +346,39 @@ export function canliHarita(tuval, ctx) {
     }
     if (!donuyor) { donuyor = true; requestAnimationFrame(don); }
   }
+  // ---- ne yapıyor: dosyanın üstünde kalem, silgi veya büyüteç ----
+  const eylemler = new Map();   // yol -> { ey, e, bitis }
+  function eylemCiz() {
+    const s = Date.now(), dolu = new Set();
+    for (const [p, v] of eylemler) {
+      if (v.bitis && v.bitis <= s) { v.e.remove(); eylemler.delete(p); continue; }
+      const n = N.get('d:' + p) || [...N.values()].find((m) => m.tur === 'grup' && m.l.some((d) => d.yol === p));
+      if (!n || dolu.has(n)) { v.e.remove(); continue; }
+      dolu.add(n); if (v.e.parentNode !== n.e) n.e.append(v.e);
+    }
+  }
+  // Aynı dosyaya art arda gelen işler birbirini örtmesin diye sırayla görünür
+  const sirada = new Map();     // yol -> sıradakinin başlayabileceği an
+  function eylemGoster(i) {
+    if (!i.ey) return;
+    for (const p of i.yollar) {
+      const bekle = Math.max(0, (sirada.get(p) || 0) - Date.now()); if (bekle > 9e3) continue;
+      sirada.set(p, Date.now() + bekle + (i.ey.ne === 'oku' ? 700 : 2400));
+      if (bekle) setTimeout(() => { if (canliMi) eylemKoy(p, i); }, bekle); else eylemKoy(p, i);
+    }
+  }
+  function eylemKoy(p, i) {
+    const { ne, arti, eksi } = i.ey, ad = cevir({ oku: 'actReading', yaz: 'actWriting', sil: 'actErasing' }[ne]);
+    eylemler.get(p)?.e.remove();
+    eylemler.set(p, { i, t0: Date.now(), bitis: Date.now() + 60e3, e: h('div.eylem.' + ne, eylemIkon(ne), h('span', ad), arti > 0 && h('b.arti', '+' + arti), eksi > 0 && h('b.eksi', '-' + eksi)) });
+    if (i.bitti) eylemBitir(i); else setTimeout(() => { if (canliMi) eylemCiz(); }, 60.1e3);
+    eylemCiz();
+  }
+  // Çoğu yazma bir anda biter, göz görebilsin diye simge biraz kalır
+  function eylemBitir(i) {
+    i.bitti = true;
+    for (const p of i.yollar) { const v = eylemler.get(p); if (v?.i === i) { v.bitis = Math.max(Date.now() + 900, v.t0 + (i.ey.ne === 'oku' ? 2200 : 4200)); setTimeout(() => { if (canliMi) eylemCiz(); }, v.bitis - Date.now() + 20); } }
+  }
   function olay(o) {
     halCiz();
     if (!K.ajan.includes(o.alan)) return;
@@ -349,8 +387,9 @@ export function canliHarita(tuval, ctx) {
     if (o.e === 'basla') {
       const yeni = i.yollar.filter((p) => !uclar(o.alan, p));
       if (yeni.length) { for (const p of yeni) gecici.set(`${o.alan}>${p}`, Date.now() + 25e3); guncelle(); setTimeout(guncelle, 25.2e3); }
-      akit(o.alan, i.yollar, i.yaz, false);
+      akit(o.alan, i.yollar, i.yaz, false); eylemGoster(i);
     }
+    if (o.e === 'bitir') eylemBitir(i);
     if (o.e === 'bitir') akit(o.alan, i.yollar, i.yaz, true, Math.max(0, 650 - (performance.now() - i.t0)));
   }
 

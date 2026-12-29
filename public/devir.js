@@ -1,6 +1,6 @@
 // Devir: bağlam kazanı, hedefler ve devir penceresi. Harita ve sohbet kutusu aynı kodu kullanır.
 import { cevir, DIL } from './dil.js';
-import { h, doldur, api, dene, isin } from './ortak.js';
+import { h, doldur, api, dene, motorIkon } from './ortak.js';
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (t, o = {}, ...c) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); e.append(...c); return e; };
 
@@ -29,7 +29,7 @@ export function kazan(motor = 'claude') {
     svg('path', { class: 'govde', d: GOVDE }), svg('g', { 'clip-path': `url(#${id})` }, sivi, svg('g', { class: 'kabar' }, ...kabar)),
     svg('path', { class: 'kenar', d: GOVDE }), svg('rect', { class: 'agiz', x: -39, y: -32, width: 78, height: 9, rx: 4.5 }), yazi);
   const amblem = h('span.amblem'), kok = h('div.kazank', e, amblem);
-  kok.motor = (m) => { if (kok.dataset.motor === m) return; kok.dataset.motor = m; doldur(amblem, m === 'claude' ? isin() : motorAdi(m)[0]); };
+  kok.motor = (m) => { if (kok.dataset.motor === m) return; kok.dataset.motor = m; doldur(amblem, motorIkon(m)); };
   // oran: 0..1, bilinmiyorsa null
   kok.doldur = (oran, metin = '') => { sivi.style.transform = `translateY(${oran == null ? 48 : 38 - Math.min(1, Math.max(.03, oran)) * 60}px)`; yazi.textContent = metin; e.classList.toggle('dolu', oran >= .8); };
   kok.motor(motor); kok.doldur(null); return kok;

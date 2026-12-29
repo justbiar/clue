@@ -86,6 +86,9 @@ Your Claude chats and Code sessions in one list. Search, archive, move a session
 
 - Load one rule in several agents. Edit the original and every copy follows
 - Ask Claude about your rules in a read-only chat, or let it edit them
+- Pick the exact model and effort level, attach files, or speak instead of typing
+- Let Claude work in the agent's folder, on a new Git branch in a separate copy, or in the cloud. Voice and cloud work on macOS and Linux
+- See what Claude does to a file: a pencil writes, an eraser erases, with the number of lines
 - Give agents, folders and files their own icons
 - Light and dark theme
 - English and Turkish. Clue follows your system language, or the one you pick on the Overview page
@@ -158,6 +161,7 @@ Under the hood: plain Node.js on the server, plain ES modules in the page, and o
 - The server listens on `127.0.0.1` only. There is no account and no telemetry.
 - Your files stay in place. History and settings live in `~/Library/Application Support/Clue` on macOS, `~/.local/share/clue` on Linux and `%APPDATA%\Clue` on Windows.
 - The chat panel runs your own `claude` command, so those messages go to Anthropic like any Claude Code session.
+- Voice input uses Claude Code's own `/voice`. The microphone is on only while the button is red, the audio goes to Anthropic, and Clue never stores it. A cloud task runs on Anthropic's servers from the GitHub repository of that folder.
 - A hand off sends the text you see in the preview, with the chat and the files you picked, to OpenAI or Google, through your own account there. Common key formats are blanked out first, but check for private details. Hidden files are left out, and the other tool is told not to open them.
 - Chat lists come from files the Claude desktop app keeps on your Mac. Clue only reads them. "Archive in Claude too" adds a small marker next to the transcript.
 - Those formats are undocumented, so a Claude update can break the chat lists until Clue catches up.

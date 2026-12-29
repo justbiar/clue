@@ -79,7 +79,7 @@ export const ARACLAR = {
       if (o.type === 'thread.started') e.oturum(o.thread_id);
       else if (o.type === 'item.started' && i?.type === 'command_execution') e.basla(i.id, 'Bash', null, i.command);
       else if (o.type === 'item.completed' && i?.type === 'command_execution') e.bitir(i.id);
-      else if (o.type === 'item.completed' && i?.type === 'file_change') (i.changes || []).forEach((c, n) => { e.basla(`${i.id}-${n}`, 'Edit', c.path); e.bitir(`${i.id}-${n}`); });
+      else if (o.type === 'item.completed' && i?.type === 'file_change') (i.changes || []).forEach((c, n) => { e.basla(`${i.id}-${n}`, 'Edit', c.path, null, c.kind === 'delete'); e.bitir(`${i.id}-${n}`); });
       else if (o.type === 'item.completed' && i?.type === 'agent_message') { e.yeni(); e.metin(i.text); }
       else if (o.type === 'turn.failed') e.son(o.error?.message || 'turn.failed');
       else if (o.type === 'turn.completed') e.son(null);

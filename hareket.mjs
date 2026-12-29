@@ -72,6 +72,30 @@ export function neYapti(ad, g) {
 }
 export const yazarMi = (ad) => /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(ad);
 
+// Dosyaya ne yapılıyor: oku, yaz veya sil. Sayılar değişen satırlardır.
+export function eylem(ad, g) {
+  const o = g && typeof g === 'object' ? g : {}, bol = (s) => (typeof s === 'string' && s ? s.replace(/\n$/, '').split('\n') : []);
+  if (ad === 'Bash') {
+    const k = typeof o.command === 'string' ? o.command.split('<<')[0] : '';
+    return { ne: /(^|[;&|]\s*)(rm|trash|unlink)\s/.test(k) ? 'sil' : /\bsed\s+-i|>\s*\S*\.md\b|\btee\b/.test(k) ? 'yaz' : 'oku', arti: 0, eksi: 0 };
+  }
+  if (!yazarMi(ad)) return { ne: 'oku', arti: 0, eksi: 0 };
+  const l = Array.isArray(o.edits) ? o.edits : typeof o.old_string === 'string' ? [o] : null;
+  if (!l) return { ne: o.edit_mode === 'delete' ? 'sil' : 'yaz', arti: bol(o.content ?? o.new_source).length, eksi: 0 };
+  let arti = 0, eksi = 0, yalnizSil = l.length > 0;
+  for (const e of l) {
+    const x = String(e?.old_string ?? ''), y = String(e?.new_string ?? ''); let b = 0, s = 0;
+    while (b < x.length && b < y.length && x[b] === y[b]) b++;
+    while (s < x.length - b && s < y.length - b && x[x.length - 1 - s] === y[y.length - 1 - s]) s++;
+    if (y.slice(b, y.length - s).trim() || x.length <= y.length) yalnizSil = false;
+    const p = bol(x), q = bol(y);
+    while (p.length && q.length && p[0] === q[0]) { p.shift(); q.shift(); }
+    while (p.length && q.length && p.at(-1) === q.at(-1)) { p.pop(); q.pop(); }
+    arti += q.length; eksi += p.length;
+  }
+  return { ne: yalnizSil ? 'sil' : 'yaz', arti, eksi };
+}
+
 // Kaydın sonundaki satırlardan son hareketler
 export function gecmisHareket(metin, simdi = Date.now(), sure = 864e5) {
   const sekmeler = new Map(), out = [];
