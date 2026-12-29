@@ -405,7 +405,7 @@
   "macZoom": "Büyüt",
   "macAskTooltip": "Claude'a sor (⌥⌘C)",
   "macChoose": "Seç",
-  "macFailed": "Clue açılamadı. Node kurulu mu, klasör yerinde mi bak: {folder}",
+  "macFailed": "Clue açılamadı. Node.js 22+ kurulu mu bak.",
   "macDetails": "Ayrıntı: {log}",
   "handOff": "Devret",
   "handOffTo": "{name} devralsın",

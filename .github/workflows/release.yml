@@ -1,0 +1,166 @@
+name: Release Mac App
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to upload to (e.g. v2.0.0). Leave empty for a dry-run build.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run tests
+        run: npm test
+
+      - name: Resolve version
+        id: meta
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          if [ -n "$TAG" ]; then
+            VERSION="${TAG#v}"
+          else
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Optional: requires an Apple Developer ID Application certificate stored in repo secrets.
+      - name: Import Apple signing certificate (optional)
+        if: env.APPLE_CERTIFICATE_P12 != '' && env.APPLE_CERTIFICATE_PASSWORD != '' && env.APPLE_SIGNING_IDENTITY != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/clue-signing.keychain-db"
+          KEYCHAIN_PASS="$(uuidgen)"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN" login.keychain-db
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Build universal Clue.app
+        env:
+          UNIVERSAL: '1'
+          VERSION: ${{ steps.meta.outputs.version }}
+          SIGN_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: bash mac/build.sh dist
+
+      - name: Package Clue.app
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          ditto -c -k --sequesterRsrc --keepParent dist/Clue.app "dist/Clue-${VERSION}.zip"
+
+      # Optional: requires Apple Developer credentials in repo secrets.
+      - name: Notarize and staple (optional)
+        if: env.APPLE_SIGNING_IDENTITY != '' && env.APPLE_ID != '' && env.APPLE_TEAM_ID != '' && env.APPLE_APP_PASSWORD != ''
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          ZIP="dist/Clue-${VERSION}.zip"
+          xcrun notarytool submit "$ZIP" \
+            --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" \
+            --wait
+          xcrun stapler staple dist/Clue.app
+          rm -f "$ZIP"
+          ditto -c -k --sequesterRsrc --keepParent dist/Clue.app "$ZIP"
+
+      - name: Clean up signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/clue-signing.keychain-db" 2>/dev/null || true
+
+      - name: Compute checksum
+        id: hash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          ZIP="dist/Clue-${VERSION}.zip"
+          SHA="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
+          echo "$SHA  Clue-${VERSION}.zip" > "${ZIP}.sha256"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clue-${{ steps.meta.outputs.version }}-mac
+          path: |
+            dist/Clue-${{ steps.meta.outputs.version }}.zip
+            dist/Clue-${{ steps.meta.outputs.version }}.zip.sha256
+
+      - name: Upload release assets
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          gh release upload "$TAG" \
+            "dist/Clue-${VERSION}.zip" \
+            "dist/Clue-${VERSION}.zip.sha256" \
+            --clobber
+
+      - name: Update Homebrew cask
+        if: steps.meta.outputs.tag != ''
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA256: ${{ steps.hash.outputs.sha256 }}
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          HOMEBREW_TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Update Casks/clue.rb in this repository (usable directly as a tap)
+          git fetch origin main
+          git checkout -B main origin/main
+          node -e '
+            const fs = require("node:fs");
+            const v = process.env.VERSION, sha = process.env.SHA256;
+            let s = fs.readFileSync("Casks/clue.rb", "utf8");
+            s = s.replace(/version "[^"]+"/, `version "${v}"`);
+            s = s.replace(/sha256 (?::no_check|"[^"]+")/, `sha256 "${sha}"`);
+            fs.writeFileSync("Casks/clue.rb", s);
+          '
+          if ! git diff --quiet Casks/clue.rb; then
+            git add Casks/clue.rb
+            git commit -m "Update Homebrew cask to v${VERSION}"
+            git push origin main
+          fi
+
+          # Optional: also push to a separate homebrew-tap repository if HOMEBREW_TAP_TOKEN is configured
+          if [ -n "$HOMEBREW_TAP_TOKEN" ]; then
+            TAP_REPO="${HOMEBREW_TAP_REPO:-${GITHUB_REPOSITORY_OWNER}/homebrew-tap}"
+            git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/${TAP_REPO}.git" "$RUNNER_TEMP/tap"
+            mkdir -p "$RUNNER_TEMP/tap/Casks"
+            cp Casks/clue.rb "$RUNNER_TEMP/tap/Casks/clue.rb"
+            cd "$RUNNER_TEMP/tap"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            if ! git diff --quiet Casks/clue.rb || [ -n "$(git status --porcelain Casks/clue.rb)" ]; then
+              git add Casks/clue.rb
+              git commit -m "Update clue cask to v${VERSION}"
+              git push
+            fi
+          fi

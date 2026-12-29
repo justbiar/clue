@@ -3,8 +3,11 @@ import Cocoa
 import WebKit
 import UniformTypeIdentifiers
 
-let kok = Bundle.main.object(forInfoDictionaryKey: "DefterKok") as! String
-let gomuluNode = Bundle.main.object(forInfoDictionaryKey: "DefterNode") as! String
+let gomuluKok = Bundle.main.resourceURL?.appendingPathComponent("app").path
+let kok = [gomuluKok, Bundle.main.object(forInfoDictionaryKey: "DefterKok") as? String]
+    .compactMap { $0 }
+    .first { FileManager.default.fileExists(atPath: $0 + "/server.mjs") } ?? (gomuluKok ?? "")
+let gomuluNode = Bundle.main.object(forInfoDictionaryKey: "DefterNode") as? String
 let port = 8791
 let gunluk = NSHomeDirectory() + "/Library/Logs/Clue.log"
 
@@ -28,9 +31,15 @@ func cevir(_ k: String) -> String { metinler[k] as? String ?? ingilizce[k] as? S
 
 func nodeBul() -> String? {
     let fm = FileManager.default
-    let nvm = NSHomeDirectory() + "/.nvm/versions/node"
+    let ev = NSHomeDirectory()
+    let nvm = ev + "/.nvm/versions/node"
     let surumler = ((try? fm.contentsOfDirectory(atPath: nvm)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }.map { "\(nvm)/\($0)/bin/node" }
-    return ([gomuluNode] + surumler + ["/opt/homebrew/bin/node", "/usr/local/bin/node"]).first { fm.isExecutableFile(atPath: $0) }
+    let yol = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map { "\($0)/node" }
+    let adaylar = [Bundle.main.resourceURL?.appendingPathComponent("node").path, gomuluNode].compactMap { $0 }.filter { !$0.isEmpty }
+        + surumler
+        + ["/opt/homebrew/bin/node", "/usr/local/bin/node", ev + "/.volta/bin/node", ev + "/.fnm/current/bin/node", ev + "/.local/share/mise/shims/node", ev + "/.asdf/shims/node"]
+        + yol
+    return adaylar.first { fm.isExecutableFile(atPath: $0) }
 }
 
 final class Uygulama: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, NSToolbarDelegate, NSWindowDelegate, NSMenuItemValidation {
@@ -110,7 +119,7 @@ final class Uygulama: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigatio
         URLSession.shared.dataTask(with: r) { _, y, _ in DispatchQueue.main.async {
             if (y as? HTTPURLResponse)?.statusCode == 200 { self.web.load(URLRequest(url: u)) }
             else if Date().timeIntervalSince(ilk) < 60 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.yukle(ilk) } }
-            else { self.web.loadHTMLString("<body style='font:15px -apple-system;padding:80px;color:gray'>\(cevir("macFailed").replacingOccurrences(of: "{folder}", with: kok))<br>\(cevir("macDetails").replacingOccurrences(of: "{log}", with: gunluk))</body>", baseURL: nil) }
+            else { self.web.loadHTMLString("<body style='font:15px -apple-system;padding:80px;color:gray'>\(cevir("macFailed"))<br>\(cevir("macDetails").replacingOccurrences(of: "{log}", with: gunluk))</body>", baseURL: nil) }
         } }.resume()
     }
     func applicationWillTerminate(_ n: Notification) { sunucu?.terminate() }

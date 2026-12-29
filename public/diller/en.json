@@ -441,7 +441,7 @@
   "macZoom": "Zoom",
   "macAskTooltip": "Ask Claude (⌥⌘C)",
   "macChoose": "Choose",
-  "macFailed": "Clue could not open. Check that Node is installed and that this folder exists: {folder}",
+  "macFailed": "Clue could not open. Check that Node.js 22+ is installed.",
   "macDetails": "Details: {log}",
   "handOff": "Hand off",
   "handOffTo": "Hand off to {name}",
