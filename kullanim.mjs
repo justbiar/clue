@@ -114,13 +114,16 @@ export function kullanimDefteri({ projeler, codex, dosya }) {
 // ---------- özet ----------
 const gunAdi = (s) => { const t = new Date(s * 1000); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 const bosSayi = () => ({ mesaj: 0, girdi: 0, yazma: 0, okuma: 0, cikti: 0, token: 0, maliyet: 0, fiyatsiz: 0 });
+// Bağlam boyutu aralıkları (yeni girdi + önbelleğe yazma + önbellekten okuma)
+const KOVALAR = [['0-25k', 0, 25000], ['25-50k', 25000, 50000], ['50-100k', 50000, 100000], ['100-200k', 100000, 200000], ['200k+', 200000, Infinity]];
+const kovaAdi = (bg) => KOVALAR.find(([, alt, ust]) => bg >= alt && bg < ust)[0];
 function ekle(t, k, m) {
   const y = k[Y5] + k[Y1], top = k[GIRDI] + y + k[OKUMA] + k[CIKTI];
   t.mesaj++; t.girdi += k[GIRDI]; t.yazma += y; t.okuma += k[OKUMA]; t.cikti += k[CIKTI]; t.token += top; if (m == null) t.fiyatsiz += top; else t.maliyet += m;
 }
 // bas: saniye. gun verilirse grafik dışındaki her şey yalnız o günü anlatır.
 export function ozetle(dosyalar, { bas = 0, gun = null, alanAdi }) {
-  const gorulen = new Set(), gunler = new Map(), modeller = new Map(), alanlar = new Map(), sohbetler = new Map(), araclar = new Map(), toplam = bosSayi(), ilkler = new Map(), gunluk = new Map(); let ilk = Infinity;
+  const gorulen = new Set(), gunler = new Map(), modeller = new Map(), alanlar = new Map(), sohbetler = new Map(), araclar = new Map(), baglamlar = new Map(KOVALAR.map(([aralik]) => [aralik, { aralik, ...bosSayi(), baglam: 0, fiyatli: 0 }])), toplam = bosSayi(), ilkler = new Map(), gunluk = new Map(); let ilk = Infinity;
   const al = (h, a, yap) => { let x = h.get(a); if (!x) h.set(a, (x = yap())); return x; };
   const basliklar = new Map(dosyalar.filter((d) => !d.ust).map((d) => [d.no, d]));
   // Çatallanan sohbet eski cevapları kopyalar: her cevap bir kez, ilk yazıldığı dosyada sayılır
@@ -140,6 +143,8 @@ export function ozetle(dosyalar, { bas = 0, gun = null, alanAdi }) {
       const s = al(sohbetler, no, () => ({ id: no, baslik: sahip.baslik || '', tur: d.tur, ...alanAdi(sahip.cwd || d.cwd || ''), son: 0, modeller: {}, ...bosSayi() }));
       ekle(s, k, m); s.son = Math.max(s.son, k[AN]); s.modeller[k[MODEL]] = (s.modeller[k[MODEL]] || 0) + 1;
       ekle(al(alanlar, s.alan || s.klasor, () => ({ alan: s.alan, klasor: s.klasor, ...bosSayi() })), k, m);
+      const bg = k[GIRDI] + k[Y5] + k[Y1] + k[OKUMA], B = baglamlar.get(kovaAdi(bg));
+      ekle(B, k, m); B.baglam += bg; if (m != null) B.fiyatli++;
       for (const [ad, n] of Object.entries(k[ARAC] || {})) arac(ad, k[AN], n);
     }
     for (const [uid, an, ad] of d.i || []) { if (gorulen.has(uid)) continue; gorulen.add(uid); ilkGor(ad, an); if (an >= bas && (!gun || gunAdi(an) === gun)) arac(ad, an, 1); }
@@ -148,6 +153,7 @@ export function ozetle(dosyalar, { bas = 0, gun = null, alanAdi }) {
   return {
     gunluk, toplam: { ...toplam, sohbet: sohbetler.size }, ilk: ilk === Infinity ? null : gunAdi(ilk), gunler: [...gunler.values()].sort((a, b) => (a.gun < b.gun ? -1 : 1)), modeller: sirala(modeller), alanlar: sirala(alanlar),
     sohbetler: sirala(sohbetler).slice(0, 200).map(({ modeller: m, ...s }) => ({ ...s, model: Object.entries(m).sort((a, b) => b[1] - a[1])[0][0] })),
+    baglamlar: [...baglamlar.values()],
     araclar: [...araclar.values()].map((x) => ({ ...x, ilk: ilkler.get(x.ad), sohbet: x.sohbet.size })).sort((a, b) => b.n - a.n),
   };
 }
