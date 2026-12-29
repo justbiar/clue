@@ -21,7 +21,7 @@ export function gezginYap(durum, motor = 'claude', s = stil()) { const e = h('di
 export function suslerCiz(dugumler) {
   const s = stil(); if (!s.susler || !dugumler.length) return [];
   let t = 7; const rast = () => { t = (t * 1103515245 + 12345) % 2147483648; return t / 2147483648; };
-  const torba = s.susler.flatMap((x) => Array(x.pay || 1).fill(x)), kutu = dugumler.map((n) => (n.tur === 'ajan' ? [n.x, n.y + 14, 120, 105] : [n.x, n.y, 96, 30]));
+  const torba = s.susler.flatMap((x) => Array(x.pay || 1).fill(x)), kutu = dugumler.map((n) => (n.tur === 'ajan' || n.tur === 'dis' ? [n.x, n.y + 14, 120, 105] : [n.x, n.y, 96, 30]));
   const x0 = Math.min(...dugumler.map((n) => n.x)) - 420, x1 = Math.max(...dugumler.map((n) => n.x)) + 420, y0 = Math.min(...dugumler.map((n) => n.y)) - 300, y1 = Math.max(...dugumler.map((n) => n.y)) + 330;
   const adet = Math.min(110, Math.round(((x1 - x0) * (y1 - y0)) / 21000)), l = [];
   for (let i = 0; i < adet * 4 && l.length < adet; i++) {

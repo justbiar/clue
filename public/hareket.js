@@ -1,7 +1,7 @@
 // Bilgisayar modu: Claude bilgisayarda ve internette nerede. Solda bilgisayar, sağda internet, ortada ajan.
 // Bütün dosyalar gösterilmez. Her yer tek kutudur, tıklanınca son hareketleri açılır.
 import { cevir, LOKAL } from './dil.js';
-import { h, doldur, api, ikon } from './ortak.js';
+import { h, doldur, api, ikon, motorIkon } from './ortak.js';
 import { stil } from './stiller/index.js';
 import { stilKazan, gezginYap } from './stilli.js';
 import { logo } from './logo.js';
@@ -9,7 +9,11 @@ const NS = 'http://www.w3.org/2000/svg';
 const COK = 7, SON = 8;                    // bir yanda görünen kutu, kutuda görünen hareket
 const AG = new Set(['site', 'arama', 'baglanti']);
 const IKON = { terminal: 'kod', dosya: 'dosya', dosyaara: 'ara', yerel: 'dunya', tarayici: 'dunya', arama: 'ara', uygulama: 'imlec', yardimci: 'dagit', baglanti: 'bag' };
-const adi = (y) => y.ad || { terminal: cevir('placeTerminal'), dosya: cevir('files'), dosyaara: cevir('placeFileSearch'), yerel: cevir('placeLocalPage'), tarayici: cevir('placeBrowser'), arama: cevir('placeWebSearch'), uygulama: cevir('placeScreen'), yardimci: cevir('placeHelpers'), baglanti: cevir('placeConnection') }[y.tur] || y.tur;
+// Yapay zeka siteleri adresle değil adıyla görünür: [ad, işareti olan motor]
+const YZ = { 'gemini.google.com': ['Gemini', 'gemini'], 'chatgpt.com': ['ChatGPT', 'codex'], 'claude.ai': ['Claude', 'claude'], 'grok.com': ['Grok'], 'perplexity.ai': ['Perplexity'], 'deepseek.com': ['DeepSeek'], 'copilot.microsoft.com': ['Copilot'] };
+const yz = (y) => y.tur === 'site' && Object.hasOwn(YZ, y.ad) ? YZ[y.ad] : null;
+const siteIkon = (y) => { const m = yz(y); return m?.[1] ? h('span.logo', motorIkon(m[1])) : logo(m?.[0] || y.ad); };
+const adi = (y) => yz(y)?.[0] || y.ad || { terminal: cevir('placeTerminal'), dosya: cevir('files'), dosyaara: cevir('placeFileSearch'), yerel: cevir('placeLocalPage'), tarayici: cevir('placeBrowser'), arama: cevir('placeWebSearch'), uygulama: cevir('placeScreen'), yardimci: cevir('placeHelpers'), baglanti: cevir('placeConnection') }[y.tur] || y.tur;
 
 const A = new Map();        // ajan -> { yerler: Map(anahtar -> { tur, ad, sayi, son }), oturumlar: Map(oturum -> zaman), zaman }
 const suren = new Map();    // araç kimliği -> { alan, oturum, l: [anahtar], z }
@@ -21,10 +25,17 @@ function isle(alan, { id, z, yerler, ne, yaz }) {
   const a = al(alan); a.zaman = Math.max(a.zaman, z);
   return yerler.map((y) => {
     const k = y.tur + ':' + y.ad; let e = a.yerler.get(k); if (!e) a.yerler.set(k, (e = { ...y, k, sayi: 0, son: [] }));
-    e.sayi++; e.son.push({ z, ne, yaz }); e.son.sort((p, q) => q.z - p.z); e.son.length = Math.min(e.son.length, SON); return k;
+    e.sayi++; e.son.push({ id, z, ne, yaz }); e.son.sort((p, q) => q.z - p.z); e.son.length = Math.min(e.son.length, SON); return k;
   });
 }
+// Sitesi sonradan öğrenilen iş "Tarayıcı" kutusundan o sitenin kutusuna geçer
+function tasi(o) {
+  const a = al(o.alan), e = a.yerler.get('tarayici:'), s = e?.son.find((x) => x.id === o.id); if (!s) return;
+  e.son = e.son.filter((x) => x !== s); if (!--e.sayi || !e.son.length) a.yerler.delete(e.k);
+  gorulen.delete(o.id); const l = isle(o.alan, { ...s, yerler: o.yerler }), i = suren.get(o.id); if (i) i.l = l; sahne?.ciz();
+}
 export function hareketOlay(o) {
+  if (o.e === 'yer') return tasi(o);
   if (!['istek', 'basla', 'bitir', 'cevap'].includes(o.e)) return;
   const a = al(o.alan), simdi = Date.now();
   if (o.e === 'cevap') { a.oturumlar.delete(o.oturum); for (const [id, s] of suren) if (s.oturum === o.oturum) suren.delete(id); } else a.oturumlar.set(o.oturum, simdi);
@@ -38,7 +49,7 @@ export function hareketHaritasi(tuval, ctx) {
   const saat = (z) => new Date(z).toLocaleTimeString(LOKAL, { hour: '2-digit', minute: '2-digit' });
   const yazi = (s) => (s.ne ? (s.yaz ? cevir('writingFile', { file: s.ne }) : s.ne) : '');
   function kutu(alan, y, yanik) {
-    const k = alan + '>' + y.k, ac = acik.has(k), i = y.tur === 'site' ? logo(y.ad) : y.tur === 'baglanti' && y.ad ? logo(y.ad) : ikon(IKON[y.tur] || 'dunya');
+    const k = alan + '>' + y.k, ac = acik.has(k), i = y.tur === 'site' ? siteIkon(y) : y.tur === 'baglanti' && y.ad ? logo(y.ad) : ikon(IKON[y.tur] || 'dunya');
     const e = h('div.yer' + (yanik ? '.yanik' : ''), h('button', { 'aria-expanded': String(ac), onclick: () => { ac ? acik.delete(k) : acik.add(k); ciz(); } }, i, h('span.t', h('b', adi(y)), h('small', yazi(y.son[0]) || saat(y.son[0].z))), h('span.sy', { title: cevir('actionCount', { n: y.sayi }) }, y.sayi)),
       ac && h('ol', y.son.map((s) => h('li', h('time', saat(s.z)), h('span', yazi(s) || adi(y))))));
     if (yanik && stil().gezgin) e.append(gezginYap(y.son[0].yaz ? 'yaz' : 'oku'));

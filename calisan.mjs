@@ -34,17 +34,20 @@ async function klasorler(pidler) {
 async function motorlar() {
   const l = (await kos('ps', ['-axo', 'pid=,ppid=,command='])).split('\n').map(islemCoz).filter(Boolean), hepsi = new Set(l.map((x) => x.pid));
   const kok = l.filter((x) => !hepsi.has(x.ust)), yer = await klasorler(kok.map((x) => x.pid));   // `codex` kendini ikinci kez başlatır, bir kez sayılır
-  return kok.flatMap(({ pid, motor, durum, model }) => (yer.has(pid) ? [{ motor, durum, model, klasor: yer.get(pid) }] : []));
+  return kok.flatMap(({ pid, ust, motor, durum, model }) => (yer.has(pid) ? [{ motor, durum, model, bizim: ust === process.pid, klasor: yer.get(pid) }] : []));
 }
-// alanlar: [{ id, kok, slug }], arka: arka planda süren her komutun proje klasörü (arkaplan.mjs bulur) -> { ajan: { motorlar: [{ motor, durum, model }], arka: adet } }
-export async function kimCalisiyor(alanlar, arka) {
-  if (WINDOWS) return {};
-  const out = {}, al = (id) => (out[id] ??= { motorlar: [], arka: 0 }), m = await motorlar();
-  for (const { klasor, ...x } of m) {
-    const alan = alanlar.filter((q) => klasor === q.kok || klasor.startsWith(q.kok + '/')).sort((p, q) => q.kok.length - p.kok.length)[0]; if (!alan) continue;
-    const l = al(alan.id).motorlar, eski = l.find((y) => y.motor === x.motor);
-    if (!eski) l.push(x); else if (eski.durum === 'acik' && x.durum === 'calisiyor') Object.assign(eski, x);
+// alanlar: [{ id, kok, slug }], arka: arka planda süren her komutun proje klasörü (arkaplan.mjs bulur)
+// -> { alanlar: { ajan: { motorlar, arka: adet } }, disarda: [{ motor, durum, model, alan, klasor }] }
+// motorlar Clue'nun kendi başlattıklarıdır. Dışarıda açılanlar haritada kendi başına birer ajandır, bilinmeyen klasörde olsalar da.
+export function dagit(alanlar, motorlar, arka) {
+  const out = { alanlar: {}, disarda: [] }, al = (id) => (out.alanlar[id] ??= { motorlar: [], arka: 0 });
+  for (const { klasor, bizim, ...x } of motorlar) {
+    const alan = alanlar.filter((q) => klasor === q.kok || klasor.startsWith(q.kok + '/')).sort((p, q) => q.kok.length - p.kok.length)[0]; if (bizim && !alan) continue;
+    const y = bizim ? x : { ...x, alan: alan?.id || null, klasor: klasor.split('/').at(-1) || '/' }, l = bizim ? al(alan.id).motorlar : out.disarda;
+    const eski = l.find((q) => q.motor === y.motor && q.alan === y.alan && (y.alan || q.klasor === y.klasor));
+    if (!eski) l.push(y); else if (eski.durum === 'acik' && y.durum === 'calisiyor') Object.assign(eski, y);
   }
   for (const s of arka) { const alan = alanlar.find((x) => x.slug === s); if (alan) al(alan.id).arka++; }
   return out;
 }
+export const kimCalisiyor = async (alanlar, arka) => (WINDOWS ? { alanlar: {}, disarda: [] } : dagit(alanlar, await motorlar(), arka));

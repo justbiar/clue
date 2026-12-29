@@ -339,7 +339,7 @@ dialog.gec{width:min(880px,94vw)}
 .ipler{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
 .ip{fill:none;stroke:var(--silik);stroke-width:1.5;opacity:.42;pointer-events:none;stroke-linecap:round;transition:stroke .25s,stroke-width .25s,opacity .25s}
 .ip.bastan{stroke:var(--ip);stroke-width:3;opacity:.72}
-.ip.ic{stroke-dasharray:2 5}.ip.gecici{stroke-dasharray:6 6;stroke:var(--isik)}
+.ip.ic,.ip.dis{stroke-dasharray:2 5}.ip.gecici{stroke-dasharray:6 6;stroke:var(--isik)}
 .ip.cekilen{stroke:var(--claude);stroke-width:3.5;opacity:1;stroke-dasharray:7 7}
 .ip.secili{stroke:var(--kirmizi);opacity:1;stroke-width:3.5}
 .ip.yanik{stroke:var(--isik);opacity:1;stroke-width:4.5;filter:drop-shadow(0 0 7px var(--isik))}
@@ -427,6 +427,7 @@ dialog.gec{width:min(880px,94vw)}
 .tad,.tsohbet{display:flex;align-items:center;gap:8px;flex:1;min-width:0;width:100%;padding:4px 7px;border-radius:8px;cursor:grab;touch-action:none}
 .tad{font-weight:600;opacity:.55}.tad.var{opacity:1}.tsohbet{font-size:12px;color:var(--ikinci);padding-left:14px}
 .tad:hover,.tsohbet:hover,.tx:hover{background:var(--uzeri)}.tx{padding:0 8px;border-radius:8px;color:var(--silik)}
+.tad.dis{cursor:pointer;opacity:1}.tad.dis>svg{width:20px;height:20px;flex:none;fill:#2b9e80}.tad.dis>svg.gemini{fill:#4a80e8}
 .tad .n,.tsohbet .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .canlinokta{flex:none;width:7px;height:7px;border-radius:50%;background:var(--secili)}.canlinokta.yanik{background:var(--yesil);box-shadow:0 0 7px var(--yesil)}
 .hayalet{position:fixed;left:0;top:0;z-index:70;pointer-events:none;padding:7px 14px;border-radius:11px;font-weight:600}

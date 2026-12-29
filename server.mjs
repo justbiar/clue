@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path, { WINDOWS, duz } from './yol.mjs';
-import { yerler, neYapti, yazarMi, gecmisHareket, eylem } from './hareket.mjs';
+import { yerler, neYapti, yazarMi, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
@@ -592,13 +592,13 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
 const dinleyenler = new Set();
 const bildir = (o) => { for (const r of dinleyenler) r.write(`data: ${JSON.stringify(o)}\n\n`); };
 // Kim çalışıyor: sayfa açıkken birkaç saniyede bir bakılır, yalnız değişince haber verilir
-let calisan = {}, calisanBakiyor = false;
+let calisan = { alanlar: {}, disarda: [] }, calisanBakiyor = false;
 async function calisanBak() {
   if (calisanBakiyor || !dinleyenler.size) return; calisanBakiyor = true;
   try {
     const is = arkaplan.guncelle(); if (arkaplan.hazir()) await is;   // ilk okuma uzun sürebilir, harita onu beklemez
     const y = await kimCalisiyor(alanlar.filter((a) => a.id !== GENEL).map((a) => ({ id: a.id, kok: a.kok, slug: sluglastir(a.kok) })), arkaplan.hazir() ? await arkaplan.surenler() : []);
-    if (JSON.stringify(y) !== JSON.stringify(calisan)) { calisan = y; bildir({ t: 'calisan', alanlar: y }); }
+    if (JSON.stringify(y) !== JSON.stringify(calisan)) { calisan = y; bildir({ t: 'calisan', ...y }); }
   } catch (e) { console.error(e.message); } finally { calisanBakiyor = false; }
 }
 if (!WINDOWS) setInterval(calisanBak, 3000).unref();
@@ -668,7 +668,18 @@ function dokunulan(a, ad, g) {
   return [...dosyalar.values()].filter((d) => gecer(d.yol) || gecer(evli(d.yol)) || (d.alan === a.id && !d.hafiza && (gecer(d.rel) || gecer('./' + d.rel)))).map((d) => d.yol).slice(0, 12);
 }
 const sekmeler = new Map();     // oturum -> tarayıcının son açık sitesi
-const sekmeAl = (oturum) => { if (!sekmeler.has(oturum)) { if (sekmeler.size > 200) sekmeler.clear(); sekmeler.set(oturum, new Map()); } return sekmeler.get(oturum); };
+const yersiz = new Map();       // araç kimliği -> sitesi henüz bilinmeyen tarayıcı işi
+function yerDuzelt(oturum, yolla) {
+  for (const [id, x] of yersiz) if (x.oturum === oturum) { const l = yerler(x.ad, x.g, sekmeAl(oturum)); if (l[0]?.tur !== 'tarayici') { yersiz.delete(id); yolla({ e: 'yer', id, yerler: l }); } }
+}
+// Clue açılmadan önce gidilen siteler kaydın sonundan öğrenilir
+function sekmeAl(oturum, p) {
+  if (!sekmeler.has(oturum)) {
+    if (sekmeler.size > 200) sekmeler.clear(); const m = new Map(); sekmeler.set(oturum, m);
+    if (p) try { const boy = fs.statSync(p).size; gecmisHareket(parcaOku(p, Math.max(0, boy - 1.5e6), boy).toString('utf8'), Date.now(), 864e5, m); } catch {}
+  }
+  return sekmeler.get(oturum);
+}
 // Son 24 saatte Claude nerelerdeydi: ajan -> hareketler. Her ajanın son üç sohbetinin sonu okunur.
 function sonHareketler() {
   const out = {}, gun = Date.now() - 864e5;
@@ -678,14 +689,15 @@ function sonHareketler() {
   }
   return out;
 }
-function satirIsle(a, oturum, satir) {
+function satirIsle(a, oturum, satir, p) {
   let o; try { o = JSON.parse(satir); } catch { return; }
   if (o.isSidechain || (o.timestamp && Date.now() - Date.parse(o.timestamp) > 20e3)) return;
   const yolla = (e) => bildir({ t: 'canli', alan: a.id, oturum, ...e });
   const arac = (id, ad, g) => {
     if (!id || gorulenArac.has(id)) return; gorulenArac.add(id); if (gorulenArac.size > 5000) gorulenArac.clear();
-    const ey = eylem(ad, g), yollar = dokunulan(a, ad, g);
-    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yerler(ad, g, sekmeAl(oturum)), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
+    const ey = eylem(ad, g), yollar = dokunulan(a, ad, g); sekmeBekle(id, ad, sekmeAl(oturum, p));
+    const yer = yerler(ad, g, sekmeAl(oturum, p)); if (yer[0]?.tur === 'tarayici' && g?.tabId != null) { if (yersiz.size > 100) yersiz.clear(); yersiz.set(id, { oturum, ad, g: { tabId: g.tabId } }); }
+    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yer, yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
   const k = kullanim(o); if (k) yolla({ e: 'baglam', model: k.model, token: k.token, pencere: pencere(k.model, k.token, pencereler) });
   if (sinirHatasi(o)) yolla({ e: 'sinir' });
@@ -696,7 +708,7 @@ function satirIsle(a, oturum, satir) {
   } else if (o.type === 'user' && !o.isMeta) {
     const c = o.message?.content, l = Array.isArray(c) ? c : [];
     const sonuc = l.filter((b) => b.type === 'tool_result');
-    for (const b of sonuc) yolla({ e: 'bitir', id: b.tool_use_id });
+    for (const b of sonuc) { yolla({ e: 'bitir', id: b.tool_use_id }); if (sekmeOgren(b.tool_use_id, b.content, sekmeAl(oturum, p))) yerDuzelt(oturum, yolla); }
     if (!sonuc.length && (typeof c === 'string' || l.some((b) => b.type === 'text'))) { yolla({ e: 'istek', ilk: yeniOturum.has(oturum) }); yeniOturum.delete(oturum); }
   }
 }
@@ -710,7 +722,7 @@ function kayitOku(a, p) {
   const b = parcaOku(p, bas, boy), son = b.lastIndexOf(10);
   if (son < 0) return;
   konumlar.set(p, bas + son + 1);
-  for (const s of b.subarray(0, son).toString('utf8').split('\n')) if (s) satirIsle(a, path.basename(p, '.jsonl'), s);
+  for (const s of b.subarray(0, son).toString('utf8').split('\n')) if (s) satirIsle(a, path.basename(p, '.jsonl'), s, p);
 }
 function sohbetleriIzle() {
   for (const a of alanlar) if (a.id !== GENEL) for (const k of kayitlar(a)) konumlar.set(k.p, k.boy);
@@ -932,7 +944,7 @@ const istek = async (req, res) => {
     }
     if (u.pathname === '/api/olay') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-      res.write(': merhaba\n\n'); dinleyenler.add(res); res.write(`data: ${JSON.stringify({ t: 'calisan', alanlar: calisan })}\n\n`); calisanBak(); res.on('close', () => dinleyenler.delete(res)); return;
+      res.write(': merhaba\n\n'); dinleyenler.add(res); res.write(`data: ${JSON.stringify({ t: 'calisan', ...calisan })}\n\n`); calisanBak(); res.on('close', () => dinleyenler.delete(res)); return;
     }
     if (u.pathname === '/resim') {
       const d = dosyaSart(u.searchParams.get('d')), p = path.resolve(path.dirname(d.yol), u.searchParams.get('p') || '');

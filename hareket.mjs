@@ -2,6 +2,7 @@
 // Komut, tam adres ve yazılan metin anahtar içerebilir: buradan yalnız yerin adı ve kısa bir açıklama çıkar.
 const TAKMA = { 'twitter.com': 'x.com', 't.co': 'x.com', 'twimg.com': 'x.com', 'discord.gg': 'discord.com', 'youtu.be': 'youtube.com', 'googlevideo.com': 'youtube.com', 'githubusercontent.com': 'github.com', 'ghcr.io': 'github.com', 'redd.it': 'reddit.com', 'npmjs.org': 'npmjs.com', 'notion.so': 'notion.com', 'notion.site': 'notion.com' };
 const BARINDIRAN = /\.(github\.io|vercel\.app|netlify\.app|pages\.dev|workers\.dev|web\.app|herokuapp\.com)$/;   // burada her alt ad başka bir sitedir
+const AYRI = new Set(['gemini.google.com', 'copilot.microsoft.com']);   // ana sitesinden ayrı görünen yapay zekalar
 const IKILI = /^(com?|org|net|gov|edu|ac|gen)$/;
 
 // Adresin sitesi: gist.github.com -> github.com, bbc.co.uk olduğu gibi. Bu bilgisayardaki sayfa için 'yerel', okunamazsa null.
@@ -14,7 +15,7 @@ export function siteBul(adres) {
   if (/^(localhost|.*\.localhost|.*\.local|0\.0\.0\.0|127\.[\d.]+|10\.[\d.]+|192\.168\.[\d.]+|\[::1?\])$/.test(s)) return 'yerel';
   if (/^[\d.]+$/.test(s) || s.startsWith('[')) return s;
   if (!/^[^.]+(\.[^.]+)+$/.test(s)) return null;
-  if (BARINDIRAN.test(s)) return s;
+  if (BARINDIRAN.test(s) || AYRI.has(s)) return s;
   const p = s.split('.'), kok = p.slice(p.length > 2 && p.at(-1).length === 2 && IKILI.test(p.at(-2)) ? -3 : -2).join('.');
   return TAKMA[kok] || kok;
 }
@@ -44,6 +45,14 @@ function tarayici(sunucu, arac, g, sekmeler) {
   let y = /^(back|forward)$/.test(g.url) ? null : siteYeri(g.url) || (arac === 'preview_start' && g.name ? { tur: 'yerel' } : null);
   if (y) { sekmeler.set(sekme, y); sekmeler.set(sunucu, y); } else y = sekmeler.get(sekme) || sekmeler.get(sunucu) || { tur: 'tarayici' };
   return [y];
+}
+// Önceden açık sekmelerin sitesi yalnız sekme listesinin sonucunda yazar. Çağrı beklemeye alınır, sonucu gelince sekmeler öğrenilir.
+export function sekmeBekle(id, ad, sekmeler) { const m = /^mcp__(.+?)__tabs_(?:context|create)/.exec(ad); if (id && m && TARAYICI.test(m[1])) sekmeler.set('sonuc:' + id, m[1]); }
+export function sekmeOgren(id, icerik, sekmeler) {
+  const sunucu = sekmeler.get('sonuc:' + id); if (!sunucu) return false; sekmeler.delete('sonuc:' + id);
+  const metin = typeof icerik === 'string' ? icerik : Array.isArray(icerik) ? icerik.map((x) => x?.text || '').join('\n') : '';
+  for (const [s] of metin.matchAll(/\{[^{}]*"tabId"[^{}]*\}/g)) { let o; try { o = JSON.parse(s); } catch { continue; } const y = siteYeri(o.url || o.origin); if (y) sekmeler.set(`${sunucu}:${o.tabId}`, y); }
+  return true;
 }
 // 'com.google.Chrome' ve '/Applications/Chrome.app' -> 'Chrome'
 const uygulamaAdi = (a) => { if (typeof a !== 'string') return ''; const s = a.split('/').at(-1).replace(/\.app$/, ''); return (/^[a-z]+(\.[\w-]+){2,}$/.test(s) ? s.split('.').at(-1) : s).slice(0, 40); };
@@ -97,15 +106,18 @@ export function eylem(ad, g) {
 }
 
 // Kaydın sonundaki satırlardan son hareketler
-export function gecmisHareket(metin, simdi = Date.now(), sure = 864e5) {
-  const sekmeler = new Map(), out = [];
+export function gecmisHareket(metin, simdi = Date.now(), sure = 864e5, sekmeler = new Map()) {
+  const out = [], cagrilar = [];
   for (const s of metin.split('\n')) {
-    if (!s.includes('"tool_use"')) continue;
+    const sonuc = !s.includes('"tool_use"') && s.includes('"tool_result"') && s.includes('tabId'); if (!sonuc && !s.includes('"tool_use"')) continue;
     let o; try { o = JSON.parse(s); } catch { continue; }
+    if (o?.type === 'user' && !o.isSidechain) { for (const b of Array.isArray(o.message?.content) ? o.message.content : []) if (b?.type === 'tool_result') sekmeOgren(b.tool_use_id, b.content, sekmeler); continue; }
     const z = Date.parse(o?.timestamp); if (o?.type !== 'assistant' || o.isSidechain || !(simdi - z < sure)) continue;
     for (const b of Array.isArray(o.message?.content) ? o.message.content : []) if (b?.type === 'tool_use') {
-      const l = yerler(b.name, b.input, sekmeler); if (l.length) out.push({ id: b.id, z, yerler: l, ne: neYapti(b.name, b.input), yaz: yazarMi(b.name) });
+      sekmeBekle(b.id, b.name, sekmeler); cagrilar.push([b, z]);
     }
   }
+  // Yerler en sonda bulunur: sekme listesi, onunla aynı anda istenen sayfadan sonra gelebilir
+  for (const [b, z] of cagrilar) { const l = yerler(b.name, b.input, sekmeler); if (l.length) out.push({ id: b.id, z, yerler: l, ne: neYapti(b.name, b.input), yaz: yazarMi(b.name) }); }
   return out;
 }

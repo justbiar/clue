@@ -10,13 +10,13 @@ import v8 from 'node:v8';
 import { spawn, spawnSync } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
 import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
-import { siteBul, yerler, neYapti, gecmisHareket, eylem } from './hareket.mjs';
+import { siteBul, yerler, neYapti, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
 import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
-import { islemCoz, kimCalisiyor, yazilanDosyalar } from './calisan.mjs';
+import { dagit, islemCoz, yazilanDosyalar } from './calisan.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -589,7 +589,20 @@ test('dışarıda çalışan Gemini ve ChatGPT işlem listesinden tanınır, ist
   assert.deepEqual(Object.keys(islemCoz('12 1 agy -p gizli istek')).sort(), ['durum', 'model', 'motor', 'pid', 'ust']);
   assert.deepEqual([...yazilanDosyalar('p1\nf1\naw\nn/a.output\nf3\nar\nn/b.output\n')], ['/a.output']);
 });
-test('haritada arka plan komutu kendi klasörüne yazılır, bilinmeyen klasör atlanır', async () => {
-  const r = await kimCalisiyor([{ id: 'A', kok: '/yok/a', slug: '-yok-a' }], ['-yok-a', '-yok-a', '-yok-b']);
-  assert.deepEqual(r, process.platform === 'win32' ? {} : { A: { motorlar: [], arka: 2 } });
+test('dışarıda açılan Gemini ayrı ajandır, Clue\'nun başlattığı klasörün kazanında kalır', () => {
+  const al = [{ id: 'A', kok: '/yok/a', slug: '-yok-a' }], m = (klasor, ek) => ({ motor: 'gemini', durum: 'calisiyor', model: null, bizim: false, klasor, ...ek });
+  const r = dagit(al, [m('/yok/a', { durum: 'acik' }), m('/yok/a/alt'), m('/baska/yer', { motor: 'codex' }), m('/yok/a', { bizim: true }), m('/yok/ab', { bizim: true })], ['-yok-a', '-yok-a', '-yok-b']);
+  assert.deepEqual(r.alanlar, { A: { motorlar: [{ motor: 'gemini', durum: 'calisiyor', model: null }], arka: 2 } });
+  assert.deepEqual(r.disarda.map((x) => [x.motor, x.durum, x.alan, x.klasor]), [['gemini', 'calisiyor', 'A', 'alt'], ['codex', 'calisiyor', null, 'yer']]);
+});
+test('bilgisayar modu: önceden açık sekmenin sitesi sekme listesinden öğrenilir', () => {
+  const s = new Map(), T_ = 'mcp__claude-in-chrome__', oku = (tabId) => yerler(T_ + 'get_page_text', { tabId }, s)[0];
+  assert.equal(siteBul('https://gemini.google.com/app/1'), 'gemini.google.com'); assert.equal(siteBul('https://docs.google.com/a'), 'google.com'); assert.equal(oku(1).tur, 'tarayici');
+  sekmeOgren('b', '{"tabId":1,"url":"https://x.com"}', s); assert.equal(oku(1).tur, 'tarayici');   // beklenmeyen sonuç okunmaz
+  sekmeBekle('a', T_ + 'tabs_context_mcp', s); sekmeOgren('a', [{ type: 'text', text: '{"availableTabs":[{"tabId":1,"title":"a","url":"https://grok.com/c/1"},{"tabId":2,"title":"b","url":"https://gemini.google.com/app"}]}' }], s);
+  assert.deepEqual([oku(1).ad, oku(2).ad], ['grok.com', 'gemini.google.com']);
+  // liste ile sayfa aynı anda istenirse de geçmişte site bulunur
+  const z = new Date().toISOString(), cag = (id, name, input) => ({ type: 'tool_use', id, name: T_ + name, input });
+  const g = gecmisHareket([{ type: 'assistant', timestamp: z, message: { content: [cag('l', 'tabs_context_mcp', {}), cag('o', 'get_page_text', { tabId: 7 })] } }, { type: 'user', timestamp: z, message: { content: [{ type: 'tool_result', tool_use_id: 'l', content: '{"availableTabs":[{"tabId":7,"title":"a","url":"https://chatgpt.com/c/1"}]}' }] } }].map((x) => JSON.stringify(x)).join('\n'));
+  assert.deepEqual(g.map((x) => [x.id, x.yerler[0].ad]), [['o', 'chatgpt.com']]);
 });

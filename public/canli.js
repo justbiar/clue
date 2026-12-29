@@ -21,7 +21,7 @@ const isler = new Map();          // araç kimliği -> { alan, uclar, t0 }
 const hal = new Map();            // ajan -> { yazi, zaman, oturumlar: Map(id -> zaman) }
 const BOSTA = { motorlar: [], arka: 0 };
 const halAl = (a) => { if (!hal.has(a)) hal.set(a, { yazi: '', zaman: 0, oturumlar: new Map(), motor: 'claude', baglam: null, sorulan: 0, dis: BOSTA }); return hal.get(a); };
-// Kim çalışıyor: sohbetlerden gelen ile Clue'nun dışında çalışan (Gemini, ChatGPT, arkadaki komutlar) birleşir
+// Kim çalışıyor: sohbetlerden gelen, Clue'nun başlattığı Gemini ve ChatGPT, arkadaki komutlar
 const isteMi = (x) => x.oturumlar.size > 0 || x.dis.arka > 0 || x.dis.motorlar.some((m) => m.durum === 'calisiyor');
 function kimler(x) {
   const l = x.dis.motorlar.map((m) => ({ ...m }));
@@ -29,10 +29,14 @@ function kimler(x) {
   return l.filter((m, i) => l.findIndex((q) => q.motor === m.motor) === i);
 }
 const kazanMotoru = (x) => (x.oturumlar.size ? x.motor : x.dis.motorlar.find((m) => m.durum === 'calisiyor')?.motor || x.motor);
-export function calisanOlay({ alanlar }) {
+// Clue'nun dışında açılan Gemini ve ChatGPT haritada kendi kazanı olan ajanlardır
+let disAjan = [];
+const disAdi = (m, ctx) => `${motorAdi(m.motor)} · ${(m.alan && ctx.alan(m.alan)?.ad) || m.klasor}`;
+export function calisanOlay({ alanlar, disarda = [] }) {
   for (const x of hal.values()) x.dis = BOSTA;
   for (const [a, d] of Object.entries(alanlar)) halAl(a).dis = d;
-  sahne?.halCiz();
+  const once = disAjan.map((m) => m.k).join('|'); disAjan = disarda.map((m) => ({ ...m, k: `x:${m.motor}:${m.alan || '/' + m.klasor}` }));
+  if (once === disAjan.map((m) => m.k).join('|')) sahne?.halCiz(); else sahne?.guncelle();
 }
 const gecici = new Map();         // `ajan>yol` -> bitiş: ipi olmayan ama okunan dosya
 let sahne = null; const hepsiAcik = new Set();
@@ -43,6 +47,7 @@ export function motorVer(alan, motor, token) {
   sahne?.kazanCiz(alan);
 }
 export function canliOlay(o, ctx) {
+  if (o.e === 'yer') return;   // yalnız Bilgisayar sekmesini ilgilendirir
   const x = halAl(o.alan);
   if (o.e === 'baglam') { x.baglam = { oturum: o.oturum, model: o.model, token: o.token, pencere: o.pencere }; return sahne?.kazanCiz(o.alan); }
   if (o.e === 'devir') { x.motor = o.motor; x.tasinan = o.token; return sahne?.devret(o.alan); }
@@ -75,6 +80,7 @@ export function canliHarita(tuval, ctx) {
     const ekle = (k, v) => { if (!dugum.has(k)) dugum.set(k, { k, ajanlar: new Set(), ...v }); return dugum.get(k); };
     const bag = (a, b, v) => { const k = a + '>' + b; const e = ip.get(k); if (e) e.yollar.push(...v.yollar); else ip.set(k, { k, a, b, ...v }); };
     for (const a of K.ajan) ekle('a:' + a, { tur: 'ajan', a });
+    for (const m of disAjan) { ekle(m.k, { tur: 'dis', ev: K.ajan.includes(m.alan) ? 'a:' + m.alan : null }); if (K.ajan.includes(m.alan)) bag('a:' + m.alan, m.k, { tur: 'dis', yollar: [] }); }
     const tek = new Set(K.serbest.filter(ctx.dosya));
     for (const a of K.ajan) for (const [p, s] of Object.entries(D().ajanlar[a])) { const d = ctx.dosya(p); if (s.d === 'bastan' || (s.d === 'yol' && d.alan !== a) || (s.d === 'gizli') || (!d.rel.includes('/') && !d.hafiza)) tek.add(p); }
     for (const [k, t] of gecici) { if (t < Date.now()) gecici.delete(k); else tek.add(k.slice(k.indexOf('>') + 1)); }
@@ -103,7 +109,7 @@ export function canliHarita(tuval, ctx) {
       B.x = A.x + (B.x < A.x || (B.x === A.x && a > b) ? -740 : 740);
     }
     const grup = new Map();
-    for (const d of dugum.values()) if (d.tur !== 'ajan' && !d.ust) { const s = [...d.ajanlar].sort().join('|') || d.yakin || ''; if (!grup.has(s)) grup.set(s, []); grup.get(s).push(d); }
+    for (const d of dugum.values()) if (d.tur !== 'ajan' && d.tur !== 'dis' && !d.ust) { const s = [...d.ajanlar].sort().join('|') || d.yakin || ''; if (!grup.has(s)) grup.set(s, []); grup.get(s).push(d); }
     for (const [s, l] of grup) {
       const h_ = s.split('|').map((a) => dugum.get('a:' + a)).filter(Boolean);
       if (h_.length === 1) {
@@ -115,10 +121,13 @@ export function canliHarita(tuval, ctx) {
         l.forEach((d, i) => yer(d.k, x, y + (i - (l.length - 1) / 2) * (BOY + 26)));
       }
     }
+    // Dışarıdaki ajan klasörünün kazanının yanında durur, klasörü haritada yoksa altta
+    const alt = Math.max(0, ...[...dugum.values()].filter((d) => d.y != null).map((d) => d.y)) + 230, yan = new Map();
+    for (const d of dugum.values()) if (d.tur === 'dis') { const i = yan.get(d.ev) || 0, c = dugum.get(d.ev); yan.set(d.ev, i + 1); if (c) yer(d.k, c.x + (i % 2 ? -1 : 1) * (HUB + 120), c.y); else yer(d.k, i * (HUB + 120), alt); }
     const say = new Map();
     for (const d of dugum.values()) if (d.ust) { const u = dugum.get(d.ust), i = say.get(d.ust) || 0; say.set(d.ust, i + 1); yer(d.k, u.x + ((i % 2) - .5) * (GEN + 14), u.y + 62 + Math.floor(i / 2) * (BOY + 12)); }
     // çakışanları it, elle konulana dokunma
-    const boy = (d) => (d.tur === 'ajan' ? [HUB + 70, HUB + 98] : [GEN + 14, BOY + 10]), l = [...dugum.values()];
+    const boy = (d) => (d.tur === 'ajan' || d.tur === 'dis' ? [HUB + 70, HUB + 98] : [GEN + 14, BOY + 10]), l = [...dugum.values()];
     for (let t = 0; t < 120; t++) {
       let oynadi = false;
       for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
@@ -144,6 +153,10 @@ export function canliHarita(tuval, ctx) {
       n.e = h('div.hub', { tabIndex: 0, role: 'button', 'aria-label': cevir('openChatOf', { agent: ctx.alan(n.a).ad }) });
       n.yazi = h('div.huby'); n.kazan = stilKazan(halAl(n.a).motor); ekleHepsi(n.e, h('div.top', n.kazan, n.kim = h('div.kimler'), nokta), stil().gezgin && gezginYap('bekliyor', halAl(n.a).motor), h('b', ctx.alan(n.a).ad), n.yazi);
       n.tikla = () => sohbetAc(n.a);
+    } else if (n.tur === 'dis') {
+      const m = disAjan.find((x) => x.k === n.k); n.e = h('div.hub.dis', { tabIndex: 0, role: 'button', 'aria-label': disAdi(m, ctx) });
+      n.yazi = h('div.huby'); n.kazan = stilKazan(m.motor); ekleHepsi(n.e, h('div.top', n.kazan), stil().gezgin && gezginYap('bekliyor', m.motor), n.ad = h('b'), n.yazi); n.e.dataset.motor = m.motor;
+      n.tikla = () => tost(cevir('outsideAgent', { name: motorAdi(m.motor) }));
     } else if (n.tur === 'grup') {
       n.e = h('div.dg.grup' + (n.ajanlar.size ? '' : '.bosta'), { tabIndex: 0, role: 'button', title: K.acik.has(n.k) ? cevir('close') : cevir('showContents') }, n.hafiza ? ikon('beyin') : ctx.simge(`${ctx.alan(n.l[0].alan).kok}/${n.ad}`, 'klasor'), h('span.t', n.ad), h('span.sy', n.l.length));
       n.tikla = () => { K.acik.has(n.k) ? K.acik.delete(n.k) : K.acik.add(n.k); sakla(); guncelle(); };
@@ -173,6 +186,7 @@ export function canliHarita(tuval, ctx) {
     eylemCiz(); yakCiz(); halCiz();
   }
   function halCiz() {
+    for (const m of disAjan) { const n = N.get(m.k); if (!n) continue; n.e.classList.toggle('calisiyor', m.durum === 'calisiyor'); n.ad.textContent = m.model ? modelAdi(m.model) : motorAdi(m.motor); n.yazi.textContent = cevir(m.durum === 'calisiyor' ? 'workingIn' : 'openIn', { place: (m.alan && ctx.alan(m.alan)?.ad) || m.klasor }); }
     for (const n of N.values()) if (n.tur === 'ajan') {
       const x = halAl(n.a); for (const [o, t] of x.oturumlar) if (Date.now() - t > 180e3) x.oturumlar.delete(o);
       const calisiyor = isteMi(x), l = kimler(x), dis = l.find((m) => m.durum === 'calisiyor'); if (!x.oturumlar.size) x.yazi = '';
@@ -260,7 +274,7 @@ export function canliHarita(tuval, ctx) {
     izle((q) => {
       const [x, y] = dunyada(q); c.setAttribute('d', yolu(n, { x, y }));
       const el = document.elementFromPoint(q.clientX, q.clientY)?.closest('.hub,.dg'), m = el && [...N.values()].find((z) => z.e === el);
-      const uygun = m && m !== n && m.tur !== 'grup' && !(m.tur === 'ajan' && n.tur === 'ajan') ? m : null;
+      const uygun = m && m !== n && m.tur !== 'grup' && m.tur !== 'dis' && !(m.tur === 'ajan' && n.tur === 'ajan') ? m : null;
       if (uygun !== hedef) { hedef?.e.classList.remove('hedef'); uygun?.e.classList.add('hedef'); hedef = uygun; }
     }, () => { c.remove(); kok.classList.remove('cekiyor'); hedef?.e.classList.remove('hedef'); if (!hedef) return; if (n.tur === 'dosya' && hedef.tur === 'dosya') return ctx.bagla(n.d.yol, hedef.d.yol); const a = n.tur === 'ajan' ? n : hedef, d = a === n ? hedef : n; bagla(a.a, d.d.yol); });
   }
@@ -424,7 +438,7 @@ export function canliHarita(tuval, ctx) {
   function tepsiCiz() {
     if (tepsi.matches(':hover') && tepsi.tutuyor) return;
     const simdi = Date.now();
-    doldur(tepsi, ctx.ajanlar().map((a) => {
+    doldur(tepsi, disAjan.map((m) => h('div.tajan', h('div.tsat', h('button.tad.dis', { title: cevir('outsideAgent', { name: motorAdi(m.motor) }), onclick: () => odakla(m.k) }, motorIkon(m.motor), h('span.n', disAdi(m, ctx)), h('span.canlinokta' + (m.durum === 'calisiyor' ? '.yanik' : '')))))), ctx.ajanlar().map((a) => {
       const var_ = K.ajan.includes(a.id), x = halAl(a.id);
       const sat = (sinif, ic, tik) => { const b = h('button.' + sinif, { title: cevir('dragOrClick') }, ic); b.addEventListener('pointerdown', (o) => tepsidenCek(o, a.id, tik)); b.addEventListener('keydown', (o) => { if (o.key === 'Enter') tik(); }); return b; };
       return h('div.tajan', h('div.tsat', sat('tad' + (var_ ? '.var' : ''), [ctx.rozet(a.id), h('span.n', a.ad), h('span.canlinokta' + (isteMi(x) ? '.yanik' : ''))], () => (var_ ? odakla(a.id) : ajanEkle(a.id))), var_ && h('button.tx', { title: cevir('removeFromMap'), 'aria-label': cevir('removeAgentFromMap', { agent: a.ad }), onclick: () => { K.ajan = K.ajan.filter((q) => q !== a.id); pencereler.get(a.id)?.kap.remove(); sakla(); guncelle(); sigdir(); } }, '×')),
@@ -436,7 +450,7 @@ export function canliHarita(tuval, ctx) {
     }));
   }
   function ajanEkle(a, x, y) { if (x != null) K.konum['a:' + a] = [Math.round(x), Math.round(y)]; const yeni = !K.ajan.includes(a); if (yeni) { K.ajan.push(a); baglamAl(a); } sakla(); if (yeni || x != null) guncelle(); if (yeni) sigdir(); }
-  function odakla(a) { const n = N.get('a:' + a); G.x = kok.clientWidth / 2 - n.x * G.o; G.y = kok.clientHeight / 2 - n.y * G.o; gorunum(); }
+  function odakla(a) { const n = N.get(a) || N.get('a:' + a); G.x = kok.clientWidth / 2 - n.x * G.o; G.y = kok.clientHeight / 2 - n.y * G.o; gorunum(); }
   function tepsidenCek(o, a, tik) {
     if (o.button) return; o.preventDefault(); let g = null; tepsi.tutuyor = true;
     izle((q) => { if (!g && Math.hypot(q.clientX - o.clientX, q.clientY - o.clientY) < 6) return; if (!g) { g = h('div.hayalet', ctx.alan(a).ad); document.body.append(g); } g.style.transform = `translate(${q.clientX + 10}px,${q.clientY + 10}px)`; },
