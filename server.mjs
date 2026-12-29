@@ -19,6 +19,7 @@ import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
 import { modelleriSor, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
+import { kutular } from './detay.mjs';
 import { kimCalisiyor } from './calisan.mjs';
 import { kuralListesi, tekrarlar, celiskiler, altKapsam, kuralIzi, soru, cevapCoz, SEMA, YONERGE } from './kurallar.mjs';
 import { cevirici } from './public/ceviri.js';
@@ -570,7 +571,7 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
       if (acikIs.has(id)) return; acikIs.add(id); basladi = true;
       const ey = sil ? { ne: 'sil', arti: 0, eksi: 0 } : eylem(tur, { command: ne });
       yolla({ t: 'arac', ad: tur, yol, ne: yol ? null : String(ne || '').slice(0, 80), ey });
-      canli({ e: 'basla', id: no + id, ad: tur, ey, yaz: ey.ne !== 'oku', yollar: dokunulan(a, tur, { file_path: yol, command: ne }), ne: String(ne || '').slice(0, 60) });
+      canli({ e: 'basla', id: no + id, ad: tur, ey, yaz: ey.ne !== 'oku', yollar: dokunulan(a, tur, { file_path: yol, command: ne }), d: kutuAl(a, tur, { file_path: yol, command: ne }, yerler(tur, { file_path: yol, command: ne })), ne: String(ne || '').slice(0, 60) });
     },
     bitir: (id) => { if (acikIs.delete(id)) canli({ e: 'bitir', id: no + id }); },
     son: (h) => { sonuc = { hata: h }; },
@@ -713,10 +714,23 @@ function dokunulan(a, ad, g) {
   const gecer = (s) => { const i = k.indexOf(s); return i >= 0 && !/[\w/.-]/.test(k[i - 1] || ' ') && !/[\w-]/.test(k[i + s.length] || ' '); };
   return [...dosyalar.values()].filter((d) => gecer(d.yol) || gecer(evli(d.yol)) || (d.alan === a.id && !d.hafiza && (gecer(d.rel) || gecer('./' + d.rel)))).map((d) => d.yol).slice(0, 12);
 }
+// Detay haritasının kutuları. Klasörün dışındaki dosya ~/ ile yazılır.
+const kutuAl = (a, ad, g, yer) => kutular(ad, g, { yerler: yer, yollar: dokunulan(a, ad, g), goreli: (p) => (p.startsWith(a.kok + '/') ? path.relative(a.kok, p) : evli(p)) });
+// Bir ajanın son 24 saati: en yeni yirmi sohbetin sonu okunur. Sığmayan olursa kesik döner, sayfa bunu yazar.
+const DETAY_SOHBET = 20, DETAY_BOY = 6e6;
+function ajanDetayi(a) {
+  const gun = Date.now() - 864e5, k = kayitlar(a).filter((x) => x.mtime > gun).sort((x, y) => y.mtime - x.mtime); let kesik = k.length > DETAY_SOHBET;
+  const l = k.slice(0, DETAY_SOHBET).flatMap((x) => {
+    let m; try { m = parcaOku(x.p, Math.max(0, x.boy - DETAY_BOY), x.boy).toString('utf8'); } catch { return []; }
+    if (x.boy > DETAY_BOY && !(Date.parse(/"timestamp":"([^"]+)"/.exec(m)?.[1]) < gun)) kesik = true;
+    return gecmisHareket(m, Date.now(), 864e5, new Map(), (b, yer) => ({ d: kutuAl(a, b.name, b.input, yer), ey: eylem(b.name, b.input) })).map(({ id, z, ne, d, ey, h }) => ({ id, z, ne, d, ey, h }));
+  });
+  return { kesik, liste: l.filter((x) => x.d.length).sort((x, y) => x.z - y.z) };
+}
 const sekmeler = new Map();     // oturum -> tarayıcının son açık sitesi
 const yersiz = new Map();       // araç kimliği -> sitesi henüz bilinmeyen tarayıcı işi
-function yerDuzelt(oturum, yolla) {
-  for (const [id, x] of yersiz) if (x.oturum === oturum) { const l = yerler(x.ad, x.g, sekmeAl(oturum)); if (l[0]?.tur !== 'tarayici') { yersiz.delete(id); yolla({ e: 'yer', id, yerler: l }); } }
+function yerDuzelt(a, oturum, yolla) {
+  for (const [id, x] of yersiz) if (x.oturum === oturum) { const l = yerler(x.ad, x.g, sekmeAl(oturum)); if (l[0]?.tur !== 'tarayici') { yersiz.delete(id); yolla({ e: 'yer', id, yerler: l, d: kutuAl(a, x.ad, {}, l) }); } }
 }
 // Clue açılmadan önce gidilen siteler kaydın sonundan öğrenilir
 function sekmeAl(oturum, p) {
@@ -743,7 +757,7 @@ function satirIsle(a, oturum, satir, p) {
     if (!id || gorulenArac.has(id)) return; gorulenArac.add(id); if (gorulenArac.size > 5000) gorulenArac.clear();
     const ey = eylem(ad, g), yollar = dokunulan(a, ad, g); sekmeBekle(id, ad, sekmeAl(oturum, p));
     const yer = yerler(ad, g, sekmeAl(oturum, p)); if (yer[0]?.tur === 'tarayici' && g?.tabId != null) { if (yersiz.size > 100) yersiz.clear(); yersiz.set(id, { oturum, ad, g: { tabId: g.tabId } }); }
-    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yer, yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
+    yolla({ e: 'basla', id, ad, ey, yaz: yazarMi(ad) || (ey.ne !== 'oku' && yollar.length > 0), yollar, yerler: yer, d: kutuAl(a, ad, g, yer), yapti: neYapti(ad, g), ne: String(g?.description || g?.pattern || g?.query || '').slice(0, 60) });
   };
   const k = kullanim(o); if (k) yolla({ e: 'baglam', model: k.model, token: k.token, pencere: pencere(k.model, k.token, pencereler) });
   if (sinirHatasi(o)) yolla({ e: 'sinir' });
@@ -754,7 +768,7 @@ function satirIsle(a, oturum, satir, p) {
   } else if (o.type === 'user' && !o.isMeta) {
     const c = o.message?.content, l = Array.isArray(c) ? c : [];
     const sonuc = l.filter((b) => b.type === 'tool_result');
-    for (const b of sonuc) { yolla({ e: 'bitir', id: b.tool_use_id }); if (sekmeOgren(b.tool_use_id, b.content, sekmeAl(oturum, p))) yerDuzelt(oturum, yolla); }
+    for (const b of sonuc) { yolla({ e: 'bitir', id: b.tool_use_id, h: b.is_error === true }); if (sekmeOgren(b.tool_use_id, b.content, sekmeAl(oturum, p))) yerDuzelt(a, oturum, yolla); }
     if (!sonuc.length && (typeof c === 'string' || l.some((b) => b.type === 'text'))) { yolla({ e: 'istek', ilk: yeniOturum.has(oturum) }); yeniOturum.delete(oturum); }
   }
 }
@@ -878,6 +892,7 @@ const YOLLAR = {
     return out;
   },
   'GET /api/hareket': () => sonHareketler(),
+  'GET /api/detay': (q) => ajanDetayi(ajanSart(q.get('a'))),
   'GET /api/sohbetler': () => [...sohbetListesi(), ...chatler()].map((s) => (s.baslik ? s : { ...s, baslik: cevir('untitledChat') })),
   'POST /api/kopya-sil': (q, g) => { const a = alanBul(g.alan); for (const k of a ? kopyalar(a) : []) if (k.asil === g.asil) fs.rmSync(k.p); bildir({ t: 'degisti', yollar: [] }); return {}; },
   'POST /api/arsiv': (q, g) => { if (!['defter', 'claude', 'cikar'].includes(g.nerede)) throw hata(400, 'errArchive'); oturumlar.arsivle(g.id, g.nerede); bildir({ t: 'sohbetler' }); return {}; },

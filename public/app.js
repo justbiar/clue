@@ -6,6 +6,7 @@ import { canliHarita, canliOlay, calisanOlay, motorVer } from './canli.js';
 import { stil } from './stiller/index.js';
 import { stilDugmesi, stilSecici } from './stilli.js';
 import { hareketHaritasi, hareketOlay } from './hareket.js';
+import { detayHaritasi, detayOlay } from './detay.js';
 import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
 import { simgeCiz, simgePenceresi } from './simge.js';
@@ -62,13 +63,13 @@ function git(y, ekle = true) {
 const ac = (p, satir) => (dosya(p) ? git({ sayfa: 'dosya', p, ...(Number.isInteger(satir) ? { satir } : {}) }) : tost(cevir('fileGone')));
 function adrestenOku() {
   const y = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-  if (!y.sayfa || (y.sayfa === 'dosya' && !dosya(y.p)) || (y.a && !alan(y.a)) || (y.sayfa === 'kurallar' && (!y.a || y.a === 'genel'))) return { sayfa: 'genel' };
+  if (!y.sayfa || (y.sayfa === 'dosya' && !dosya(y.p)) || (y.a && !alan(y.a)) || ((y.sayfa === 'kurallar' || y.g === 'detay') && (!y.a || y.a === 'genel'))) return { sayfa: 'genel' };
   return y;
 }
 window.addEventListener('popstate', () => { yer = adrestenOku(); ciz(); });
 function ciz() {
   sahne?.kapat(); sahne = null;
-  document.body.classList.toggle('canlisayfa', yer.sayfa === 'harita' && !yer.g);
+  document.body.classList.toggle('canlisayfa', yer.sayfa === 'harita' && (!yer.g || yer.g === 'detay'));
   if (yer.sayfa === 'dosya' && !dosya(yer.p)) yer = { sayfa: 'genel' };
   if (yer.sayfa !== 'dosya') acik = null;
   yanCiz(); sohbetUst(); cubukCiz();
@@ -94,7 +95,7 @@ let terminal = null;
 window.defter = (ne) => { if (ne.startsWith('dil:')) return dilDegis(ne.slice(4)); if (D && KOMUT[ne]) KOMUT[ne](); };
 function cubukCiz() {
   const canli = document.body.classList.contains('canlisayfa'), d = yer.sayfa === 'dosya' && dosya(yer.p);
-  const baslik = d ? d.rel.split('/').at(-1).replace(/\.md$/, '') : ['ajan', 'kurallar'].includes(yer.sayfa) ? alan(yer.a).ad : yer.sayfa === 'harita' ? cevir('map') : yer.sayfa === 'kullanim' ? cevir('usage') : yer.sayfa === 'arkaplan' ? cevir('background') : cevir('overview');
+  const baslik = d ? d.rel.split('/').at(-1).replace(/\.md$/, '') : ['ajan', 'kurallar'].includes(yer.sayfa) ? alan(yer.a).ad : yer.sayfa === 'harita' ? (yer.g === 'detay' ? alan(yer.a).ad : cevir('map')) : yer.sayfa === 'kullanim' ? cevir('usage') : yer.sayfa === 'arkaplan' ? cevir('background') : cevir('overview');
   const alt = d ? [alan(d.alan).ad, ...d.rel.split('/').slice(0, -1)].join(' / ') : yer.sayfa === 'ajan' ? cevir('whatItSees') : yer.sayfa === 'kurallar' ? cevir('rcCheck') : `${cevir('agentCount', { n: ajanlar().length })}, ${cevir('fileCount', { n: D.dosyalar.length })}`;
   document.title = baslik;
   window.webkit?.messageHandlers?.defter?.postMessage({ baslik, alt, dil: DIL, tema: window.tema.secili, sohbet: !canli });
@@ -275,7 +276,7 @@ function ajanSayfasi(id) {
   doldur($('#ana'), h('div.sayfa.genis',
     h('div.ajanbas', simgeDugme(a.kok, a.ad, rozet(id, '.buyuk')), h('div', h('h1.bas', cevir('whatAgentSees', { agent: a.ad })),
       h('p.alt', cevir('agentIntro')))),
-    h('div.cubuk', h('button.dugme', { onclick: () => git({ sayfa: 'harita', a: id }) }, ikon('harita'), cevir('showOnMap')), h('button.dugme', { onclick: () => git({ sayfa: 'kurallar', a: id }) }, ikon('kalkan'), cevir('rcCheck')), h('button.dugme', { onclick: () => { sohbetAc(); panel.sec(id); panel.odak(); } }, ikon('sohbet'), cevir('talkToAgent'))),
+    h('div.cubuk', h('button.dugme', { onclick: () => git({ sayfa: 'harita', a: id }) }, ikon('harita'), cevir('showOnMap')), h('button.dugme', { onclick: () => ctx.detay(id) }, ikon('dagit'), cevir('dtOpen')), h('button.dugme', { onclick: () => git({ sayfa: 'kurallar', a: id }) }, ikon('kalkan'), cevir('rcCheck')), h('button.dugme', { onclick: () => { sohbetAc(); panel.sec(id); panel.odak(); } }, ikon('sohbet'), cevir('talkToAgent'))),
     h('div.sutunlar',
       sutun('bastan', 'bastan', cevir('alwaysTitle'), cevir('alwaysText', { files: cevir('fileCount', { n: grup.bastan.length }), lines: cevir('lineCount', { n: satirT }), tokens: cevir('tokenCount', { n: tokenT, count: sayi(tokenT) }) }), h('div.sirabas', h('span', sirali ? cevir('readingOrder') : cevir('noOrder')), sirali && h('button.dugme', { onclick: dene(() => siraVer(id, [], cevir('orderRemoved'))) }, cevir('removeOrder'))), sira.map((p, i) => kart(dosya(p), i))),
       sutun('yol', 'gerekince', cevir('onDemandTitle'), cevir('onDemandText'), listele(grup.gerekince, true),
@@ -289,15 +290,15 @@ function ajanSayfasi(id) {
 // ---------- harita ----------
 let sahne = null;
 function haritaSayfasi(id) {
-  const adim = yer.g === 'adim', pc = yer.g === 'bilgisayar', tuval = h('div.tuval' + (adim || pc ? '' : '.canlit'));
+  const adim = yer.g === 'adim', pc = yer.g === 'bilgisayar', dt = yer.g === 'detay', tuval = h('div.tuval' + (adim || pc || dt ? '' : '.canlit'));
   const tur = (g, t) => h('button', { 'aria-pressed': String((yer.g || '') === g), onclick: () => git({ sayfa: 'harita', ...(id ? { a: id } : {}), ...(g ? { g } : {}) }) }, t);
   doldur($('#ana'), h('div.harita', { 'data-stil': adim ? '' : stil().id },
-    h('header', h('div.sekme', tur('', cevir('live')), tur('bilgisayar', cevir('computer')), tur('adim', cevir('stepByStep'))),
-      h('p.alt', adim ? cevir('stepsHint') : pc ? cevir('computerHint') : cevir('liveHint')),
+    h('header', dt && h('div.dtust', h('button.dugme', { onclick: () => git({ sayfa: 'harita', a: id }) }, ikon('geri'), cevir('dtBack')), rozet(id), h('b', alan(id).ad)), !dt && h('div.sekme', tur('', cevir('live')), tur('bilgisayar', cevir('computer')), tur('adim', cevir('stepByStep'))),
+      h('p.alt', adim ? cevir('stepsHint') : dt ? cevir('dtHint') : pc ? cevir('computerHint') : cevir('liveHint')),
       adim && h('div.sekme', ajanlar().map((a) => h('button', { 'aria-pressed': String(a.id === id), onclick: () => git({ sayfa: 'harita', a: a.id, g: 'adim' }) }, rozet(a.id), a.ad))),
       !adim && stilDugmesi(() => git(yer, false))), tuval));
   if (adim) haritaCiz(tuval, { D, id, dosya, ac, bagla: dene((x, y) => bagla(x, y)) });
-  else sahne = pc ? hareketHaritasi(tuval, ctx) : canliHarita(tuval, ctx);
+  else sahne = dt ? detayHaritasi(tuval, ctx, id) : pc ? hareketHaritasi(tuval, ctx) : canliHarita(tuval, ctx);
 }
 async function bagla(kimden, kime) {
   const once = await api('dosya?p=' + encodeURIComponent(kimden));
@@ -455,7 +456,7 @@ const gecmis = dene(async (p) => {
 
 // ---------- Claude sohbeti ----------
 const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, taslak: () => panel?.taslak(), basla: (g) => { sohbetAc(true); panel.devret(g); } }), motorVer, sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
-  bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile(), kurallar: (a) => git({ sayfa: 'kurallar', a }) };
+  bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile(), kurallar: (a) => git({ sayfa: 'kurallar', a }), detay: (a) => git({ sayfa: 'harita', a, g: 'detay' }) };
 let panel = null;
 function sohbetAc(v = true) { $('#sohbet').classList.toggle('kapali', !v); yerel('sohbet', v); }
 function sohbetKur() { document.body.classList.toggle('yansiz', !!yerel('yansiz')); panel = sohbetYap($('#sohbet'), ctx, { kapat: () => sohbetAc(false) }); sohbetAc(yerel('sohbet') !== false); }
@@ -467,8 +468,8 @@ function dinle() {
   const e = new EventSource('/api/olay?k=' + ANAHTAR);
   e.onmessage = dene(async (m) => {
     const o = JSON.parse(m.data);
-    if (o.t === 'canli') { hareketOlay(o); return canliOlay(o, ctx); }
-    if (o.t === 'calisan') return calisanOlay(o);
+    if (o.t === 'canli') { hareketOlay(o); detayOlay(o); return canliOlay(o, ctx); }
+    if (o.t === 'calisan') { calisanOlay(o); return detayOlay(o); }
     if (o.t === 'terminal') return terminal?.olay(o);
     if (o.t === 'sohbetler') return sohbetYenile();
     if (o.t === 'sinir') { sinirGeldi(o.sinir); return devirYenile(); }

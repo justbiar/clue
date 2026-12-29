@@ -34,6 +34,8 @@ function tasi(o) {
   e.son = e.son.filter((x) => x !== s); if (!--e.sayi || !e.son.length) a.yerler.delete(e.k);
   gorulen.delete(o.id); const l = isle(o.alan, { ...s, yerler: o.yerler }), i = suren.get(o.id); if (i) i.l = l; sahne?.ciz();
 }
+export const yerIkon = (y) => (y.tur === 'site' ? siteIkon(y) : y.tur === 'baglanti' && y.ad ? logo(y.ad) : ikon(IKON[y.tur] || 'dunya'));
+export const yerAdi = adi;
 export function hareketOlay(o) {
   if (o.e === 'yer') return tasi(o);
   if (!['istek', 'basla', 'bitir', 'cevap'].includes(o.e)) return;
@@ -49,7 +51,7 @@ export function hareketHaritasi(tuval, ctx) {
   const saat = (z) => new Date(z).toLocaleTimeString(LOKAL, { hour: '2-digit', minute: '2-digit' });
   const yazi = (s) => (s.ne ? (s.yaz ? cevir('writingFile', { file: s.ne }) : s.ne) : '');
   function kutu(alan, y, yanik) {
-    const k = alan + '>' + y.k, ac = acik.has(k), i = y.tur === 'site' ? siteIkon(y) : y.tur === 'baglanti' && y.ad ? logo(y.ad) : ikon(IKON[y.tur] || 'dunya');
+    const k = alan + '>' + y.k, ac = acik.has(k), i = yerIkon(y);
     const e = h('div.yer' + (yanik ? '.yanik' : ''), h('button', { 'aria-expanded': String(ac), onclick: () => { ac ? acik.delete(k) : acik.add(k); ciz(); } }, i, h('span.t', h('b', adi(y)), h('small', yazi(y.son[0]) || saat(y.son[0].z))), h('span.sy', { title: cevir('actionCount', { n: y.sayi }) }, y.sayi)),
       ac && h('ol', y.son.map((s) => h('li', h('time', saat(s.z)), h('span', yazi(s) || adi(y))))));
     if (yanik && stil().gezgin) e.append(gezginYap(y.son[0].yaz ? 'yaz' : 'oku'));

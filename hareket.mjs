@@ -28,7 +28,7 @@ function komutSiteleri(komut) {
   if (ag.size) for (const [a] of k.matchAll(/https?:\/\/[^\s"'`<>()\\]+/g)) l.push(siteYeri(a));
   return l;
 }
-const program = (komut) => /^\s*(?:\w+=\S*\s+)*(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*)?([\w./-]+)/.exec(komut)?.[1].split('/').at(-1) || '';
+export const program = (komut) => /^\s*(?:\w+=\S*\s+)*(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*)?([\w./-]+)/.exec(komut)?.[1].split('/').at(-1) || '';
 
 // Claude uygulamasının bağlantıları kayıtta adla değil kimlikle durur. Tanınanlar araç adından bulunur.
 const BAGLANTI = [[/^notion-/, 'Notion'], [/^vidiq_/, 'vidIQ'], [/^(creative|agents|voices)_/, 'ElevenLabs'], [/^(search_threads|get_thread|list_drafts|create_draft|send_message|get_message)$/, 'Gmail'], [/^(create|delete|get|update|respond_to|search|list)_(event|events|calendars)$/, 'Google Calendar'], [/^(read_file_content|download_file_content|search_files|list_recent_files|get_file_metadata)$/, 'Google Drive']];
@@ -106,18 +106,19 @@ export function eylem(ad, g) {
 }
 
 // Kaydın sonundaki satırlardan son hareketler
-export function gecmisHareket(metin, simdi = Date.now(), sure = 864e5, sekmeler = new Map()) {
-  const out = [], cagrilar = [];
+// ek(çağrı, yerler): harekete eklenecek alanlar. Verilirse hata dönen çağrılar h ile işaretlenir.
+export function gecmisHareket(metin, simdi = Date.now(), sure = 864e5, sekmeler = new Map(), ek = null) {
+  const out = [], cagrilar = [], hatali = new Set();
   for (const s of metin.split('\n')) {
-    const sonuc = !s.includes('"tool_use"') && s.includes('"tool_result"') && s.includes('tabId'); if (!sonuc && !s.includes('"tool_use"')) continue;
+    const sonuc = !s.includes('"tool_use"') && s.includes('"tool_result"') && (s.includes('tabId') || (ek && s.includes('"is_error":true'))); if (!sonuc && !s.includes('"tool_use"')) continue;
     let o; try { o = JSON.parse(s); } catch { continue; }
-    if (o?.type === 'user' && !o.isSidechain) { for (const b of Array.isArray(o.message?.content) ? o.message.content : []) if (b?.type === 'tool_result') sekmeOgren(b.tool_use_id, b.content, sekmeler); continue; }
+    if (o?.type === 'user' && !o.isSidechain) { for (const b of Array.isArray(o.message?.content) ? o.message.content : []) if (b?.type === 'tool_result') { if (b.is_error) hatali.add(b.tool_use_id); sekmeOgren(b.tool_use_id, b.content, sekmeler); } continue; }
     const z = Date.parse(o?.timestamp); if (o?.type !== 'assistant' || o.isSidechain || !(simdi - z < sure)) continue;
     for (const b of Array.isArray(o.message?.content) ? o.message.content : []) if (b?.type === 'tool_use') {
       sekmeBekle(b.id, b.name, sekmeler); cagrilar.push([b, z]);
     }
   }
   // Yerler en sonda bulunur: sekme listesi, onunla aynı anda istenen sayfadan sonra gelebilir
-  for (const [b, z] of cagrilar) { const l = yerler(b.name, b.input, sekmeler); if (l.length) out.push({ id: b.id, z, yerler: l, ne: neYapti(b.name, b.input), yaz: yazarMi(b.name) }); }
+  for (const [b, z] of cagrilar) { const l = yerler(b.name, b.input, sekmeler); if (l.length) out.push({ id: b.id, z, yerler: l, ne: neYapti(b.name, b.input), yaz: yazarMi(b.name), ...ek?.(b, l), ...(hatali.has(b.id) && { h: true }) }); }
   return out;
 }

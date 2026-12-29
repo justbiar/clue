@@ -13,6 +13,7 @@ import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
 import { siteBul, yerler, neYapti, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
 import { arkaplanDefteri } from './arkaplan.mjs';
+import { kutular, dosyaGrubu } from './detay.mjs';
 import { kurallaraBol, kuralListesi, tekrarlar, altKapsam, cevapCoz, soru } from './kurallar.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
@@ -660,4 +661,30 @@ test('kural kontrolü: çelişkiyi Claude bulur, "bilerek böyle" kural değişi
   await api('kural-dur', { alan: 'Kurallı' }); assert.equal((await is).j.hata, 'Stopped.'); assert.equal((await al()).kosuyor, false);
   for (const a of ['genel', 'yok']) assert.equal((await api('kurallar?a=' + a)).kod, 400);
   fs.rmSync(path.join(T, 'kok/Kurallı'), { recursive: true });
+});
+test('detay haritası: çağrı doğru kutulara düşer, komutun kendisi taşınmaz', () => {
+  const k = (ad, g, yollar = []) => kutular(ad, g, { yerler: yerler(ad, g), yollar, goreli: (p) => p.replace('/a/', '') }).map((x) => `${x.g}:${x.ad}`);
+  assert.deepEqual(['/a/x.MD', '/a/b.tsx', '/a/Dockerfile', '/a/.gitignore', '/a/f.png', '/a/dosya'].map(dosyaGrubu), ['md', 'kod', 'kod', 'kod', 'diger', 'diger']);
+  assert.deepEqual(k('Edit', { file_path: '/a/s/b.js' }, ['/a/s/b.js']), ['kod:s/b.js']);
+  assert.deepEqual(k('Bash', { command: 'KEY=cokgizli gh pr list --token cokgizli' }), ['terminal:gh', 'site:github.com']);
+  assert.deepEqual(k('Bash', { command: 'cd /a && npm test' }), ['terminal:npm']);
+  for (const command of ['for x in 1; do y; done', 'P="/a/gizli not.md"; cat "$P"', '"$BIN" x']) assert.deepEqual(k('Bash', { command }), ['terminal:']);
+  assert.deepEqual(k('Grep', { pattern: 'x' }), ['terminal:']); assert.deepEqual(k('WebFetch', { url: 'https://x.com/a?k=gizli' }), ['site:x.com']); assert.deepEqual(k('ToolSearch', {}), []);
+});
+test('detay haritası: ajanın son 24 saati, olmayan iş işaretli ve canlı olay kutularıyla gelir', async () => {
+  const simdi = Date.now(), dosya = KAYIT + '/' + '22222222-2222-4222-8222-222222222222.jsonl', satir_ = (type, content, z = simdi) => JSON.stringify({ type, timestamp: new Date(z).toISOString(), message: { content } }) + '\n';
+  const cagri = (id, name, input, z) => satir_('assistant', [{ type: 'tool_use', id, name, input }], z), kod = path.join(T, 'kok/Ajan Bir/src/a.js');
+  y(dosya, cagri('d0', 'Read', { file_path: kod }, simdi - 2 * 864e5) + cagri('d1', 'Edit', { file_path: kod, old_string: 'a', new_string: 'a\nb' }) + cagri('d2', 'Edit', { file_path: kod, old_string: 'yok', new_string: 'x' })
+    + satir_('user', [{ type: 'tool_result', tool_use_id: 'd2', is_error: true, content: 'x' }]) + cagri('d3', 'Bash', { command: 'git push https://cokgizli@github.com/a/b', description: 'Gönder' }) + cagri('d4', 'Read', { file_path: DIL }));
+  const { kod: durum_, j } = await api('detay?a=' + encodeURIComponent('Ajan Bir')); assert.equal(durum_, 200); assert.equal(j.kesik, false); assert.ok(!JSON.stringify(j).includes('cokgizli'));
+  const bul = (id) => j.liste.find((x) => x.id === id); assert.equal(bul('d0'), undefined);
+  assert.deepEqual([bul('d1').d, bul('d1').ey, bul('d1').h], [[{ g: 'kod', tur: 'dosya', ad: 'src/a.js' }], { ne: 'yaz', arti: 1, eksi: 0 }, undefined]); assert.equal(bul('d2').h, true);
+  assert.deepEqual([bul('d3').ne, bul('d3').d[0].ad], ['Gönder', 'git']); assert.deepEqual(bul('d4').d, [{ g: 'md', tur: 'dosya', ad: 'kurallar/dil.md', yol: DIL }]);
+  assert.equal((await api('detay?a=yok')).kod, 400);
+  const r = await fetch(`${U}/api/olay?k=${K}`), o = r.body.getReader(), c = new TextDecoder(); let s = ''; const son = setTimeout(() => o.cancel(), 10e3);
+  fs.appendFileSync(path.join(T, dosya), cagri('d5', 'Write', { file_path: kod, content: 'x\n' }) + satir_('user', [{ type: 'tool_result', tool_use_id: 'd5', is_error: true, content: 'x' }]));
+  while (!/"e":"bitir","id":"d5"/.test(s)) { const { value, done } = await o.read(); if (done) break; s += c.decode(value, { stream: true }); }
+  clearTimeout(son); await o.cancel(); const olay = s.split('\n').filter((x) => x.startsWith('data: ')).map((x) => JSON.parse(x.slice(6)));
+  assert.deepEqual(olay.find((x) => x.e === 'basla' && x.id === 'd5').d, [{ g: 'kod', tur: 'dosya', ad: 'src/a.js' }]); assert.equal(olay.find((x) => x.e === 'bitir' && x.id === 'd5').h, true);
+  fs.rmSync(path.join(T, dosya));
 });

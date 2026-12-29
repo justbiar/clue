@@ -110,6 +110,7 @@ Your Claude chats and Code sessions in one list. Search, archive, move a session
 - Pick the exact model and effort level, attach files, or speak instead of typing
 - Let Claude work in the agent's folder, on a new Git branch in a separate copy, or in the cloud. Voice and cloud work on macOS and Linux
 - See the commands Claude runs in the background: what is still running, what failed, and the output
+- Open one agent's own map: its Markdown files, code, terminal, websites and apps from the last 24 hours, with filters and a history for each
 - See what Claude does to a file: a pencil writes, an eraser erases, with the number of lines
 - Give agents, folders and files their own icons
 - Light and dark theme. Clue follows your system, or the theme you pick on the Overview page

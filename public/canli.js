@@ -30,6 +30,8 @@ function kimler(x) {
 }
 // Kazanın işareti: o an kim varsa o, birlikte çalışanlar yan yana. Kimse yoksa son sohbetin aracı.
 const kazanMotorlari = (x) => { const l = kimler(x).map((m) => m.motor); return l.length ? l : [x.motor]; };
+// Detay haritasındaki kazan da aynı işareti taşır. is: Claude'dan başka şu an çalışanlar
+export function kazandaki(alan) { const x = halAl(alan), l = kazanMotorlari(x); return { m: l.includes(x.motor) ? x.motor : l[0], l, is: kimler(x).filter((q) => q.durum === 'calisiyor' && q.motor !== 'claude').map((q) => q.motor) }; }
 // Clue'nun dışında açılan Gemini ve ChatGPT, klasörü haritada yoksa kendi kazanını alır
 let disAjan = [];
 const ayriAjan = () => disAjan.filter((m) => !K.ajan.includes(m.alan));
@@ -155,7 +157,7 @@ export function canliHarita(tuval, ctx) {
     if (n.tur === 'ajan') {
       n.e = h('div.hub', { tabIndex: 0, role: 'button', 'aria-label': cevir('openChatOf', { agent: ctx.alan(n.a).ad }) });
       n.yazi = h('div.huby'); n.kazan = stilKazan(halAl(n.a).motor); ekleHepsi(n.e, h('div.top', n.kazan, n.kim = h('div.kimler'), nokta), stil().gezgin && gezginYap('bekliyor', halAl(n.a).motor), h('b', ctx.alan(n.a).ad), n.yazi);
-      n.tikla = () => sohbetAc(n.a);
+      n.tikla = () => sohbetAc(n.a); n.e.addEventListener('dblclick', () => ctx.detay(n.a));   // ikinci tık açılan pencereyi zaten kapatır
     } else if (n.tur === 'dis') {
       const m = disAjan.find((x) => x.k === n.k); n.e = h('div.hub.dis', { tabIndex: 0, role: 'button', 'aria-label': disAdi(m, ctx) });
       n.yazi = h('div.huby'); n.kazan = stilKazan(m.motor); ekleHepsi(n.e, h('div.top', n.kazan), stil().gezgin && gezginYap('bekliyor', m.motor), n.ad = h('b'), n.yazi); n.e.dataset.motor = m.motor;
