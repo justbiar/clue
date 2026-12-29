@@ -516,3 +516,14 @@ dialog.devir{width:min(440px,94vw);max-height:88vh;overflow-y:auto}.deviric{padd
 .kulbos{display:flex;flex-wrap:wrap;gap:6px}.kulbos span{background:var(--dolgu);border-radius:7px;padding:2px 9px;color:var(--ikinci)}
 .kul details>summary{color:var(--ikinci);padding:8px 2px}
 @media (prefers-reduced-motion:reduce){.kulcubuk i{transition:none}}
+/* arka plan */
+.ap .kalem{text-align:left}.apsatir+.apsatir{border-top:.5px solid var(--cizgi)}
+.apisaret{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--dolgu);color:var(--ikinci)}.apisaret .ik{width:14px;height:14px}
+.apsatir .sag b{font-weight:500}.apsatir .kalem>.ok{transition:transform .15s}.apsatir [aria-expanded=true]>.ok{transform:rotate(90deg)}
+.apsatir.ap-calisiyor .apisaret{background:var(--yesil);color:#fff;animation:apnabiz 1.8s ease-out infinite}.apsatir.ap-hata .apisaret{background:var(--kirmizi);color:#fff}
+@keyframes apnabiz{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--yesil) 45%,transparent)}to{box-shadow:0 0 0 9px transparent}}
+.apic{padding:2px 14px 14px 50px}.apic[hidden]{display:none}.apic h3{font-size:12px;color:var(--ikinci);margin:8px 0 5px}.apic .kulnot{margin:0 0 6px!important}
+.apic pre{margin:0;background:var(--dolgu);border-radius:9px;padding:9px 12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}.apkomut{max-height:130px}.apcikti{max-height:320px}
+.aphepsi{margin-top:10px}
+@media (max-width:640px){.apic{padding-left:14px}}
+@media (prefers-reduced-motion:reduce){.apsatir.ap-calisiyor .apisaret{animation:none}}

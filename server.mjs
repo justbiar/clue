@@ -12,6 +12,7 @@ import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, ok
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
 import { araclar, calisanlar } from './araclar.mjs';
+import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, baslangic, hookAdi, etki, FIYAT_TARIHI } from './kullanim.mjs';
 import { terminaller, TERMINAL_VAR, ptyAc, ptyKapat, duzYazi } from './terminal.mjs';
 import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
@@ -850,6 +851,13 @@ const YOLLAR = {
     const { gunluk, ...o } = ozetle(kullanim_.dosyalar(), { bas: baslangic(aralik), gun, alanAdi });
     return { ...o, fiyatTarihi: FIYAT_TARIHI, araclar: calisanlar({ koklar: alanlar.filter((a) => a.id !== GENEL).map((a) => a.kok), claude: CLAUDE, claudeJson: CLAUDE_JSON, sayim: o.araclar, hookAdi }).map((x) => ({ ...x, etki: x.ilk ? etki(gunluk, x.ilk) : null })) };
   },
+  'GET /api/arkaplan': async () => {
+    const is = arkaplan.guncelle().then(() => true);
+    if (!await Promise.race([is, new Promise((ok) => setTimeout(ok, arkaplan.hazir() ? 5000 : 700, false))])) return { bekle: arkaplan.ilerleme.toplam ? Math.min(.99, arkaplan.ilerleme.biten / arkaplan.ilerleme.toplam) : 0 };
+    const ad = new Map(sohbetListesi().map((s) => [s.cli, s]));
+    return { liste: (await arkaplan.liste()).map((k) => ({ ...k, baslik: ad.get(k.sohbet)?.baslik || '', klasor: ad.get(k.sohbet)?.klasor || '' })) };
+  },
+  'GET /api/arkaplan-cikti': async (q) => (await arkaplan.cikti(q.get('id'))) || { metin: null },
   'GET /api/limit': async () => (await limitDurumu()) || { okunamadi: true },
   'GET /api/modeller': async () => ({ ...(await modelDurumu()), ses: SES_VAR, bulut: TERMINAL_VAR }),
   // Sesle yazma: basla kayıt başlayınca, bitir yazı hazır olunca döner
@@ -866,6 +874,7 @@ const YOLLAR = {
 };
 const ses = sesler(), sesHata = (is) => is.catch((e) => { throw hata(400, /^errVoice/.test(e.message) ? e.message : 'errVoiceStart'); });
 const kullanim_ = kullanimDefteri({ projeler: PROJELER, codex: process.env.DEFTER_CODEX || path.join(EV, '.codex/sessions'), dosya: path.join(VERI, 'kullanim.json') });
+const arkaplan = arkaplanDefteri({ projeler: PROJELER });
 let limitSoz = null;
 const limitDurumu = async () => {
   if (!limitSoz || Date.now() - limitSoz.an > 3e4) limitSoz = { an: Date.now(), is: limitSor(claudeBin()) };

@@ -103,6 +103,7 @@ Claude'daki gibi iki bölüm: "Sohbet" normal sohbetler, "Code" klasörlü sohbe
 - `server.mjs`: dosya, geçmiş, canlı izleme, Claude sohbeti (`claude -p`)
 - `mac/main.swift`: pencere, araç çubuğu, menüler. Düğmeler sayfadaki `window.defter(...)` komutlarını çağırır (`app.js` içindeki `KOMUT`)
 - `public/stil.css`: bütün renkler ve görünüm, açık ve koyu tema baştaki değişkenlerde. Tema seçimi `public/tema.js` içinde: sistem, açık veya koyu
+- `arkaplan.mjs`: Claude'un arka planda çalıştırdığı komutlar, `public/arkaplan.js`: Arka plan sayfası
 - `oturum.mjs`: Claude uygulamasının sohbet listesi ve arşiv, `public/sohbetler.js`: soldaki liste
 - `devir.mjs`: işi Codex'e veya Gemini'ye devretme, `public/devir.js`: kazan ve devretme penceresi
 - `public/canli.js`: canlı harita, `public/sohbet.js`: sohbet kutusu

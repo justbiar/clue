@@ -7,11 +7,12 @@ import nodePath from 'node:path';
 import path, { WINDOWS, duz, yolYap } from './yol.mjs';
 import { komutCoz } from './sistem.mjs';
 import v8 from 'node:v8';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
 import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
 import { siteBul, yerler, neYapti, gecmisHareket, eylem } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
+import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
@@ -510,4 +511,36 @@ test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
   const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
   assert.deepEqual(etki(g, an), { once: { cikti: 900, token: 10000 }, sonra: { cikti: 600, token: 5000 } });
   g.get('2026-12-01').mesaj = 10; assert.equal(etki(g, an), null);
+});
+
+// ---------- arka plan ----------
+test('arka plan: çalışan, biten, hatalı ve durdurulan ayrılır, anahtar görünmez', async () => {
+  const S = (o) => JSON.stringify({ timestamp: new Date().toISOString(), ...o }) + '\n', cik = (id) => path.join(T, `ap/tasks/${id}.output`);
+  const cagri = (n, ad, input) => S({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'c' + n, name: ad, input }] } });
+  const sonuc = (n, id) => S({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'c' + n, content: 'ok' }] }, toolUseResult: id && { backgroundTaskId: id, backgroundOutputPath: cik(id) } });
+  const haber = (id, durum, ozet) => `<task-notification>\n<task-id>${id}</task-id>\n<status>${durum}</status>\n<summary>${ozet}</summary>\n</task-notification>`;
+  for (const id of ['canli', 'biten', 'bozuk', 'duran', 'sahipsiz']) y(`ap/tasks/${id}.output`, 'TOKEN=abcdefghijk\n\x1b[32mhazır\x1b[0m\n');
+  const p = `ap/projeler/p/${SOHBET}.jsonl`;
+  y(p, ['canli', 'biten', 'bozuk', 'duran', 'sahipsiz'].map((id, i) => cagri(i, 'Bash', { command: 'API_KEY=cokgizli123 calistir ' + id, description: 'İş ' + id }) + sonuc(i, id)).join('')
+    + S({ type: 'queue-operation', operation: 'enqueue', content: haber('biten', 'completed', 'Background command "x" completed (exit code 0)') })
+    + S({ type: 'attachment', attachment: { prompt: haber('bozuk', 'failed', 'Background command "x" failed with exit code 144') } })
+    + S({ type: 'user', message: { content: 'örnek: ' + haber('canli', 'completed', 'x') } })   // metnin içindeki örnek sayılmaz
+    + cagri(9, 'TaskStop', { task_id: 'duran' }) + sonuc(9));
+  const yazan = process.platform === 'win32' ? null : fs.openSync(cik('canli'), 'a');
+  try {
+    const a = arkaplanDefteri({ projeler: path.join(T, 'ap/projeler') }); await a.guncelle();
+    const l = await a.liste(), bul = (id) => l.find((k) => k.id === id);
+    assert.equal(l.length, 5); assert.deepEqual(['biten', 'bozuk', 'duran'].map((id) => [bul(id).durum, bul(id).kod]), [['bitti', 0], ['hata', 144], ['durduruldu', null]]);
+    if (spawnSync('lsof', ['-v']).error || !yazan) assert.equal(bul('canli').durum, 'bilinmiyor');
+    else assert.deepEqual([l[0].id, l[0].durum, bul('sahipsiz').durum], ['canli', 'calisiyor', 'kayitsiz']);
+    assert.ok(!JSON.stringify(l).includes('cokgizli')); assert.equal(bul('biten').sohbet, SOHBET);
+    assert.deepEqual(await a.cikti('biten'), { metin: 'TOKEN=[hidden]\nhazır\n', kesik: false });
+    assert.equal(await a.cikti('../../x'), null);
+    fs.appendFileSync(path.join(T, p), S({ type: 'user', message: { content: haber('canli', 'completed', 'x (exit code 0)') } }));
+    await a.guncelle(); assert.equal((await a.liste()).find((k) => k.id === 'canli').durum, 'bitti');
+  } finally { if (yazan) fs.closeSync(yazan); }
+});
+test('arka plan: API listeyi verir, bilinmeyen komutun çıktısı boş döner', async () => {
+  const r = await api('arkaplan'); assert.equal(r.kod, 200); assert.ok(Array.isArray(r.j.liste) || 'bekle' in r.j);
+  assert.deepEqual((await api('arkaplan-cikti?id=yok')).j, { metin: null });
 });

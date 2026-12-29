@@ -61,7 +61,7 @@ function codexSatiri(d, s) {
 const IZ = ['"usage"', '"customTitle"', '"aiTitle"', '<command-name>', '"hook_success"', '"cwd"', '"token_count"', '"turn_context"'].map((x) => Buffer.from(x));
 
 // Dosyanın yalnız yeni satırları okunur. Yarım kalan son satır bir sonraki sefere kalır.
-async function dosyaOku(p, d, boy, satir) {
+export async function dosyaOku(p, d, boy, satir, uygun = (s) => IZ.some((x, i) => (i === 5 ? !d.cwd : true) && s.includes(x))) {
   const f = await fsp.open(p, 'r');
   try {
     let kalan = null, yer = d.boy; const b = Buffer.allocUnsafe(PARCA);
@@ -73,7 +73,7 @@ async function dosyaOku(p, d, boy, satir) {
       for (let i = 0, j; i < t.length; i = j + 1) {
         j = t.indexOf(10, i); if (j < 0) break;
         const s = t.subarray(i, j);
-        if (IZ.some((x, n_) => (n_ === 5 ? !d.cwd : true) && s.includes(x))) satir(s.toString('utf8'));
+        if (uygun(s)) satir(s.toString('utf8'));
       }
       kalan = son + 1 < n ? [Buffer.from(b.subarray(son + 1, n))] : null; d.boy = yer - (n - son - 1);
     }
