@@ -9,5 +9,5 @@
   "repository": { "type": "git", "url": "git+https://github.com/justbiar/clue.git" },
   "scripts": { "start": "node server.mjs", "test": "node --test test.mjs" },
   "bin": { "clue": "bin/clue.mjs" },
-  "files": ["bin", "public", "*.mjs", "!test.mjs"]
+  "files": ["bin", "public", "*.mjs", "fiyatlar.json", "!test.mjs"]
 }

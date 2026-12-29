@@ -12,6 +12,8 @@ import { cevirici, dilBul } from './public/ceviri.js';
 import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
 import { siteBul, yerler, neYapti, gecmisHareket, eylem } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
+import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
+import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
@@ -459,4 +461,53 @@ test('bilgisayar modu: araçların yeri bulunur, komut ve tam adres sızmaz', as
   assert.deepEqual(g.map((x) => x.id), ['1']); assert.ok(!JSON.stringify(g).includes('gizli'));
   fs.appendFileSync(path.join(T, KAYIT, 'eski.jsonl'), satir_('h1', simdi) + '\n');
   const r = (await api('hareket')).j['Ajan Bir']; assert.ok(r.some((x) => x.id === 'h1' && x.yerler[0].ad === 'x.com')); assert.ok(r.some((x) => x.yerler[0].tur === 'dosya'));
+});
+
+// ---------- kullanım ----------
+const cevapSatiri = (id, ek = {}, u = {}, icerik = []) => JSON.stringify({ type: 'assistant', cwd: '/x/Proje', timestamp: '2026-12-01T10:00:00Z', message: { id, model: 'claude-opus-5-6', content: icerik, usage: { input_tokens: 1000, cache_creation_input_tokens: 3000, cache_creation: { ephemeral_1h_input_tokens: 2000 }, cache_read_input_tokens: 10000, output_tokens: 500, ...u } }, ...ek }) + '\n';
+const defter = (ad) => kullanimDefteri({ projeler: path.join(T, ad, 'projeler'), codex: path.join(T, ad, 'codex'), dosya: path.join(T, ad, 'onbellek.json') });
+const ozet_ = (k, ek) => ozetle(k.dosyalar(), { alanAdi: (c) => ({ alan: null, klasor: path.basename(c) }), ...ek });
+const SOHBET = '22222222-2222-4222-8222-222222222222';
+test('kullanım: tekrar eden satır bir kez sayılır, fiyat doğru hesaplanır, alt ajan başlatana yazılır', async () => {
+  y(`ku1/projeler/p/${SOHBET}.jsonl`, JSON.stringify({ type: 'ai-title', aiTitle: 'Deneme' }) + '\n' + cevapSatiri('a', {}, { output_tokens: 1 }) + 'bozuk "usage" satırı\n' + cevapSatiri('a', {}, {}, [{ type: 'tool_use', name: 'Skill', input: { skill: 'kisa' } }]));
+  y(`ku1/projeler/p/${SOHBET}/subagents/agent-1.jsonl`, cevapSatiri('b', { isSidechain: true }));
+  y('ku1/projeler/p/33333333-3333-4333-8333-333333333333.jsonl', cevapSatiri('a'));   // çatallanan sohbet eski cevabı kopyalar
+  const k = defter('ku1'); await k.guncelle(); const o = ozet_(k);
+  const bir = (1000 * 4 + 1000 * 5 + 2000 * 8 + 10000 * .2 + 500 * 20) / 1e6;
+  assert.equal(o.toplam.mesaj, 2); assert.equal(o.toplam.cikti, 1000); assert.ok(Math.abs(o.toplam.maliyet - 2 * bir) < 1e-9);
+  assert.deepEqual(o.sohbetler.map((s) => [s.id, s.baslik, s.mesaj, s.klasor]), [[SOHBET, 'Deneme', 2, 'Proje']]);
+  assert.deepEqual(o.araclar.map((x) => [x.ad, x.n]), [['s:kisa', 1]]);
+});
+test('kullanım: yalnız yeni satırlar okunur, yarım satır bekler, önbellek mesaj metni tutmaz', async () => {
+  const p = `ku2/projeler/p/${SOHBET}.jsonl`, tam = cevapSatiri('c', {}, {}, [{ type: 'text', text: 'gizli metin' }]);
+  y(p, cevapSatiri('a') + tam.slice(0, 80)); const k = defter('ku2'); await k.guncelle(); assert.equal(ozet_(k).toplam.mesaj, 1);
+  fs.appendFileSync(path.join(T, p), tam.slice(80)); await k.guncelle(); assert.equal(ozet_(k).toplam.mesaj, 2);
+  assert.ok(!oku('ku2/onbellek.json').includes('gizli metin'));
+  const yeni = defter('ku2'); await yeni.guncelle(); assert.equal(ozet_(yeni).toplam.mesaj, 2);
+  y(p, cevapSatiri('z')); await k.guncelle(); assert.equal(ozet_(k).toplam.mesaj, 1);   // dosya baştan yazıldı
+});
+test('kullanım: bilinmeyen modelin token\'ı görünür, fiyatı uydurulmaz. Boş kayıt hata vermez', async () => {
+  y('ku3/projeler/p/bos.jsonl', ''); const k = defter('ku3'); await k.guncelle(); let o = ozet_(k);
+  assert.deepEqual([o.toplam.mesaj, o.gunler, o.ilk], [0, [], null]);
+  y('ku3/projeler/p/yeni.jsonl', cevapSatiri('a').replace('claude-opus-5-6', 'constructor')); await k.guncelle(); o = ozet_(k);
+  assert.deepEqual([o.toplam.token, o.toplam.maliyet, o.toplam.fiyatsiz], [14500, 0, 14500]);
+  const say = (n) => ['x', 1, 'claude-haiku-5-5', n, 0, 0, 0, 0, 1, 0, 0]; assert.ok(Math.abs(maliyet(say(1e5)) - .01) < 1e-9); assert.ok(Math.abs(maliyet(say(100001)) - .0500005) < 1e-9);
+});
+test('kullanım: Codex sayımı bir kez alınır, önbellek girdiden ayrılır', async () => {
+  const s = (t) => JSON.stringify({ timestamp: '2026-12-01T10:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { total_tokens: t }, last_token_usage: { input_tokens: 100, cached_input_tokens: 40, output_tokens: 7 } } } }) + '\n';
+  y('ku4/codex/2026/12/rollout.jsonl', JSON.stringify({ type: 'turn_context', payload: { cwd: '/x/P', model: 'gpt-5' } }) + '\n' + s(107) + s(107) + s(214));
+  const k = defter('ku4'); await k.guncelle(); const m = ozet_(k).modeller; assert.deepEqual(m.map((x) => [x.model, x.mesaj, x.girdi, x.okuma, x.cikti]), [['gpt-5', 2, 120, 80, 14]]);
+});
+test('kurulu ile çalışan ayrılır, hook komutundan yalnız program adı kalır', () => {
+  assert.deepEqual(['TOKEN=gizli /a/b/kontrol.sh --anahtar gizli', 'node "/x/plugins/cache/pazar/eklenti/1.0/a.js"', 'Loading caveman mode...', 'TOKEN=gizli', null].map(hookAdi), ['kontrol.sh', 'eklenti', 'Loading caveman mode...', null, null]);
+  const kok = path.join(T, 'ku5/claude/plugins/e'); y('ku5/claude/plugins/installed_plugins.json', JSON.stringify({ plugins: { 'e@p': [{ installPath: kok }], 'bos@p': [{ installPath: path.join(T, 'ku5/yok') }] } }));
+  y('ku5/claude/plugins/e/.claude-plugin/plugin.json', JSON.stringify({ hooks: { Stop: [{ hooks: [{ command: 'node x.js', statusMessage: 'E çalışıyor...' }] }] } })); y('ku5/claude/skills/hic/SKILL.md', '# hic\n');
+  const s = (ad, n) => ({ ad, n, sohbet: 1, son: 9, ilk: 5 });
+  const l = calisanlar({ koklar: [path.join(T, 'ku5/kok')], claude: path.join(T, 'ku5/claude'), claudeJson: path.join(T, 'ku5/yok.json'), hookAdi, sayim: [s('h:E çalışıyor...', 3), s('s:e:yaz', 2), s('m:plugin_e_sunucu', 4), s('m:baska', 1), s('t:Bash', 50)] });
+  assert.deepEqual(l.map((x) => [x.tur, x.ad, x.skill, x.arac, x.hook]), [['eklenti', 'e', 2, 4, 3], ['mcp', 'baska', 0, 1, 0], ['eklenti', 'bos', 0, 0, 0], ['skill', 'hic', 0, 0, 0]]);
+});
+test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
+  const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
+  assert.deepEqual(etki(g, an), { once: { cikti: 900, token: 10000 }, sonra: { cikti: 600, token: 5000 } });
+  g.get('2026-12-01').mesaj = 10; assert.equal(etki(g, an), null);
 });

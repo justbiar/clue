@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, okumaYasagi, desenRegex, sluglastir } from './cekirdek.mjs';
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
-import { araclar } from './araclar.mjs';
+import { araclar, calisanlar } from './araclar.mjs';
+import { kullanimDefteri, ozetle, baslangic, hookAdi, etki, FIYAT_TARIHI } from './kullanim.mjs';
 import { terminaller, TERMINAL_VAR, ptyAc, ptyKapat, duzYazi } from './terminal.mjs';
 import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
-import { modelleriSor, modelGecerli, SEVIYELER } from './modeller.mjs';
+import { modelleriSor, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
 import { cevirici } from './public/ceviri.js';
@@ -840,6 +841,16 @@ const YOLLAR = {
     return terminal.bilgi(terminal.ac({ kok: a && a.id !== GENEL ? a.kok : TARANAN, sutun: g.sutun, satir: g.satir }));
   },
   'GET /api/dal': (q) => { const a = alanBul(q.get('a')); return { dal: a ? dalAdi(a) : null }; },
+  // İlk okuma uzun sürebilir: o sırada ne kadarının bittiği döner, sayfa yeniden sorar
+  'GET /api/kullanim': async (q) => {
+    const is = kullanim_.guncelle().then(() => true), bitti = await Promise.race([is, new Promise((ok) => setTimeout(ok, 700, false))]);
+    if (!bitti) return { bekle: kullanim_.ilerleme.toplam ? Math.min(.99, kullanim_.ilerleme.biten / kullanim_.ilerleme.toplam) : 0 };
+    const aralik = ['7', '30', 'ay', 'hepsi'].includes(q.get('aralik')) ? q.get('aralik') : '30', gun = /^\d{4}-\d\d-\d\d$/.test(q.get('gun') || '') ? q.get('gun') : null;
+    const alanAdi = (cwd) => { const c = duz(cwd).replace(/\/\.claude\/worktrees\/.*$/, ''), a = alanlar.find((x) => x.id !== GENEL && (c === x.kok || c.startsWith(x.kok + '/'))); return { alan: a?.id || null, klasor: a?.ad || path.basename(c) || cevir('noFolder') }; };
+    const { gunluk, ...o } = ozetle(kullanim_.dosyalar(), { bas: baslangic(aralik), gun, alanAdi });
+    return { ...o, fiyatTarihi: FIYAT_TARIHI, araclar: calisanlar({ koklar: alanlar.filter((a) => a.id !== GENEL).map((a) => a.kok), claude: CLAUDE, claudeJson: CLAUDE_JSON, sayim: o.araclar, hookAdi }).map((x) => ({ ...x, etki: x.ilk ? etki(gunluk, x.ilk) : null })) };
+  },
+  'GET /api/limit': async () => (await limitDurumu()) || { okunamadi: true },
   'GET /api/modeller': async () => ({ ...(await modelDurumu()), ses: SES_VAR, bulut: TERMINAL_VAR }),
   // Sesle yazma: basla kayıt başlayınca, bitir yazı hazır olunca döner
   'POST /api/ses-basla': async (q, g) => {
@@ -854,6 +865,12 @@ const YOLLAR = {
   'POST /api/terminal-kapat': (q, g) => ({ var: terminal.kapat(g.id) }),
 };
 const ses = sesler(), sesHata = (is) => is.catch((e) => { throw hata(400, /^errVoice/.test(e.message) ? e.message : 'errVoiceStart'); });
+const kullanim_ = kullanimDefteri({ projeler: PROJELER, codex: process.env.DEFTER_CODEX || path.join(EV, '.codex/sessions'), dosya: path.join(VERI, 'kullanim.json') });
+let limitSoz = null;
+const limitDurumu = async () => {
+  if (!limitSoz || Date.now() - limitSoz.an > 3e4) limitSoz = { an: Date.now(), is: limitSor(claudeBin()) };
+  const r = await limitSoz.is; if (!r) limitSoz = null; return r;
+};
 let modelSoz = null;
 // On dakikada bir yeniden sorulur, cevap gelmezse saklanmaz
 const modelDurumu = async () => {

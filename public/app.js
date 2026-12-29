@@ -7,6 +7,7 @@ import { hareketHaritasi, hareketOlay } from './hareket.js';
 import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
 import { simgeCiz, simgePenceresi } from './simge.js';
+import { kullanimSayfasi } from './kullanim.js';
 import { sohbetListesi, sohbetYenile, sohbetMenu } from './sohbetler.js';
 import { terminalYap } from './terminal.js';
 
@@ -70,6 +71,7 @@ function ciz() {
   if (yer.sayfa === 'dosya') return dosyaSayfasi(yer.p);
   if (yer.sayfa === 'ajan') return ajanSayfasi(yer.a);
   if (yer.sayfa === 'harita') return haritaSayfasi(yer.a);
+  if (yer.sayfa === 'kullanim') return kullanimSayfasi($('#ana'));
   genelSayfasi();
 }
 const suankiAjan = () => { if (yer.sayfa === 'dosya') { const a = dosya(yer.p)?.alan; if (a && a !== 'genel') return a; } else if (yer.a) return yer.a; return null; };
@@ -86,7 +88,7 @@ let terminal = null;
 window.defter = (ne) => { if (ne.startsWith('dil:')) return dilDegis(ne.slice(4)); if (D && KOMUT[ne]) KOMUT[ne](); };
 function cubukCiz() {
   const canli = document.body.classList.contains('canlisayfa'), d = yer.sayfa === 'dosya' && dosya(yer.p);
-  const baslik = d ? d.rel.split('/').at(-1).replace(/\.md$/, '') : yer.sayfa === 'ajan' ? alan(yer.a).ad : yer.sayfa === 'harita' ? cevir('map') : cevir('overview');
+  const baslik = d ? d.rel.split('/').at(-1).replace(/\.md$/, '') : yer.sayfa === 'ajan' ? alan(yer.a).ad : yer.sayfa === 'harita' ? cevir('map') : yer.sayfa === 'kullanim' ? cevir('usage') : cevir('overview');
   const alt = d ? [alan(d.alan).ad, ...d.rel.split('/').slice(0, -1)].join(' / ') : yer.sayfa === 'ajan' ? cevir('whatItSees') : `${cevir('agentCount', { n: ajanlar().length })}, ${cevir('fileCount', { n: D.dosyalar.length })}`;
   document.title = baslik;
   window.webkit?.messageHandlers?.defter?.postMessage({ baslik, alt, dil: DIL, sohbet: !canli });
@@ -121,6 +123,7 @@ function yanCiz() {
   const ustu = h('div.ust',
       sat('ev', cevir('overview'), yer.sayfa === 'genel', () => git({ sayfa: 'genel' })),
       sat('harita', cevir('map'), yer.sayfa === 'harita', KOMUT.harita),
+      sat('grafik', cevir('usage'), yer.sayfa === 'kullanim', () => git({ sayfa: 'kullanim' })),
     h('div.sekme.yansekme', [['dosya', cevir('files')], ['sohbet', cevir('chats')]].map(([v, t]) => h('button', { 'aria-pressed': String(yanTur === v), onclick: () => turSec(v) }, t))));
   if (yanTur === 'sohbet') { doldur(yan, ustu, sohbetListesi(ctx)); yan.scrollTop = kay; return; }
   doldur(yan, ustu,

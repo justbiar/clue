@@ -41,7 +41,9 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | `araclar.mjs` | skills, hooks and MCP servers of an agent, read-only |
 | `terminal.mjs` | the built-in terminal: a real shell through the system `script` command (macOS and Linux) |
 | `ses.mjs` | voice input: opens Claude Code's own `/voice` in a hidden terminal and returns the text |
-| `modeller.mjs` | asks Claude Code for its models, versions and effort levels |
+| `modeller.mjs` | asks Claude Code for its models, versions, effort levels and plan limits |
+| `kullanim.mjs`, `public/kullanim.js` | Usage page: tokens, estimated cost, which skills and tools really ran. Reads chat records, never writes to them |
+| `fiyatlar.json` | API list prices and the day they were checked. Add new models here |
 | `public/app.js` | pages, commands, dialogs |
 | `public/canli.js` | live map |
 | `hareket.mjs`, `public/hareket.js` | Computer mode of the map: which site, app or tool Claude is using |

@@ -62,6 +62,14 @@ Işıklar `~/.claude/projects` altındaki sohbet kayıtlarından gelir, yani uyg
 
 Eski sürümler `~/Library/Application Support/Clue/gecmis` içindedir, dosya başına en çok 100. Yalnız uygulama açıkken olan değişiklikler tutulur.
 
+## Kullanım
+
+5 saatlik ve haftalık limitin ne kadarının gittiğini, gün gün kaç token harcadığını ve bunu hangi modelin, ajanın ve sohbetin yediğini gösterir. Aynı işin API liste fiyatıyla ne tutacağını da yazar. Bu bir tahmindir, abonelikte bu parayı ödemezsin.
+
+**Claude bunu gerçekten kullandı mı?** bölümü çalışan skill, eklenti, MCP sunucusu ve hook'ları, kaç kez çalıştıklarını ve kurulu olup hiç çalışmayanları listeler. İlk çalıştığı günden önceki ve sonraki 14 günde cevap başına token'ı da karşılaştırır. Bu bir ipucudur, kanıt değildir.
+
+Her şey bu bilgisayarda, Claude Code ve Codex'in tuttuğu kayıtlardan sayılır. Codex token'ları fiyatsız gösterilir.
+
 ## Devret
 
 Haritada her ajan bir kazandır, son sohbetin bağlamı arttıkça dolar. Kazanı sağdaki Gemini veya ChatGPT'ye sürükle: iş, sohbet ve baştan bilinen dosyalarla birlikte orada sürer. **Gidecek metni gör** ile gönderilecek her şeyi önceden okursun. İstemediğin dosyayı veya sohbetin tamamını çıkarabilirsin. Öteki araç aynı klasörde çalışır, çıkardığın dosyayı yine de açabilir. Otomatik devirde önizleme yoktur.
