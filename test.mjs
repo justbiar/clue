@@ -13,6 +13,7 @@ import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
 import { siteBul, yerler, neYapti, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
 import { arkaplanDefteri } from './arkaplan.mjs';
+import { kurallaraBol, kuralListesi, tekrarlar, altKapsam, cevapCoz, soru } from './kurallar.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
@@ -612,4 +613,51 @@ test('bilgisayar modu: önceden açık sekmenin sitesi sekme listesinden öğren
   const z = new Date().toISOString(), cag = (id, name, input) => ({ type: 'tool_use', id, name: T_ + name, input });
   const g = gecmisHareket([{ type: 'assistant', timestamp: z, message: { content: [cag('l', 'tabs_context_mcp', {}), cag('o', 'get_page_text', { tabId: 7 })] } }, { type: 'user', timestamp: z, message: { content: [{ type: 'tool_result', tool_use_id: 'l', content: '{"availableTabs":[{"tabId":7,"title":"a","url":"https://chatgpt.com/c/1"}]}' }] } }].map((x) => JSON.stringify(x)).join('\n'));
   assert.deepEqual(g.map((x) => [x.id, x.yerler[0].ad]), [['o', 'chatgpt.com']]);
+});
+test('kural kontrolü: dosya kurallara doğru satırlarla bölünür, kod ve başlık kural sayılmaz', () => {
+  const l = kurallaraBol('---\nname: x\n---\n# Başlık\n\nİlk paragraf\ndevamı.\n\n- bir `kod`\n  devam\n- [ ] iki madde\n```sh\n- kod içi\n```\n<!-- gizli\nnot -->\n| Ad | İş |\n|---|---|\n| a1 | bbb |\n@kurallar/dil.md\n> alıntı\n1. üç madde\n');
+  assert.deepEqual(l.map((k) => [k.satir, k.metin]), [[6, 'İlk paragraf devamı.'], [9, 'bir `kod` devam'], [11, 'iki madde'], [19, '| a1 | bbb |'], [22, 'üç madde']]); assert.equal(l[0].baslik, 'Başlık');
+  assert.deepEqual(kurallaraBol('Bir kural\r\n\r\n- iki kural\r\n').map((k) => [k.satir, k.metin]), [[1, 'Bir kural'], [3, 'iki kural']]);
+});
+test('kural kontrolü: tekrar yalnız birlikte okunan dosyalarda aranır, tek kelimelik fark tekrar değildir', () => {
+  const d = (yol, metin, kapsam) => ({ yol, metin, mtime: 1, kapsam }), bul = (...l) => tekrarlar(kuralListesi(l)).map((b) => b.yerler.map((y) => y.yol + ':' + y.satir));
+  const K = '- Always use **pnpm** here.\n';
+  assert.deepEqual(bul(d('/a/CLAUDE.md', K), d('/a/x/CLAUDE.md', '\nalways use pnpm here\n', '/a/x')), [['/a/CLAUDE.md:1', '/a/x/CLAUDE.md:2']]);
+  assert.deepEqual(bul(d('/a/x/CLAUDE.md', K, '/a/x'), d('/a/y/CLAUDE.md', K, '/a/y')), []);
+  assert.deepEqual(bul(d('/a/CLAUDE.md', K + '- Never use pnpm here.\n- Kısa yaz\n- Kısa yaz\n')), []);
+  assert.equal(altKapsam('/a/x/CLAUDE.md', '/a', () => false), '/a/x'); assert.equal(altKapsam('/a/CLAUDE.md', '/a', () => false), null); assert.equal(altKapsam('/a/x/README.md', '/a', () => false), null);
+  assert.equal(altKapsam('/a/x/AGENTS.md', '/a', () => false), '/a/x'); assert.equal(altKapsam('/a/x/AGENTS.md', '/a', (p) => p === '/a/x/CLAUDE.md'), null);
+});
+test('kural kontrolü: Claude\'un cevabından yalnız gerçek ve birlikte okunan çiftler alınır', () => {
+  const l = kuralListesi([{ yol: '/a/CLAUDE.md', metin: 'Use pnpm.\n\nUse tabs.', mtime: 1 }, { yol: '/a/x/CLAUDE.md', metin: 'Use npm.', mtime: 1, kapsam: '/a/x' }, { yol: '/a/y/CLAUDE.md', metin: 'Use yarn.', mtime: 1, kapsam: '/a/y' }]);
+  const c = (...conflicts) => cevapCoz({ conflicts }, l), x = (a, b) => ({ a, b, why: 'n' });
+  assert.equal(c(x(1, 3), x(3, 1), x(1, 1), x(1, 9), x(0, 1), x(3, 4), x('1', 3)).length, 1);
+  assert.equal(cevapCoz('İşte:\n```json\n{"conflicts":[{"a":1,"b":4,"why":"iki\\nsatır"}]}\n```', l)[0].neden, 'iki satır');
+  for (const b of ['yok', null, {}, '{"a":1}']) assert.equal(cevapCoz(b, l), null);
+  assert.ok(!soru(l, '/a', 'en').includes('/a/')); assert.equal(soru([{ ...l[0], metin: 'x'.repeat(3e5) }], '/a', 'en'), null);
+});
+test('kural kontrolü: çelişkiyi Claude bulur, "bilerek böyle" kural değişince düşer', async () => {
+  const KOK = y('kok/Kurallı/CLAUDE.md', '# Kurallar\n\n- Always use pnpm in this repo.\n- Write tests for every change.\n'), ALT = y('kok/Kurallı/paket/CLAUDE.md', '- Use npm for this package.\n- Write tests for every change.\n');
+  const al = async () => (await api('kurallar?a=' + encodeURIComponent('Kurallı'))).j, tur = (r, t) => r.bulgular.filter((b) => b.tur === t), sor = () => api('kural-celiski', { alan: 'Kurallı' });
+  const bekle = async (f) => { for (let i = 0; i < 100; i++) { const r = await al().catch(() => null); if (r?.bulgular && f(r)) return r; await new Promise((ok) => setTimeout(ok, 100)); } assert.fail('durum gelmedi'); };
+  let r = await bekle((r) => r.dosya >= 2 && tur(r, 'tekrar').length === 1);
+  assert.deepEqual(tur(r, 'tekrar')[0].yerler.map((x) => [x.yol, x.satir]), [[KOK, 4], [ALT, 2]]); assert.equal(r.kontrol, null);
+  claudeYaz(`let g='';process.stdin.on('data',(d)=>g+=d).on('end',()=>{fs.writeFileSync(T+'/kural.arg',JSON.stringify({arg,g}));
+    const no=(s)=>Number(new RegExp('^(\\\\d+)\\\\. .*'+s,'m').exec(g)[1]);console.log(JSON.stringify({type:'result',is_error:false,structured_output:{conflicts:[{a:no('pnpm'),b:no('npm for'),why:'pnpm and npm'}]}}))});`);
+  let s = await sor(); assert.equal(s.kod, 200, JSON.stringify(s.j)); r = s.j;
+  const { arg, g } = JSON.parse(oku('kural.arg')); assert.equal(arg[arg.indexOf('--tools') + 1], ''); for (const x of ['--safe-mode', '--no-session-persistence', '--strict-mcp-config']) assert.ok(arg.includes(x)); assert.ok(!g.includes(T) && g.includes('File: paket/CLAUDE.md (only with paket/)'));
+  const c = tur(r, 'celiski')[0]; assert.deepEqual([c.neden, c.bilerek, c.yerler.map((x) => x.satir)], ['pnpm and npm', false, [3, 1]]); assert.equal(r.kontrol.eski, false);
+  assert.ok(!oku('veri/kurallar.json').includes('Always use'));   // kural metni saklanmaz
+  assert.equal(tur((await api('kural-bilerek', { alan: 'Kurallı', iz: c.iz, bilerek: true })).j, 'celiski')[0].bilerek, true);
+  assert.equal((await api('kural-bilerek', { alan: 'Kurallı', iz: 'yok', bilerek: true })).kod, 404);
+  // Satır kayması işareti bozmaz, kuralın değişmesi bozar
+  fs.writeFileSync(ALT, '# Paket\n\n- Use npm for this package.\n'); r = await bekle((r) => !tur(r, 'tekrar').length); assert.deepEqual([tur(r, 'celiski')[0].bilerek, tur(r, 'celiski')[0].yerler[1].satir, r.kontrol.eski], [true, 3, true]);
+  fs.writeFileSync(ALT, '- Use npm for this package only.\n'); r = await bekle((r) => !tur(r, 'celiski').length);
+  r = (await sor()).j; assert.equal(tur(r, 'celiski')[0].bilerek, false);
+  claudeYaz(`console.log(JSON.stringify({type:'result',is_error:false,result:'sorry'}))`); s = await sor(); assert.equal(s.kod, 500); assert.match(s.j.hata, /could not be read/);
+  assert.equal(tur(await al(), 'celiski').length, 1);   // başarısız kontrol öncekini silmez
+  claudeYaz(`setInterval(()=>{},1e3)`); const is = sor(); await bekle((r) => r.kosuyor); assert.equal((await sor()).kod, 409);
+  await api('kural-dur', { alan: 'Kurallı' }); assert.equal((await is).j.hata, 'Stopped.'); assert.equal((await al()).kosuyor, false);
+  for (const a of ['genel', 'yok']) assert.equal((await api('kurallar?a=' + a)).kod, 400);
+  fs.rmSync(path.join(T, 'kok/Kurallı'), { recursive: true });
 });

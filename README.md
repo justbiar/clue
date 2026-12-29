@@ -106,6 +106,7 @@ Your Claude chats and Code sessions in one list. Search, archive, move a session
 
 - Load one rule in several agents. Edit the original and every copy follows
 - Ask Claude about your rules in a read-only chat, or let it edit them
+- Check my rules: see rules written twice, and let Claude look for two rules that contradict each other, with file and line. It can miss some
 - Pick the exact model and effort level, attach files, or speak instead of typing
 - Let Claude work in the agent's folder, on a new Git branch in a separate copy, or in the cloud. Voice and cloud work on macOS and Linux
 - See the commands Claude runs in the background: what is still running, what failed, and the output

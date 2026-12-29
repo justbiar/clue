@@ -10,6 +10,7 @@ import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
 import { simgeCiz, simgePenceresi } from './simge.js';
 import { kullanimSayfasi } from './kullanim.js';
+import { kurallarSayfasi } from './kurallar.js';
 import { arkaplanSayfasi } from './arkaplan.js';
 import { sohbetListesi, sohbetYenile, sohbetMenu } from './sohbetler.js';
 import { terminalYap } from './terminal.js';
@@ -58,10 +59,10 @@ function git(y, ekle = true) {
   ciz();
   const ana = $('#ana'); ana.scrollTop = 0; ana.classList.remove('gir'); void ana.offsetWidth; if (document.visibilityState === 'visible') { ana.classList.add('gir'); setTimeout(() => ana.classList.remove('gir'), 300); } // zamanlayıcı kaldırır: arka plandaki pencerede sayfa görünmez kalmasın
 }
-const ac = (p) => (dosya(p) ? git({ sayfa: 'dosya', p }) : tost(cevir('fileGone')));
+const ac = (p, satir) => (dosya(p) ? git({ sayfa: 'dosya', p, ...(Number.isInteger(satir) ? { satir } : {}) }) : tost(cevir('fileGone')));
 function adrestenOku() {
   const y = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-  if (!y.sayfa || (y.sayfa === 'dosya' && !dosya(y.p)) || (y.a && !alan(y.a))) return { sayfa: 'genel' };
+  if (!y.sayfa || (y.sayfa === 'dosya' && !dosya(y.p)) || (y.a && !alan(y.a)) || (y.sayfa === 'kurallar' && (!y.a || y.a === 'genel'))) return { sayfa: 'genel' };
   return y;
 }
 window.addEventListener('popstate', () => { yer = adrestenOku(); ciz(); });
@@ -74,6 +75,7 @@ function ciz() {
   if (yer.sayfa === 'dosya') return dosyaSayfasi(yer.p);
   if (yer.sayfa === 'ajan') return ajanSayfasi(yer.a);
   if (yer.sayfa === 'harita') return haritaSayfasi(yer.a);
+  if (yer.sayfa === 'kurallar') return kurallarSayfasi($('#ana'), alan(yer.a), { ac, dosya, rozet, git, yolAdi: (d) => (d.alan === yer.a ? '' : alan(d.alan).ad + ' / ') + kisaAd(d) });
   if (yer.sayfa === 'kullanim') return kullanimSayfasi($('#ana'), pencere);
   if (yer.sayfa === 'arkaplan') return arkaplanSayfasi($('#ana'));
   genelSayfasi();
@@ -92,8 +94,8 @@ let terminal = null;
 window.defter = (ne) => { if (ne.startsWith('dil:')) return dilDegis(ne.slice(4)); if (D && KOMUT[ne]) KOMUT[ne](); };
 function cubukCiz() {
   const canli = document.body.classList.contains('canlisayfa'), d = yer.sayfa === 'dosya' && dosya(yer.p);
-  const baslik = d ? d.rel.split('/').at(-1).replace(/\.md$/, '') : yer.sayfa === 'ajan' ? alan(yer.a).ad : yer.sayfa === 'harita' ? cevir('map') : yer.sayfa === 'kullanim' ? cevir('usage') : yer.sayfa === 'arkaplan' ? cevir('background') : cevir('overview');
-  const alt = d ? [alan(d.alan).ad, ...d.rel.split('/').slice(0, -1)].join(' / ') : yer.sayfa === 'ajan' ? cevir('whatItSees') : `${cevir('agentCount', { n: ajanlar().length })}, ${cevir('fileCount', { n: D.dosyalar.length })}`;
+  const baslik = d ? d.rel.split('/').at(-1).replace(/\.md$/, '') : ['ajan', 'kurallar'].includes(yer.sayfa) ? alan(yer.a).ad : yer.sayfa === 'harita' ? cevir('map') : yer.sayfa === 'kullanim' ? cevir('usage') : yer.sayfa === 'arkaplan' ? cevir('background') : cevir('overview');
+  const alt = d ? [alan(d.alan).ad, ...d.rel.split('/').slice(0, -1)].join(' / ') : yer.sayfa === 'ajan' ? cevir('whatItSees') : yer.sayfa === 'kurallar' ? cevir('rcCheck') : `${cevir('agentCount', { n: ajanlar().length })}, ${cevir('fileCount', { n: D.dosyalar.length })}`;
   document.title = baslik;
   window.webkit?.messageHandlers?.defter?.postMessage({ baslik, alt, dil: DIL, tema: window.tema.secili, sohbet: !canli });
   const b = (ne, ik, t, ek) => h('button' + (ne === 'yeni' ? '.itici' : ''), { title: t, 'aria-label': t, onclick: KOMUT[ne], ...ek }, ikon(ik));
@@ -273,7 +275,7 @@ function ajanSayfasi(id) {
   doldur($('#ana'), h('div.sayfa.genis',
     h('div.ajanbas', simgeDugme(a.kok, a.ad, rozet(id, '.buyuk')), h('div', h('h1.bas', cevir('whatAgentSees', { agent: a.ad })),
       h('p.alt', cevir('agentIntro')))),
-    h('div.cubuk', h('button.dugme', { onclick: () => git({ sayfa: 'harita', a: id }) }, ikon('harita'), cevir('showOnMap')), h('button.dugme', { onclick: () => { sohbetAc(); panel.sec(id); panel.odak(); } }, ikon('sohbet'), cevir('talkToAgent'))),
+    h('div.cubuk', h('button.dugme', { onclick: () => git({ sayfa: 'harita', a: id }) }, ikon('harita'), cevir('showOnMap')), h('button.dugme', { onclick: () => git({ sayfa: 'kurallar', a: id }) }, ikon('kalkan'), cevir('rcCheck')), h('button.dugme', { onclick: () => { sohbetAc(); panel.sec(id); panel.odak(); } }, ikon('sohbet'), cevir('talkToAgent'))),
     h('div.sutunlar',
       sutun('bastan', 'bastan', cevir('alwaysTitle'), cevir('alwaysText', { files: cevir('fileCount', { n: grup.bastan.length }), lines: cevir('lineCount', { n: satirT }), tokens: cevir('tokenCount', { n: tokenT, count: sayi(tokenT) }) }), h('div.sirabas', h('span', sirali ? cevir('readingOrder') : cevir('noOrder')), sirali && h('button.dugme', { onclick: dene(() => siraVer(id, [], cevir('orderRemoved'))) }, cevir('removeOrder'))), sira.map((p, i) => kart(dosya(p), i))),
       sutun('yol', 'gerekince', cevir('onDemandTitle'), cevir('onDemandText'), listele(grup.gerekince, true),
@@ -360,6 +362,7 @@ async function dosyaSayfasi(p, zorla) {
     !d.hafiza && h('button.dugme', { onclick: () => dosyaIslem(p) }, ikon('tasi'), cevir('moveOrDelete'))].filter(Boolean));
   doldur($('#ana'), govde);
   bu.ustCiz(); goster(); altCiz();
+  if (yer.satir && !zorla) bu.ed.satiraGit(Number(yer.satir));
 }
 function altCiz() {
   const k = $('#dosyaAlt'); if (!k || !acik) return;
@@ -452,7 +455,7 @@ const gecmis = dene(async (p) => {
 
 // ---------- Claude sohbeti ----------
 const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, taslak: () => panel?.taslak(), basla: (g) => { sohbetAc(true); panel.devret(g); } }), motorVer, sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
-  bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile() };
+  bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile(), kurallar: (a) => git({ sayfa: 'kurallar', a }) };
 let panel = null;
 function sohbetAc(v = true) { $('#sohbet').classList.toggle('kapali', !v); yerel('sohbet', v); }
 function sohbetKur() { document.body.classList.toggle('yansiz', !!yerel('yansiz')); panel = sohbetYap($('#sohbet'), ctx, { kapat: () => sohbetAc(false) }); sohbetAc(yerel('sohbet') !== false); }

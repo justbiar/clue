@@ -115,7 +115,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     oninput: (e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 2 + 'px'; } });
   const ad = h('h2', motorIkon('claude'), sabit ? ctx.alan(sabit).ad : 'Claude');
   kap.classList.add('sohbet');
-  doldur(kap, h('header', ad, !sabit && ajanSec, h('button.ikd.itici', { title: cevir('newChat'), 'aria-label': cevir('newChat'), onclick: () => { if (S.calisiyor) dur(); S.oturum = null; S.catalla = false; baslik = ''; S.dalKopya = null; S.ekler.clear(); claudeOl(); S.disarida = ''; bos(); ust(); } }, ikon('yeni')), devirD, h('button.ikd', { title: cevir('close'), 'aria-label': cevir('closeChat'), onclick: kapat }, ikon('carpi'))),
+  doldur(kap, h('header', ad, !sabit && ajanSec, h('button.ikd.itici', { title: cevir('newChat'), 'aria-label': cevir('newChat'), onclick: () => { if (S.calisiyor) dur(); S.oturum = null; S.catalla = false; baslik = ''; S.dalKopya = null; S.ekler.clear(); claudeOl(); S.disarida = ''; bos(); ust(); } }, ikon('yeni')), devirD, sabit && h('button.ikd', { title: cevir('rcCheck'), 'aria-label': cevir('rcCheck'), onclick: () => ctx.kurallar(sabit) }, ikon('kalkan')), h('button.ikd', { title: cevir('close'), 'aria-label': cevir('closeChat'), onclick: kapat }, ikon('carpi'))),
     akis, h('div.kutu', motorSat, dosyaSat, yazi, sesSat, h('div.alt_', ekleD, h('i.bosl'), modelD, sesD, gonderD)), h('div.nerede', yerD, modD, dalYazi));
 
   function bos() {

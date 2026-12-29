@@ -128,6 +128,11 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
   return {
     bloklu: !!B,
     goster(ham) { if (B) { metin = topla(); B = bol(metin); } ham || !B ? hamCiz() : ciz(); },
+    // Verilen satırın bulunduğu paragrafı gösterir
+    satiraGit(satir) {
+      let n = 1; const i = B ? B.findIndex((b) => (n += b.raw.split('\n').length - 1) > satir) : -1, e = kap.children[i < 0 && B ? B.length - 1 : i];
+      if (e && !acikKutu) { e.scrollIntoView({ block: 'center' }); e.classList.add('bulundu'); setTimeout(() => e.classList.remove('bulundu'), 2500); }
+    },
     yazilyor: () => !!acikKutu && document.activeElement === acikKutu,
   };
 }

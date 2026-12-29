@@ -20,6 +20,7 @@ import { modelleriSor, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs'
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
 import { kimCalisiyor } from './calisan.mjs';
+import { kuralListesi, tekrarlar, celiskiler, altKapsam, kuralIzi, soru, cevapCoz, SEMA, YONERGE } from './kurallar.mjs';
 import { cevirici } from './public/ceviri.js';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
@@ -588,6 +589,51 @@ async function baskaKos({ a, motor, mesaj, mod, oturum, yolla, is, son, sira = 0
   }, x.ad === 'gemini' && { NO_BROWSER: 'true' });   // giriş için tarayıcı onayı bekleyip takılmasın
 }
 
+// ---------- kural kontrolü ----------
+// Çelişkiler ve "bilerek böyle" işaretleri Clue'nun kendi klasöründe durur. Kural metni saklanmaz, yalnız özeti saklanır.
+const KURAL_DOSYASI = path.join(VERI, 'kurallar.json');
+const kuralKaydi = { kontrol: {}, bilerek: [], ...(() => { try { return JSON.parse(oku(KURAL_DOSYASI)); } catch { return {}; } })() };
+const kuralYaz = () => { fs.writeFileSync(KURAL_DOSYASI + '.yeni', JSON.stringify(kuralKaydi)); fs.renameSync(KURAL_DOSYASI + '.yeni', KURAL_DOSYASI); };
+const kuralKosan = new Map();   // ajan klasörü -> { id }
+const ajanSart = (id) => { const a = alanBul(id); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound'); return a; };
+// Birlikte okunanlar: oturum açılınca yüklenenler, alt klasörlerin CLAUDE.md dosyaları ve yalnız bazı dosyalarda geçerli kurallar
+function ajanKurallari(a) {
+  const { haricMi } = ayarlar(a), var_ = (p) => dosyalar.has(p) && !haricMi(p), bastan = new Set(bastanlar(a)), l = [...bastan].map((p) => dosyalar.get(p));
+  for (const [p, s] of Object.entries(ajan(a))) {
+    const d = dosyalar.get(p); if (bastan.has(p) || s.d === 'gizli' || haricMi(p) || d.hafiza) continue;
+    const kapsam = d.alan === a.id ? altKapsam(p, a.kok, var_) : null, kural = d.rel.startsWith(d.alan === GENEL ? 'rules/' : '.claude/rules/') && kosullu(d);
+    if (kapsam || kural) l.push({ ...d, kapsam: kapsam || '?' + p });
+  }
+  return { dosya: l.length, kurallar: kuralListesi(l) };
+}
+function kuralDurumu(a) {
+  const { dosya, kurallar } = ajanKurallari(a), k = kuralKaydi.kontrol[a.kok], metin = soru(kurallar, a.kok, dil()), bilerek = new Set(kuralKaydi.bilerek);
+  const disa = (b) => ({ ...b, bilerek: bilerek.has(b.iz), yerler: b.yerler.map(({ yol, satir, metin, mtime }) => ({ yol, satir, metin, mtime })) });
+  return { dosya, kural: kurallar.length, token: metin === null ? null : tokenTahmini(YONERGE + metin), bulgular: [...celiskiler(k?.celiskiler, kurallar), ...tekrarlar(kurallar)].map(disa),
+    kontrol: k ? { an: k.an, eski: k.iz !== kuralIzi(kurallar) } : null, kosuyor: kuralKosan.has(a.kok) };
+}
+// Claude'a yalnız kuralların metni gider. Araç, hook ve proje ayarı yüklenmez, sohbet kaydı bırakılmaz.
+function celiskiAra(a) {
+  if (kuralKosan.has(a.kok)) throw hata(409, 'errRulesRunning');
+  const { kurallar } = ajanKurallari(a), metin = soru(kurallar, a.kok, dil());
+  if (kurallar.length < 2) throw hata(400, 'errRulesNone');
+  if (metin === null) throw hata(400, 'errRulesTooLong');
+  const is = { surec: null, durdu: false }, id = crypto.randomUUID(); let r = null;
+  kuralKosan.set(a.kok, id); sohbetler.set(id, { kill: () => { is.durdu = true; is.surec?.kill(); } });
+  const arg = ['-p', '--output-format', 'stream-json', '--verbose', '--safe-mode', '--tools', '', '--strict-mcp-config', '--permission-mode', 'manual', '--no-session-persistence', '--system-prompt', YONERGE, '--json-schema', JSON.stringify(SEMA)];
+  return new Promise((ok, no) => surecKos(is, claudeBin(), arg, { kok: VERI }, metin, (o) => {
+    if (o.type === 'rate_limit_event') sinirYaz(sinirOku(o.rate_limit_info));
+    else if (o.type === 'result') r = o;
+  }, (kod, err) => {
+    if (is.durdu) return no(hata(499, 'stopped'));
+    if (kod === -1) return no(hata(500, 'errClaudeStart', null, { reason: err }));
+    if (!r) return no(hata(500, 'errClaudeExit', null, { code: kod, detail: err }));
+    if (r.is_error) return no(Object.assign(new Error(String(r.result || r.subtype)), { kod: 500 }));
+    const l = cevapCoz(r.structured_output ?? r.result, kurallar); if (!l) return no(hata(500, 'errRulesAnswer'));
+    kuralKaydi.kontrol[a.kok] = { an: Date.now(), iz: kuralIzi(kurallar), celiskiler: l }; kuralYaz(); ok();
+  })).finally(() => { kuralKosan.delete(a.kok); sohbetler.delete(id); });
+}
+
 // ---------- canlı izleme ----------
 const dinleyenler = new Set();
 const bildir = (o) => { for (const r of dinleyenler) r.write(`data: ${JSON.stringify(o)}\n\n`); };
@@ -751,6 +797,13 @@ const govde = (req) => new Promise((ok, no) => {
 const YOLLAR = {
   'GET /api/durum': () => durum(),
   'GET /api/araclar': (q) => { const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound'); return araclar({ kok: a.kok, claude: CLAUDE, claudeJson: CLAUDE_JSON }); },
+  'GET /api/kurallar': (q) => kuralDurumu(ajanSart(q.get('a'))),
+  'POST /api/kural-celiski': async (q, g) => { const a = ajanSart(g.alan); await celiskiAra(a); return kuralDurumu(a); },
+  'POST /api/kural-dur': (q, g) => { sohbetler.get(kuralKosan.get(ajanSart(g.alan).kok))?.kill(); return {}; },
+  'POST /api/kural-bilerek': (q, g) => {
+    const a = ajanSart(g.alan); if (!kuralDurumu(a).bulgular.some((b) => b.iz === g.iz)) throw hata(404, 'errRulesChanged');
+    kuralKaydi.bilerek = [...kuralKaydi.bilerek.filter((x) => x !== g.iz), ...(g.bilerek ? [g.iz] : [])].slice(-2000); kuralYaz(); return kuralDurumu(a);
+  },
   'GET /api/dosya': (q) => { const d = dosyaSart(q.get('p')); return { metin: d.metin, ozet: ozet(d.metin) }; },
   'POST /api/dosya': (q, g) => {
     const d = dosyaSart(g.p);
