@@ -58,6 +58,10 @@ The map follows your open Claude Code sessions. When an agent reads or writes a 
 
 Switch the map to **Computer** to see where Claude is right now: files, Terminal and apps on one side, websites like X, YouTube or GitHub on the other. The place it is using lights up. Click a place to see its last actions. It covers the last 24 hours of your Claude Code sessions. You see site names, file names, search words and Claude's own short notes, never full addresses or commands.
 
+Prefer a different look? **Map style** turns the map into a meadow with little bots, or a pixel art camp with couriers. They walk to the file, read it and carry a page back. You can [add your own style](CONTRIBUTING.md#add-a-map-style).
+
+<img src="docs/map-styles.webp" width="100%" alt="Two map styles side by side: cute bots around a smiling pot, and pixel art couriers around a field kitchen">
+
 ### Hand off when Claude hits its limit
 
 On the map every agent is a cauldron that fills up with the context of its latest chat. Drag it onto **Gemini** or **ChatGPT** and the work goes on there, with the chat so far and the files Claude always loads. Open **See the exact text** to read everything that will be sent. You can leave out files, or the whole chat.

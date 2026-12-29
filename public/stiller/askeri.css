@@ -1,0 +1,26 @@
+/* Askeri: piksel kamp. Her kural [data-stil=askeri] ile başlar, başka stile karışmaz. */
+[data-stil=askeri]{--zemin:#d5cda4;--kagit:#f3ecd0;--murekkep:#22281a;--silik:#5b5c40;--ikinci:#474a33;--ip:#a8620c;--isik:#e0641c;--vurgu-ince:#f2d888;--cizgi:rgba(34,40,26,.2);--kenar:#22281a}
+:where([data-tema=dark]) [data-stil=askeri]{--zemin:#23291c;--kagit:#39422c;--murekkep:#eef0d8;--silik:#b3b792;--ikinci:#cdd0ad;--ip:#e0a83c;--isik:#ff8a3c;--vurgu-ince:#5a4a1e;--cizgi:rgba(238,240,216,.18);--kenar:#0f120b}
+[data-stil=askeri] .canli,[data-stil=askeri] .tuval:not(.canlit),.stilornek[data-stil=askeri]{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='288' height='288' viewBox='0 0 48 48' shape-rendering='crispEdges'%3E%3Cpath fill='%23c6bf8f' d='M4 6h9v2h3v5h-4v2H6v-3H3V8h1zM28 20h11v2h2v6h-5v2h-9v-4h-2v-4h3zM8 34h8v2h2v4H9v-2H6v-3h2z'/%3E%3Cpath fill='%23bcb887' d='M30 4h7v3h3v3h-8V8h-2zM14 22h6v3h2v2h-9v-3h1zM34 38h9v3h-3v2h-7v-3h1z'/%3E%3Cpath fill='%23e0d9b4' d='M22 12h1v1h-1zM44 14h1v1h-1zM4 26h1v1H4zM25 42h1v1h-1z'/%3E%3C/svg%3E") 0 0/288px 288px,#d5cda4;image-rendering:pixelated}
+:where([data-tema=dark]) [data-stil=askeri] :is(.canli,.tuval:not(.canlit)),:where([data-tema=dark]) .stilornek[data-stil=askeri]{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='288' height='288' viewBox='0 0 48 48' shape-rendering='crispEdges'%3E%3Cpath fill='%232b3322' d='M4 6h9v2h3v5h-4v2H6v-3H3V8h1zM28 20h11v2h2v6h-5v2h-9v-4h-2v-4h3zM8 34h8v2h2v4H9v-2H6v-3h2z'/%3E%3Cpath fill='%231d2217' d='M30 4h7v3h3v3h-8V8h-2zM14 22h6v3h2v2h-9v-3h1zM34 38h9v3h-3v2h-7v-3h1z'/%3E%3C/svg%3E") 0 0/288px 288px,#23291c}
+[data-stil=askeri] .ip{stroke:#8f7d4c;stroke-width:4;opacity:.55;stroke-dasharray:9 7;stroke-linecap:butt}
+[data-stil=askeri] .ip.bastan{stroke:var(--ip);stroke-width:6;opacity:.75;stroke-dasharray:12 6}
+[data-stil=askeri] .ip.yanik{stroke:var(--isik);opacity:1;filter:none}[data-stil=askeri] .ip.yaziyor{stroke:var(--claude)}
+[data-stil=askeri] :is(.dg,.yer,.yer>button){border-radius:0}
+[data-stil=askeri] :is(.dg,.yer){--c:var(--kenar);box-shadow:0 -3px 0 var(--c),0 3px 0 var(--c),-3px 0 0 var(--c),3px 0 0 var(--c),inset 0 -3px 0 var(--cizgi)}
+[data-stil=askeri] .dg.bastan{--c:var(--ip)}[data-stil=askeri] :is(.dg:hover,.dg.hedef){--c:var(--claude)}[data-stil=askeri] :is(.dg,.yer).yanik{--c:var(--isik)}
+[data-stil=askeri] :is(.dg .t,.hub b,.huby,.yer b){font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:-.02em}[data-stil=askeri] .dg .t{font-size:12.500px;font-weight:600}
+[data-stil=askeri] :is(.hub b,.huby,.dg .sy){border-radius:0}[data-stil=askeri] .hub b{background:#22281a;color:#eef0d8;padding:1px 8px}
+[data-stil=askeri] .kazan .yuzde{font:700 14px ui-monospace,Menlo,Consolas,monospace;fill:#22281a;stroke:#e9e3c4}
+[data-stil=askeri] .amblem{left:89%;top:11%;width:28%;height:22%;border-radius:0;background:#f3ecd0;box-shadow:0 0 0 2.500px #22281a}
+[data-stil=askeri] .uyuyor .ust{transform:translateY(1px)}
+@media (prefers-reduced-motion:no-preference){
+  [data-stil=askeri] .yuruyor .k1,[data-stil=askeri] .hub.calisiyor .ates .k1{animation:askkare1 .36s steps(1) infinite}[data-stil=askeri] .yuruyor .k2,[data-stil=askeri] .hub.calisiyor .ates .k2{animation:askkare2 .36s steps(1) infinite}
+  [data-stil=askeri] .yuruyor .ust{animation:askzipla .36s steps(1) infinite}
+  [data-stil=askeri] .bekliyor .ust{animation:askzipla 1.800s steps(1) infinite;animation-delay:var(--g,0s)}
+  [data-stil=askeri] .uyuyor .uyku{animation:askuyku 2.400s steps(4) infinite;animation-delay:var(--g,0s)}
+  [data-stil=askeri] .oku .kagit{animation:askoku 1s steps(1) infinite}[data-stil=askeri] :is(.yaz,.sil) .kagit{animation:askoku .3s steps(1) infinite}
+}
+@keyframes askkare1{0%{visibility:visible}50%,100%{visibility:hidden}}@keyframes askkare2{0%{visibility:hidden}50%,100%{visibility:visible}}
+@keyframes askzipla{0%{transform:none}50%,100%{transform:translateY(1px)}}@keyframes askoku{0%{transform:none}50%,100%{transform:translateY(-1px)}}
+@keyframes askuyku{from{transform:translate(-2px,4px);opacity:1}to{transform:translate(2px,-3px);opacity:0}}

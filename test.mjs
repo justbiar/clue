@@ -237,13 +237,29 @@ test('dil dosyaları tutarlı: İngilizce ve Türkçe tam, diğerlerinde fazlada
   }
 });
 test('koddaki her metin anahtarı var, kullanılmayan anahtar yok', () => {
-  const kod = ['server.mjs', 'oturum.mjs', 'ses.mjs', 'mac/main.swift', ...fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((x) => x.endsWith('.js')).map((x) => 'public/' + x)].map((x) => fs.readFileSync(path.join(import.meta.dirname, x), 'utf8')).join('\n');
+  const kod = ['server.mjs', 'oturum.mjs', 'ses.mjs', 'mac/main.swift', ...['public', 'public/stiller'].flatMap((k) => fs.readdirSync(path.join(import.meta.dirname, k)).filter((x) => x.endsWith('.js')).map((x) => k + '/' + x))].map((x) => fs.readFileSync(path.join(import.meta.dirname, x), 'utf8')).join('\n');
   for (const [, k] of kod.matchAll(/(?:\bcevir\(|\bhata\(\d+, )['"](\w+)['"]/g)) assert.ok(k in METIN.en, `missing in en.json: ${k}`);
   for (const x of fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((f) => /\.js$/.test(f) && f !== 'dil.js')) {
     const m = fs.readFileSync(path.join(import.meta.dirname, 'public', x), 'utf8'), al = /import \{([^}]*)\} from '\.\/dil\.js'/.exec(m)?.[1] || '';
     for (const ad of ['cevir', 'LOKAL', 'DIL']) assert.ok(!new RegExp(`\\b${ad}\\b`).test(m.replace(/^import .*$/gm, '')) || new RegExp(`\\b${ad}\\b`).test(al), `${x}: ${ad} is not imported from dil.js`);
   }
   for (const k of Object.keys(METIN.en)) assert.ok(new RegExp(`['"]${k}['"]`).test(kod), `not used in the code: ${k}`);
+});
+test('harita stilleri: her stilin adı, css dosyası ve çizimleri tam', async () => {
+  const { STILLER } = await import('./public/stiller/index.js'), kl = path.join(import.meta.dirname, 'public/stiller');
+  assert.equal(new Set(STILLER.map((s) => s.id)).size, STILLER.length, 'two styles share an id');
+  for (const s of STILLER) {
+    assert.ok(s.ad in METIN.en, `${s.id}: "ad" must be a key in en.json`); if (!s.id) continue;
+    assert.match(s.id, /^[a-z][a-z0-9-]*$/);
+    const css = fs.readFileSync(path.join(kl, s.id + '.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(css.includes(`[data-stil=${s.id}]`), `${s.id}.css: rules must start with [data-stil=${s.id}]`);
+    for (const p of ['class="sivi"', 'class="yuzde', '{id}']) assert.ok(s.kazan.includes(p), `${s.id}: kazan needs ${p}`);
+    for (const p of ['ust', 'kagit']) assert.ok(s.gezgin.includes(`class="${p}"`), `${s.id}: gezgin needs class="${p}"`);
+    assert.equal(s.dolum.length, 2); assert.ok(s.dolum[0] > s.dolum[1], `${s.id}: dolum is [empty, full], full is higher`);
+    for (const x of s.susler || []) assert.ok(x.en > 0 && (x.ciz || x.gezgin), `${s.id}: a decoration needs "en" and "ciz" or "gezgin"`);
+    const hepsi = [s.kazan, s.gezgin, ...(s.susler || []).map((x) => x.ciz || ''), css].join('\n');
+    assert.ok(!/<script|\son\w+=|javascript:|<image|<foreignObject|url\(\s*["']?(https?:)?\/\/|@import|undefined/i.test(hepsi), `${s.id}: no scripts, no outside files, no unknown colors`);
+  }
 });
 test('eksik metin İngilizceye düşer, sayı ve tercih sırası doğru işler', () => {
   const c = cevirici('tr', { a: 'Merhaba {ad}' }, { a: 'Hello {ad}', b: 'Only English', n: { one: '{n} file', other: '{n} files' } });

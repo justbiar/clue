@@ -1,0 +1,38 @@
+/* Şirin: pastel çayır. Her kural [data-stil=sirin] ile başlar, başka stile karışmaz. */
+[data-stil=sirin]{--zemin:#f1f9ec;--kagit:#fffdf8;--murekkep:#4b3a57;--silik:#76667f;--ikinci:#64536d;--ip:#f0a93a;--isik:#ff8fb0;--vurgu-ince:#fff1c2;--cizgi:rgba(75,58,87,.14)}
+:where([data-tema=dark]) [data-stil=sirin]{--zemin:#2b2b45;--kagit:#3d3b5e;--murekkep:#f6efff;--silik:#b9b0d2;--ikinci:#d3cbe8;--ip:#f0b95a;--isik:#ff9fc0;--vurgu-ince:#5c4c45;--cizgi:rgba(255,255,255,.14)}
+[data-stil=sirin] .canli,[data-stil=sirin] .tuval:not(.canlit),.stilornek[data-stil=sirin]{background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.38) 0 34px,transparent 35px) 0 0/260px 220px,radial-gradient(circle at 75% 70%,rgba(178,226,176,.3) 0 52px,transparent 53px) 0 0/260px 220px,#def2d6}
+:where([data-tema=dark]) [data-stil=sirin] :is(.canli,.tuval:not(.canlit)),:where([data-tema=dark]) .stilornek[data-stil=sirin]{background:radial-gradient(circle at 20% 25%,#fff8c9 0 1.500px,transparent 2.500px) 0 0/170px 150px,radial-gradient(circle at 70% 65%,rgba(255,255,255,.6) 0 1px,transparent 2px) 0 0/170px 150px,radial-gradient(circle at 75% 70%,rgba(105,96,160,.28) 0 60px,transparent 61px) 0 0/300px 260px,#2b2b45}
+[data-stil=sirin] .ip{stroke:#c9a98a;stroke-width:5;opacity:.5;stroke-dasharray:.1 11}
+[data-stil=sirin] .ip.bastan{stroke:var(--ip);stroke-width:7;opacity:.8;stroke-dasharray:.1 12}
+[data-stil=sirin] .ip.yanik{stroke:var(--isik);opacity:1;filter:none}[data-stil=sirin] .ip.yaziyor{stroke:var(--claude)}
+[data-stil=sirin] .dg{border-radius:18px;box-shadow:0 0 0 2.500px #4b3a57,0 5px 0 1px rgba(75,58,87,.22)}
+:where([data-tema=dark]) [data-stil=sirin] .dg{box-shadow:0 0 0 2.500px #8d82b8,0 5px 0 1px rgba(0,0,0,.3)}
+[data-stil=sirin] .dg .t{font-weight:650}
+[data-stil=sirin] .dg.bastan{box-shadow:0 0 0 2.500px var(--ip),0 5px 0 1px rgba(160,110,30,.25)}
+[data-stil=sirin] .dg:hover{box-shadow:0 0 0 3px var(--claude),0 5px 0 1px rgba(75,58,87,.22)}
+[data-stil=sirin] .dg.yanik{box-shadow:0 0 0 3.500px var(--isik),0 5px 0 1px rgba(75,58,87,.22)}
+[data-stil=sirin] .dg.hedef{box-shadow:0 0 0 5px var(--claude)}
+[data-stil=sirin] .hub b,[data-stil=sirin] .huby{border-radius:12px;padding:0 9px;font-weight:650}
+[data-stil=sirin] .yer,[data-stil=sirin] .yer>button{border-radius:18px}[data-stil=sirin] .yer{box-shadow:0 0 0 2.500px var(--cizgi),0 4px 0 1px var(--cizgi)}[data-stil=sirin] .yer.yanik{box-shadow:0 0 0 3px var(--isik),0 4px 0 1px var(--cizgi)}
+[data-stil=sirin] .kazan .yuzde{font-size:13px;font-weight:800;fill:#4b3a57;stroke:#fff8ea}
+[data-stil=sirin] .amblem{left:80%;top:76%;width:30%;height:30%;background:#fffdf8;box-shadow:0 0 0 2.500px #4b3a57}
+[data-stil=sirin] .uyuyor .gozler{transform:scaleY(.16);transform-origin:0 23.500px}[data-stil=sirin] .uyuyor .ust{transform:translateY(5px)}
+[data-stil=sirin] :is(.oku,.yaz,.sil) .gozler{transform:translateY(2.500px)}
+@media (prefers-reduced-motion:no-preference){
+  [data-stil=sirin] .yuruyor .ust{animation:sirinzipla .36s ease-in-out infinite alternate}
+  [data-stil=sirin] .yuruyor .bacak{animation:sirinadim .36s ease-in-out infinite alternate}[data-stil=sirin] .yuruyor .bacak.sag{animation-direction:alternate-reverse}
+  [data-stil=sirin] .bekliyor .ust{animation:sirinnefes 1.700s ease-in-out infinite alternate;animation-delay:var(--g,0s)}
+  [data-stil=sirin] .bekliyor .gozler,[data-stil=sirin] .kazan .gozler{animation:sirinkirp 4.600s infinite;animation-delay:var(--g,0s);transform-box:fill-box;transform-origin:center}
+  [data-stil=sirin] .uyuyor .uyku{animation:sirinuyku 2.600s ease-in infinite;animation-delay:var(--g,0s)}
+  [data-stil=sirin] .oku .ust{animation:sirinoku 1.100s ease-in-out infinite alternate;transform-origin:30px 60px}
+  [data-stil=sirin] :is(.yaz,.sil) .kol.sag{animation:sirinyaz .3s linear infinite alternate}
+  [data-stil=sirin] .hub.calisiyor .kazank{animation:sirinfokur .9s ease-in-out infinite;transform-origin:50% 92%}
+  [data-stil=sirin] .hub.calisiyor>.gezgin .kol.sag{animation:sirinel .45s ease-in-out infinite alternate;transform-origin:47px 44px}
+}
+@keyframes sirinzipla{from{transform:translateY(1.500px) rotate(-2deg)}to{transform:translateY(-3px) rotate(2deg)}}
+@keyframes sirinadim{from{transform:translate(-4px,0)}to{transform:translate(4px,-3px)}}
+@keyframes sirinnefes{to{transform:translateY(2px)}}@keyframes sirinkirp{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes sirinuyku{0%{transform:translate(-6px,8px);opacity:0}40%{opacity:1}100%{transform:translate(8px,-10px);opacity:0}}
+@keyframes sirinoku{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}@keyframes sirinyaz{from{transform:translate(-9px,-1px)}to{transform:translate(-4px,4px)}}
+@keyframes sirinfokur{0%,100%{transform:scale(1,1)}50%{transform:scale(1.050,.950)}}@keyframes sirinel{to{transform:rotate(-150deg)}}

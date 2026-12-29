@@ -47,6 +47,8 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | `public/app.js` | pages, commands, dialogs |
 | `public/canli.js` | live map |
 | `hareket.mjs`, `public/hareket.js` | Computer mode of the map: which site, app or tool Claude is using |
+| `public/stiller/` | map styles: one `.js` and one `.css` file per style |
+| `public/stilli.js` | what all map styles share: walkers, decorations, the style picker |
 | `public/logo.js` | logos of known sites, add yours here |
 | `public/sohbet.js`, `public/sohbetler.js` | chat panel, chat list |
 | `public/terminal.js` | terminal panel and its small VT100/xterm screen |
@@ -79,6 +81,29 @@ New code may use English names. Please do not mix a rename into a feature.
 Keys you have not translated yet appear in English. No other file needs a change.
 
 New interface text goes into `en.json` and `tr.json`, and the code calls `cevir('key')`. If you do not know Turkish, put the English text in `tr.json` too and say so in the pull request.
+
+## Add a map style
+
+The map can look completely different: other agents, files, walkers and ground. Clue comes with two, `sirin` (cute, soft vector shapes) and `askeri` (military, pixel art). Yours can use any look, as long as all of its parts match.
+
+1. Copy the pair that is closer to your idea: `public/stiller/sirin.js` and `sirin.css`, or `askeri.js` and `askeri.css`. Rename both files to your style's id, for example `space.js` and `space.css`.
+2. Change `id` and `ad` in the `.js` file. `ad` is a text key, so add it to `en.json` and `tr.json`.
+3. Draw your parts as SVG text in the `.js` file:
+
+| Field | What it is | Must contain |
+|---|---|---|
+| `gezgin` | the one who walks to a file and back, facing right, feet at the bottom | `class="ust"` (upper body), `class="kagit"` (the paper it carries) |
+| `kazan` | the agent's context pot, `viewBox="-50 -50 100 100"` | `class="sivi"` (the liquid), `class="yuzde"` (the percent text), `{id}` in the `clipPath` id |
+| `dolum` | how far the liquid moves: `[empty, full]` | two numbers, full is the smaller one |
+| `susler` | things on the ground: `ciz` (drawing) or `gezgin` (`bekliyor` waits, `uyuyor` sleeps), `en` (width), `pay` (how often) | |
+
+4. Color it in the `.css` file. Start every rule with `[data-stil=<id>]`, so it does not change other styles. Use `var(--sivi)` for the color of the AI tool (Claude, ChatGPT or Gemini).
+5. Animate with these classes on `.gezgin`: `yuruyor` walks, `oku` reads, `yaz` writes, `sil` erases, `tasiyor` carries paper, `bekliyor` waits, `uyuyor` sleeps. Put animations inside `@media (prefers-reduced-motion:no-preference)`.
+6. Add your style to the list in `public/stiller/index.js`, run `npm test` and choose it with **Map style** on the Map page.
+
+For pixel art, `piksel()` in `public/stiller/piksel.js` turns rows of letters into a drawing: one letter is one pixel, a dot is empty.
+
+Draw everything yourself. Characters, logos or art from games, films and brands cannot be merged. No image files, fonts or links to other sites. In the pull request, add a screenshot in light and dark with sample data.
 
 ## Before you open a pull request
 
