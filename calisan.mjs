@@ -18,6 +18,13 @@ export function islemCoz(satir) {
   const model = / (?:--model|-m)[= ]([\w.:-]{2,60})(?= |$)/.exec(' ' + arg.slice(0, 40).join(' '))?.[1] || null;
   return { pid: +m[1], ust: +m[2], motor, durum: tek ? 'calisiyor' : 'acik', model };
 }
+// Bir işlemi başlatan en yakın Claude. ata: pid -> { ust, claude }. Claude, Gemini'yi geçici bir klasörde başlatabilir, o zaman yerini Claude'unki söyler.
+const CLAUDE = /^(?:\S*\/)?(?:(?:node|bun)\s+)?(?:\/(?:(?! -).)*\/)?claude(?:\.exe)?(?=\s|$)/;
+export const claudeMu = (komut) => CLAUDE.test(komut);
+export function baslatan(pid, ata) {
+  for (let p = ata.get(pid)?.ust, n = 0; p > 1 && n < 40; p = ata.get(p)?.ust, n++) if (ata.get(p)?.claude) return p;
+  return null;
+}
 // `lsof -Fan`: yazmak için açık dosyalar
 export function yazilanDosyalar(cikti) {
   const out = new Set(); let yaz = false;
@@ -32,18 +39,22 @@ async function klasorler(pidler) {
   return out;
 }
 async function motorlar() {
-  const l = (await kos('ps', ['-axo', 'pid=,ppid=,command='])).split('\n').map(islemCoz).filter(Boolean), hepsi = new Set(l.map((x) => x.pid));
-  const kok = l.filter((x) => !hepsi.has(x.ust)), yer = await klasorler(kok.map((x) => x.pid));   // `codex` kendini ikinci kez başlatır, bir kez sayılır
-  return kok.flatMap(({ pid, ust, motor, durum, model }) => (yer.has(pid) ? [{ motor, durum, model, bizim: ust === process.pid, klasor: yer.get(pid) }] : []));
+  const satirlar = (await kos('ps', ['-axo', 'pid=,ppid=,command='])).split('\n'), l = satirlar.map(islemCoz).filter(Boolean), hepsi = new Set(l.map((x) => x.pid));
+  const kok = l.filter((x) => !hepsi.has(x.ust)); if (!kok.length) return [];
+  const ata = new Map(satirlar.flatMap((s) => { const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(s); return m ? [[+m[1], { ust: +m[2], claude: claudeMu(m[3]) }]] : []; }));
+  for (const x of kok) x.claude = baslatan(x.pid, ata);
+  const yer = await klasorler([...new Set(kok.flatMap((x) => (x.claude ? [x.pid, x.claude] : [x.pid])))]);   // `codex` kendini ikinci kez başlatır, bir kez sayılır
+  return kok.flatMap(({ pid, ust, motor, durum, model, claude }) => (yer.has(pid) ? [{ motor, durum, model, bizim: ust === process.pid, klasor: yer.get(pid), sahip: yer.get(claude) || null }] : []));
 }
 // alanlar: [{ id, kok, slug }], arka: arka planda süren her komutun proje klasörü (arkaplan.mjs bulur)
 // -> { alanlar: { ajan: { motorlar, arka: adet } }, disarda: [{ motor, durum, model, alan, klasor }] }
 // motorlar Clue'nun kendi başlattıklarıdır. Dışarıda açılanlar haritada kendi başına birer ajandır, bilinmeyen klasörde olsalar da.
 export function dagit(alanlar, motorlar, arka) {
   const out = { alanlar: {}, disarda: [] }, al = (id) => (out.alanlar[id] ??= { motorlar: [], arka: 0 });
-  for (const { klasor, bizim, ...x } of motorlar) {
-    const alan = alanlar.filter((q) => klasor === q.kok || klasor.startsWith(q.kok + '/')).sort((p, q) => q.kok.length - p.kok.length)[0]; if (bizim && !alan) continue;
-    const y = bizim ? x : { ...x, alan: alan?.id || null, klasor: klasor.split('/').at(-1) || '/' }, l = bizim ? al(alan.id).motorlar : out.disarda;
+  const bul = (k) => k && alanlar.filter((q) => k === q.kok || k.startsWith(q.kok + '/')).sort((p, q) => q.kok.length - p.kok.length)[0];
+  for (const { klasor, sahip, bizim, ...x } of motorlar) {
+    const alan = bul(klasor) || bul(sahip); if (bizim && !alan) continue;
+    const y = bizim ? x : { ...x, alan: alan?.id || null, klasor: ((!bul(klasor) && sahip) || klasor).split('/').at(-1) || '/' }, l = bizim ? al(alan.id).motorlar : out.disarda;
     const eski = l.find((q) => q.motor === y.motor && q.alan === y.alan && (y.alan || q.klasor === y.klasor));
     if (!eski) l.push(y); else if (eski.durum === 'acik' && y.durum === 'calisiyor') Object.assign(eski, y);
   }

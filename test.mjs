@@ -16,7 +16,7 @@ import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
-import { dagit, islemCoz, yazilanDosyalar } from './calisan.mjs';
+import { dagit, islemCoz, yazilanDosyalar, baslatan, claudeMu } from './calisan.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -588,6 +588,13 @@ test('dışarıda çalışan Gemini ve ChatGPT işlem listesinden tanınır, ist
   for (const s of ['12 1 codex app-server', '12 1 agy --hub', '12 1 vim gemini', '12 1 /bin/zsh -c agy -p x', '12 1 constructor', '']) assert.equal(c(s), null);
   assert.deepEqual(Object.keys(islemCoz('12 1 agy -p gizli istek')).sort(), ['durum', 'model', 'motor', 'pid', 'ust']);
   assert.deepEqual([...yazilanDosyalar('p1\nf1\naw\nn/a.output\nf3\nar\nn/b.output\n')], ['/a.output']);
+});
+test('Claude\'un geçici klasörde başlattığı Gemini, o Claude\'un ajanında görünür', () => {
+  assert.deepEqual(['claude --resume x', '/a/Application Support/Claude/claude.app/Contents/MacOS/claude --x', 'node /usr/bin/claude -p x', '/usr/local/bin/node /usr/bin/claude', '/bin/zsh -c /x/claude y', '/a/claude/bin/agy -p x', '/A/Claude.app/Contents/MacOS/Claude', 'vim claude'].map(claudeMu), [true, true, true, true, false, false, false, false]);
+  const ata = new Map([[5, { ust: 4 }], [4, { ust: 3 }], [3, { ust: 2, claude: true }], [2, { ust: 1, claude: true }], [9, { ust: 8 }], [8, { ust: 9 }]]);
+  assert.deepEqual([baslatan(5, ata), baslatan(3, ata), baslatan(2, ata), baslatan(9, ata), baslatan(77, ata)], [3, 2, null, null, null]);
+  const al = [{ id: 'A', kok: '/yok/a', slug: '-yok-a' }, { id: 'B', kok: '/yok/b', slug: '-yok-b' }], g = (klasor, sahip) => dagit(al, [{ motor: 'gemini', durum: 'calisiyor', model: null, bizim: false, klasor, sahip }], []).disarda.map((x) => [x.alan, x.klasor]);
+  assert.deepEqual(g('/tmp/g1', '/yok/a'), [['A', 'a']]); assert.deepEqual(g('/yok/b', '/yok/a'), [['B', 'b']]); assert.deepEqual(g('/tmp/g1', '/baska/yer'), [[null, 'yer']]); assert.deepEqual(g('/tmp/g1', null), [[null, 'g1']]);
 });
 test('dışarıda açılan Gemini ayrı ajandır, Clue\'nun başlattığı klasörün kazanında kalır', () => {
   const al = [{ id: 'A', kok: '/yok/a', slug: '-yok-a' }], m = (klasor, ek) => ({ motor: 'gemini', durum: 'calisiyor', model: null, bizim: false, klasor, ...ek });
