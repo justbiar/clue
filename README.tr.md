@@ -60,6 +60,28 @@ Işıklar `~/.claude/projects` altındaki sohbet kayıtlarından gelir, yani uyg
 
 **Bilgisayar** sekmesi Claude'un o an nerede olduğunu gösterir: solda dosyalar, Terminal ve uygulamalar, sağda X, YouTube, GitHub gibi siteler. Çalıştığı yer yanar, tıklayınca son hareketleri açılır. Son 24 saati kapsar. Tam adres ve komut gösterilmez.
 
+Claude bir dosyaya dokununca ip yanar, dosyanın üstünde ne yaptığı yazar:
+
+- **Okuyor**: büyüteç satırların üstünde gezer
+- **Yazıyor**: kalem, yanında eklenen ve silinen satır sayısı
+- **Siliyor**: silgi, dosya silinince veya yalnız satır çıkarılınca
+
+<img src="docs/map-actions.webp" width="100%" alt="Aynı an Klasik, Şirin ve Askeri stilde: ajan PLAN dosyasını okuyor, NOTES dosyasına yazıyor, OLD-IDEAS dosyasını siliyor">
+
+Kazandaki logo o an kim çalışıyorsa odur: Claude, o klasörde açtığın Gemini veya ChatGPT, birlikteyse yan yana. Klasörü haritada olmayan ajan kendi kazanını alır (Mac ve Linux).
+
+### Harita stilleri
+
+Haritayı aç, sağ üstte **Harita stili** düğmesine bas ve seç:
+
+- **Klasik**: sade kazanlar, ışıklı ipler
+- **Şirin**: küçük robotların gezdiği bir çayır
+- **Askeri**: kuryelerin koştuğu piksel bir kamp
+
+Şirin ve Askeri'de karakterler dosyaya yürür, okur ve elinde kâğıtla döner. Açık ve koyu tema ayrı bir ayardır, Genel bakış sayfasının sağ üstündedir. [Kendi stilini ekleyebilirsin](CONTRIBUTING.md#add-a-map-style).
+
+<img src="docs/map-styles.webp" width="100%" alt="İki harita stili yan yana: gülen kazanın çevresinde şirin robotlar, sahra mutfağının çevresinde piksel kuryeler">
+
 Eski sürümler `~/Library/Application Support/Clue/gecmis` içindedir, dosya başına en çok 100. Yalnız uygulama açıkken olan değişiklikler tutulur.
 
 ## Kullanım
