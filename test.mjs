@@ -506,6 +506,22 @@ test('kurulu ile çalışan ayrılır, hook komutundan yalnız program adı kal�
   const l = calisanlar({ koklar: [path.join(T, 'ku5/kok')], claude: path.join(T, 'ku5/claude'), claudeJson: path.join(T, 'ku5/yok.json'), hookAdi, sayim: [s('h:E çalışıyor...', 3), s('s:e:yaz', 2), s('m:plugin_e_sunucu', 4), s('m:baska', 1), s('t:Bash', 50)] });
   assert.deepEqual(l.map((x) => [x.tur, x.ad, x.skill, x.arac, x.hook]), [['eklenti', 'e', 2, 4, 3], ['mcp', 'baska', 0, 1, 0], ['eklenti', 'bos', 0, 0, 0], ['skill', 'hic', 0, 0, 0]]);
 });
+test('kullanılmayan eklenti ve MCP Claude Code komutuyla kaldırılır, bilinmeyen ad reddedilir', async () => {
+  const kayit = path.join(T, 'claude/plugins/installed_plugins.json'), ayar = path.join(T, 'claude/.claude.json'), eski = fs.existsSync(ayar) ? fs.readFileSync(ayar) : null, claudeler = ['bin/claude', 'bin/claude.js', 'bin/claude.cmd'].map((x) => path.join(T, x)), onceki = claudeler.map((p) => (fs.existsSync(p) ? fs.readFileSync(p) : null));
+  y('claude/plugins/installed_plugins.json', JSON.stringify({ plugins: { 'bosta@pazar': [{ scope: 'user', installPath: path.join(T, 'yok') }] } }));
+  y('claude/.claude.json', JSON.stringify({ mcpServers: { bosta: { command: 'x' }, direnen: { command: 'x' } } }));
+  claudeYaz(`fs.appendFileSync(T+'/kaldir.arg',JSON.stringify([arg,process.env.CLAUDE_CONFIG_DIR])+'\\n');if(arg.includes('direnen'))process.exit(1);
+    if(arg[0]==='plugin')fs.writeFileSync(${JSON.stringify(kayit)},'{"plugins":{}}');else fs.writeFileSync(${JSON.stringify(ayar)},'{"mcpServers":{"direnen":{}}}');`);
+  try {
+    assert.deepEqual((await api('arac-yeri?tur=eklenti&ad=bosta')).j, { yerler: [{ yer: 'genel', klasor: '' }], son: null });
+    for (const tur of ['eklenti', 'mcp']) assert.equal((await api('arac-kaldir', { tur, ad: 'bosta' })).kod, 200);
+    const l = oku('kaldir.arg').trim().split('\n').map((x) => JSON.parse(x));
+    assert.deepEqual(l.map((x) => x[0]), [['plugin', 'uninstall', '--keep-data', '--scope', 'user', '--', 'bosta@pazar'], ['mcp', 'remove', '--scope', 'user', '--', 'bosta']]);
+    assert.ok(l.every((x) => x[1] === path.join(T, 'claude')));   // gerçek ayar klasörüne dokunulmaz
+    assert.equal((await api('arac-kaldir', { tur: 'mcp', ad: 'direnen' })).kod, 500);
+    for (const g of [{ tur: 'eklenti', ad: 'bosta' }, { tur: 'skill', ad: '../../kok' }, { tur: 'hook', ad: 'Stop' }]) assert.equal((await api('arac-kaldir', g)).kod, 404);
+  } finally { fs.rmSync(kayit, { force: true }); if (eski) fs.writeFileSync(ayar, eski); claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); }); }
+});
 test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
   const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
   assert.deepEqual(etki(g, an), { once: { cikti: 900, token: 10000 }, sonra: { cikti: 600, token: 5000 } });

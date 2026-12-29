@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, okumaYasagi, desenRegex, sluglastir } from './cekirdek.mjs';
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
-import { araclar, calisanlar } from './araclar.mjs';
+import { araclar, calisanlar, kuruluYerler } from './araclar.mjs';
 import { kullanimDefteri, ozetle, baslangic, hookAdi, etki, FIYAT_TARIHI } from './kullanim.mjs';
 import { terminaller, TERMINAL_VAR, ptyAc, ptyKapat, duzYazi } from './terminal.mjs';
 import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
@@ -850,6 +850,13 @@ const YOLLAR = {
     const { gunluk, ...o } = ozetle(kullanim_.dosyalar(), { bas: baslangic(aralik), gun, alanAdi });
     return { ...o, fiyatTarihi: FIYAT_TARIHI, araclar: calisanlar({ koklar: alanlar.filter((a) => a.id !== GENEL).map((a) => a.kok), claude: CLAUDE, claudeJson: CLAUDE_JSON, sayim: o.araclar, hookAdi }).map((x) => ({ ...x, etki: x.ilk ? etki(gunluk, x.ilk) : null })) };
   },
+  // Kullanılmayan aracı kaldırma: önce nerede kurulu olduğu ve son kullanımı sorulur, onaydan sonra kaldırılır
+  'GET /api/arac-yeri': async (q) => {
+    const l = aracYerleri(q.get('tur'), q.get('ad')); await kullanim_.guncelle();
+    const x = calisanlar({ ...aracKoku(), sayim: ozetle(kullanim_.dosyalar(), { bas: baslangic('hepsi'), alanAdi: () => ({ alan: null, klasor: '' }) }).araclar, hookAdi }).find((x) => x.tur === q.get('tur') && x.ad === q.get('ad'));
+    return { yerler: l.map((y) => ({ yer: y.yer, klasor: y.kok ? path.basename(duz(y.kok)) : '' })), son: x?.son || null };
+  },
+  'POST /api/arac-kaldir': async (q, g) => { await aracKaldir(g.tur, g.ad); return {}; },
   'GET /api/limit': async () => (await limitDurumu()) || { okunamadi: true },
   'GET /api/modeller': async () => ({ ...(await modelDurumu()), ses: SES_VAR, bulut: TERMINAL_VAR }),
   // Sesle yazma: basla kayıt başlayınca, bitir yazı hazır olunca döner
@@ -866,6 +873,19 @@ const YOLLAR = {
 };
 const ses = sesler(), sesHata = (is) => is.catch((e) => { throw hata(400, /^errVoice/.test(e.message) ? e.message : 'errVoiceStart'); });
 const kullanim_ = kullanimDefteri({ projeler: PROJELER, codex: process.env.DEFTER_CODEX || path.join(EV, '.codex/sessions'), dosya: path.join(VERI, 'kullanim.json') });
+const aracKoku = () => ({ koklar: alanlar.filter((a) => a.id !== GENEL).map((a) => a.kok), claude: CLAUDE, claudeJson: CLAUDE_JSON });
+const aracYerleri = (tur, ad) => { const l = kuruluYerler({ ...aracKoku(), tur, ad }); if (!l.length) throw hata(404, 'errToolNotFound'); return l; };
+// Skill klasörü Çöp Sepeti'ne gider. Eklenti ve MCP için Claude Code'un kendi komutu çalışır: ayar dosyalarına Clue yazmaz.
+async function aracKaldir(tur, ad) {
+  const bin = claudeBin(), ortam = { ...altOrtam(bin), ...(process.env.DEFTER_CLAUDE_DIR && { CLAUDE_CONFIG_DIR: CLAUDE }) };
+  for (const y of aracYerleri(tur, ad)) {
+    if (tur === 'skill') { try { await copeAt(y.yol); } catch { throw hata(500, 'errTrash'); } continue; }
+    const kapsam = { genel: 'user', proje: 'project', yerel: 'local' }[y.yer], arg = tur === 'eklenti' ? ['plugin', 'uninstall', '--keep-data', '--scope', kapsam, '--', y.id] : ['mcp', 'remove', '--scope', kapsam, '--', y.id];
+    await new Promise((ok, no) => { const [b, a] = komutCoz(bin, arg); execFile(b, a, { cwd: y.kok || EV, env: ortam, timeout: 6e4, windowsHide: true }, (e) => (e ? no(hata(500, 'errToolRemove')) : ok())); });
+  }
+  if (kuruluYerler({ ...aracKoku(), tur, ad }).length) throw hata(500, 'errToolRemove');
+  tara(); bildir({ t: 'degisti', yollar: [] });
+}
 let limitSoz = null;
 const limitDurumu = async () => {
   if (!limitSoz || Date.now() - limitSoz.an > 3e4) limitSoz = { an: Date.now(), is: limitSor(claudeBin()) };

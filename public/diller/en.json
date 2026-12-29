@@ -594,5 +594,20 @@
   "familyOther": "ChatGPT, other",
   "toolFirst": "First run {day}.",
   "toolEffect": "Tokens per reply, 14 days before and after: output {a} to {b}, total {c} to {d}.",
-  "toolNoEffect": "Not enough replies on both sides of that day to compare."
+  "toolNoEffect": "Not enough replies on both sides of that day to compare.",
+  "toolRemove": "Remove",
+  "toolRemoving": "Removing...",
+  "toolRemoved": "{name} removed.",
+  "toolRemoveQuestion": "Remove {name}?",
+  "toolLastRun": "Last run {day}.",
+  "toolNeverRan": "It never ran in the records on this computer.",
+  "toolRemoveFrom": "It is removed from:",
+  "toolPlace_genel": "all your folders",
+  "toolPlace_proje": "{folder} (shared project files)",
+  "toolPlace_yerel": "{folder} (only you)",
+  "toolRemove_skill": "The skill folder goes to the Trash. You can restore it from there.",
+  "toolRemove_eklenti": "Claude Code uninstalls the plugin and keeps its saved data. You can install it again. Clue cannot see a plugin that is used only for its agents, themes or output styles.",
+  "toolRemove_mcp": "Claude Code deletes this server from its settings, including its address and keys. This cannot be undone.",
+  "errToolNotFound": "This tool is no longer installed.",
+  "errToolRemove": "Claude Code could not remove it."
 }

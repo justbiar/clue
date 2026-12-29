@@ -71,7 +71,7 @@ function ciz() {
   if (yer.sayfa === 'dosya') return dosyaSayfasi(yer.p);
   if (yer.sayfa === 'ajan') return ajanSayfasi(yer.a);
   if (yer.sayfa === 'harita') return haritaSayfasi(yer.a);
-  if (yer.sayfa === 'kullanim') return kullanimSayfasi($('#ana'));
+  if (yer.sayfa === 'kullanim') return kullanimSayfasi($('#ana'), pencere);
   genelSayfasi();
 }
 const suankiAjan = () => { if (yer.sayfa === 'dosya') { const a = dosya(yer.p)?.alan; if (a && a !== 'genel') return a; } else if (yer.a) return yer.a; return null; };

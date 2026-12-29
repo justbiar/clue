@@ -97,7 +97,7 @@ Your Claude chats and Code sessions in one list. Search, archive, move a session
 
 See how much of your 5-hour and weekly limit is gone, how many tokens you used each day, and which model, agent and chat used them. Clue also shows what the same work would cost at API list prices. That is an estimate: with a subscription you do not pay it.
 
-**Did Claude really use it?** lists the skills, plugins, MCP servers and hooks that ran, how often, and which installed ones never did. It also compares tokens per reply in the 14 days before and after the first run. Treat it as a hint, not proof, because the model or your work may have changed too.
+**Did Claude really use it?** lists the skills, plugins, MCP servers and hooks that ran, how often, and which installed ones never did. You can remove an unused one there: Clue asks first, moves a skill folder to the Trash, and removes a plugin or MCP server with Claude Code's own command. It also compares tokens per reply in the 14 days before and after the first run. Treat it as a hint, not proof, because the model or your work may have changed too.
 
 Everything is counted on your computer from the records Claude Code and Codex keep. Codex tokens are shown without a cost.
 

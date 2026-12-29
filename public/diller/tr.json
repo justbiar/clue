@@ -555,5 +555,20 @@
   "familyOther": "ChatGPT, diğer",
   "toolFirst": "İlk çalışma {day}.",
   "toolEffect": "Cevap başına token, 14 gün öncesi ve sonrası: çıktı {a}, sonra {b}. Toplam {c}, sonra {d}.",
-  "toolNoEffect": "O günün öncesinde ve sonrasında karşılaştırmaya yetecek cevap yok."
+  "toolNoEffect": "O günün öncesinde ve sonrasında karşılaştırmaya yetecek cevap yok.",
+  "toolRemove": "Kaldır",
+  "toolRemoving": "Kaldırılıyor...",
+  "toolRemoved": "{name} kaldırıldı.",
+  "toolRemoveQuestion": "{name} kaldırılsın mı?",
+  "toolLastRun": "Son çalıştığı gün: {day}.",
+  "toolNeverRan": "Bu bilgisayardaki kayıtlarda hiç çalışmamış.",
+  "toolRemoveFrom": "Kaldırılacağı yer:",
+  "toolPlace_genel": "bütün klasörlerin",
+  "toolPlace_proje": "{folder} (projenin paylaşılan dosyaları)",
+  "toolPlace_yerel": "{folder} (yalnız sen)",
+  "toolRemove_skill": "Skill klasörü Çöp Sepeti'ne gider. Oradan geri alabilirsin.",
+  "toolRemove_eklenti": "Claude Code eklentiyi kaldırır, kayıtlı verisini saklar. Yeniden kurabilirsin. Yalnız ajanı, teması veya çıktı stili kullanılan eklentiyi Clue göremez.",
+  "toolRemove_mcp": "Claude Code bu sunucuyu ayarlarından siler, adresi ve anahtarları da gider. Geri alınamaz.",
+  "errToolNotFound": "Bu araç artık kurulu değil.",
+  "errToolRemove": "Claude Code bunu kaldıramadı."
 }
