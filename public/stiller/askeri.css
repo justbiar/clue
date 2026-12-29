@@ -1,0 +1,26 @@
+/* Askeri: piksel kamp. Her kural [data-stil=askeri] ile başlar, başka stile karışmaz. */
+[data-stil=askeri]{--zemin:#d5cda4;--kagit:#f3ecd0;--murekkep:#22281a;--silik:#5b5c40;--ikinci:#474a33;--ip:#a8620c;--isik:#e0641c;--vurgu-ince:#f2d888;--cizgi:rgba(34,40,26,.2);--kenar:#22281a}
+:where([data-tema=dark]) [data-stil=askeri]{--zemin:#23291c;--kagit:#39422c;--murekkep:#eef0d8;--silik:#b3b792;--ikinci:#cdd0ad;--ip:#e0a83c;--isik:#ff8a3c;--vurgu-ince:#5a4a1e;--cizgi:rgba(238,240,216,.18);--kenar:#0f120b}
+[data-stil=askeri] .canli,[data-stil=askeri] .tuval:not(.canlit),.stilornek[data-stil=askeri]{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='384' height='384' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Cpath fill='%23cbc397' d='M10 14h6v1h-6zM15 15h4v1h-4zM62 28h7v1h-7zM68 29h5v1h-5zM26 56h8v1h-8zM33 57h4v1h-4zM74 74h6v1h-6zM79 75h5v1h-5zM4 82h5v1H4zM8 83h4v1H8z'/%3E%3Cpath fill='%23c3bb8e' d='M42 10h2v1h-2zM84 18h2v2h-2zM18 38h2v1h-2zM54 44h2v2h-2zM88 58h2v1h-2zM14 70h2v2h-2zM48 84h2v1h-2zM36 28h1v1h-1zM72 48h1v1h-1zM60 70h1v1h-1z'/%3E%3Cpath fill='%23e1dab6' d='M24 8h1v1h-1zM70 12h2v1h-2zM6 28h1v1H6zM48 24h1v1h-1zM90 36h1v1h-1zM32 46h2v1h-2zM64 60h1v1h-1zM20 78h1v1h-1zM56 90h2v1h-2zM84 86h1v1h-1z'/%3E%3C/svg%3E") 0 0/384px 384px,#d5cda4;image-rendering:pixelated}
+:where([data-tema=dark]) [data-stil=askeri] :is(.canli,.tuval:not(.canlit)),:where([data-tema=dark]) .stilornek[data-stil=askeri]{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='384' height='384' viewBox='0 0 96 96' shape-rendering='crispEdges'%3E%3Cpath fill='%232a3222' d='M10 14h6v1h-6zM15 15h4v1h-4zM62 28h7v1h-7zM68 29h5v1h-5zM26 56h8v1h-8zM33 57h4v1h-4zM74 74h6v1h-6zM79 75h5v1h-5zM4 82h5v1H4zM8 83h4v1H8z'/%3E%3Cpath fill='%231c2116' d='M42 10h2v1h-2zM84 18h2v2h-2zM18 38h2v1h-2zM54 44h2v2h-2zM88 58h2v1h-2zM14 70h2v2h-2zM48 84h2v1h-2zM36 28h1v1h-1zM72 48h1v1h-1zM60 70h1v1h-1z'/%3E%3Cpath fill='%23313a28' d='M24 8h1v1h-1zM70 12h2v1h-2zM6 28h1v1H6zM48 24h1v1h-1zM90 36h1v1h-1zM32 46h2v1h-2zM64 60h1v1h-1zM20 78h1v1h-1zM56 90h2v1h-2zM84 86h1v1h-1z'/%3E%3C/svg%3E") 0 0/384px 384px,#23291c}
+[data-stil=askeri] .ip{stroke:#8f7d4c;stroke-width:4;opacity:.55;stroke-dasharray:9 7;stroke-linecap:butt}
+[data-stil=askeri] .ip.bastan{stroke:var(--ip);stroke-width:6;opacity:.75;stroke-dasharray:12 6}
+[data-stil=askeri] .ip.yanik{stroke:var(--isik);opacity:1;filter:none}[data-stil=askeri] .ip.yaziyor{stroke:var(--claude)}
+[data-stil=askeri] :is(.dg,.yer,.yer>button){border-radius:0}
+[data-stil=askeri] :is(.dg,.yer){--c:var(--kenar);box-shadow:0 -3px 0 var(--c),0 3px 0 var(--c),-3px 0 0 var(--c),3px 0 0 var(--c),inset 0 -3px 0 var(--cizgi)}
+[data-stil=askeri] .dg.bastan{--c:var(--ip)}[data-stil=askeri] :is(.dg:hover,.dg.hedef){--c:var(--claude)}[data-stil=askeri] :is(.dg,.yer).yanik{--c:var(--isik)}
+[data-stil=askeri] :is(.dg .t,.hub b,.huby,.yer b){font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:-.02em}[data-stil=askeri] .dg .t{font-size:12.500px;font-weight:600}
+[data-stil=askeri] :is(.hub b,.huby,.dg .sy){border-radius:0}[data-stil=askeri] .hub b{background:#22281a;color:#eef0d8;padding:1px 8px}
+[data-stil=askeri] .kazan .yuzde{font:700 14px ui-monospace,Menlo,Consolas,monospace;fill:#22281a;stroke:#e9e3c4;stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
+[data-stil=askeri] .amblem{left:89%;top:11%;width:28%;height:22%;border-radius:0;background:#f3ecd0;box-shadow:0 0 0 2.500px #22281a}
+[data-stil=askeri] .uyuyor .ust{transform:translateY(1px)}
+@media (prefers-reduced-motion:no-preference){
+  [data-stil=askeri] .yuruyor .k1,[data-stil=askeri] .hub.calisiyor .ates .k1{animation:askkare1 .36s steps(1) infinite}[data-stil=askeri] .yuruyor .k2,[data-stil=askeri] .hub.calisiyor .ates .k2{animation:askkare2 .36s steps(1) infinite}
+  [data-stil=askeri] .yuruyor .ust{animation:askzipla .36s steps(1) infinite}
+  [data-stil=askeri] .bekliyor .ust{animation:askzipla 1.800s steps(1) infinite;animation-delay:var(--g,0s)}
+  [data-stil=askeri] .uyuyor .uyku{animation:askuyku 2.400s steps(4) infinite;animation-delay:var(--g,0s)}
+  [data-stil=askeri] .oku .kagit{animation:askoku 1s steps(1) infinite}[data-stil=askeri] :is(.yaz,.sil) .kagit{animation:askoku .3s steps(1) infinite}
+}
+@keyframes askkare1{0%{visibility:visible}50%,100%{visibility:hidden}}@keyframes askkare2{0%{visibility:hidden}50%,100%{visibility:visible}}
+@keyframes askzipla{0%{transform:none}50%,100%{transform:translateY(1px)}}@keyframes askoku{0%{transform:none}50%,100%{transform:translateY(-1px)}}
+@keyframes askuyku{from{transform:translate(-2px,4px);opacity:1}to{transform:translate(2px,-3px);opacity:0}}

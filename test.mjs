@@ -16,6 +16,7 @@ import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
+import { islemCoz, yazilanDosyalar } from './calisan.mjs';
 
 const T = duz(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -238,13 +239,29 @@ test('dil dosyaları tutarlı: İngilizce ve Türkçe tam, diğerlerinde fazlada
   }
 });
 test('koddaki her metin anahtarı var, kullanılmayan anahtar yok', () => {
-  const kod = ['server.mjs', 'oturum.mjs', 'ses.mjs', 'mac/main.swift', ...fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((x) => x.endsWith('.js')).map((x) => 'public/' + x)].map((x) => fs.readFileSync(path.join(import.meta.dirname, x), 'utf8')).join('\n');
+  const kod = ['server.mjs', 'oturum.mjs', 'ses.mjs', 'mac/main.swift', ...['public', 'public/stiller'].flatMap((k) => fs.readdirSync(path.join(import.meta.dirname, k)).filter((x) => x.endsWith('.js')).map((x) => k + '/' + x))].map((x) => fs.readFileSync(path.join(import.meta.dirname, x), 'utf8')).join('\n');
   for (const [, k] of kod.matchAll(/(?:\bcevir\(|\bhata\(\d+, )['"](\w+)['"]/g)) assert.ok(k in METIN.en, `missing in en.json: ${k}`);
   for (const x of fs.readdirSync(path.join(import.meta.dirname, 'public')).filter((f) => /\.js$/.test(f) && f !== 'dil.js')) {
     const m = fs.readFileSync(path.join(import.meta.dirname, 'public', x), 'utf8'), al = /import \{([^}]*)\} from '\.\/dil\.js'/.exec(m)?.[1] || '';
     for (const ad of ['cevir', 'LOKAL', 'DIL']) assert.ok(!new RegExp(`\\b${ad}\\b`).test(m.replace(/^import .*$/gm, '')) || new RegExp(`\\b${ad}\\b`).test(al), `${x}: ${ad} is not imported from dil.js`);
   }
   for (const k of Object.keys(METIN.en)) assert.ok(new RegExp(`['"]${k}['"]`).test(kod), `not used in the code: ${k}`);
+});
+test('harita stilleri: her stilin adı, css dosyası ve çizimleri tam', async () => {
+  const { STILLER } = await import('./public/stiller/index.js'), kl = path.join(import.meta.dirname, 'public/stiller');
+  assert.equal(new Set(STILLER.map((s) => s.id)).size, STILLER.length, 'two styles share an id');
+  for (const s of STILLER) {
+    assert.ok(s.ad in METIN.en, `${s.id}: "ad" must be a key in en.json`); if (!s.id) continue;
+    assert.match(s.id, /^[a-z][a-z0-9-]*$/);
+    const css = fs.readFileSync(path.join(kl, s.id + '.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(css.includes(`[data-stil=${s.id}]`), `${s.id}.css: rules must start with [data-stil=${s.id}]`);
+    for (const p of ['class="sivi"', 'class="yuzde', '{id}']) assert.ok(s.kazan.includes(p), `${s.id}: kazan needs ${p}`);
+    for (const p of ['ust', 'kagit']) assert.ok(s.gezgin.includes(`class="${p}"`), `${s.id}: gezgin needs class="${p}"`);
+    assert.equal(s.dolum.length, 2); assert.ok(s.dolum[0] > s.dolum[1], `${s.id}: dolum is [empty, full], full is higher`);
+    for (const x of s.susler || []) assert.ok(x.en > 0 && (x.ciz || x.gezgin), `${s.id}: a decoration needs "en" and "ciz" or "gezgin"`);
+    const hepsi = [s.kazan, s.gezgin, ...(s.susler || []).map((x) => x.ciz || ''), css].join('\n');
+    assert.ok(!/<script|\son\w+=|javascript:|<image|<foreignObject|url\(\s*["']?(https?:)?\/\/|@import|undefined/i.test(hepsi), `${s.id}: no scripts, no outside files, no unknown colors`);
+  }
 });
 test('eksik metin İngilizceye düşer, sayı ve tercih sırası doğru işler', () => {
   const c = cevirici('tr', { a: 'Merhaba {ad}' }, { a: 'Hello {ad}', b: 'Only English', n: { one: '{n} file', other: '{n} files' } });
@@ -507,6 +524,22 @@ test('kurulu ile çalışan ayrılır, hook komutundan yalnız program adı kal�
   const l = calisanlar({ koklar: [path.join(T, 'ku5/kok')], claude: path.join(T, 'ku5/claude'), claudeJson: path.join(T, 'ku5/yok.json'), hookAdi, sayim: [s('h:E çalışıyor...', 3), s('s:e:yaz', 2), s('m:plugin_e_sunucu', 4), s('m:baska', 1), s('t:Bash', 50)] });
   assert.deepEqual(l.map((x) => [x.tur, x.ad, x.skill, x.arac, x.hook]), [['eklenti', 'e', 2, 4, 3], ['mcp', 'baska', 0, 1, 0], ['eklenti', 'bos', 0, 0, 0], ['skill', 'hic', 0, 0, 0]]);
 });
+test('kullanılmayan eklenti ve MCP Claude Code komutuyla kaldırılır, bilinmeyen ad reddedilir', async () => {
+  const kayit = path.join(T, 'claude/plugins/installed_plugins.json'), ayar = path.join(T, 'claude/.claude.json'), eski = fs.existsSync(ayar) ? fs.readFileSync(ayar) : null, claudeler = ['bin/claude', 'bin/claude.js', 'bin/claude.cmd'].map((x) => path.join(T, x)), onceki = claudeler.map((p) => (fs.existsSync(p) ? fs.readFileSync(p) : null));
+  y('claude/plugins/installed_plugins.json', JSON.stringify({ plugins: { 'bosta@pazar': [{ scope: 'user', installPath: path.join(T, 'yok') }] } }));
+  y('claude/.claude.json', JSON.stringify({ mcpServers: { bosta: { command: 'x' }, direnen: { command: 'x' } } }));
+  claudeYaz(`fs.appendFileSync(T+'/kaldir.arg',JSON.stringify([arg,process.env.CLAUDE_CONFIG_DIR])+'\\n');if(arg.includes('direnen'))process.exit(1);
+    if(arg[0]==='plugin')fs.writeFileSync(${JSON.stringify(kayit)},'{"plugins":{}}');else fs.writeFileSync(${JSON.stringify(ayar)},'{"mcpServers":{"direnen":{}}}');`);
+  try {
+    assert.deepEqual((await api('arac-yeri?tur=eklenti&ad=bosta')).j, { yerler: [{ yer: 'genel', klasor: '' }], son: null });
+    for (const tur of ['eklenti', 'mcp']) assert.equal((await api('arac-kaldir', { tur, ad: 'bosta' })).kod, 200);
+    const l = oku('kaldir.arg').trim().split('\n').map((x) => JSON.parse(x));
+    assert.deepEqual(l.map((x) => x[0]), [['plugin', 'uninstall', '--keep-data', '--scope', 'user', '--', 'bosta@pazar'], ['mcp', 'remove', '--scope', 'user', '--', 'bosta']]);
+    assert.ok(l.every((x) => x[1] === path.join(T, 'claude')));   // gerçek ayar klasörüne dokunulmaz
+    assert.equal((await api('arac-kaldir', { tur: 'mcp', ad: 'direnen' })).kod, 500);
+    for (const g of [{ tur: 'eklenti', ad: 'bosta' }, { tur: 'skill', ad: '../../kok' }, { tur: 'hook', ad: 'Stop' }]) assert.equal((await api('arac-kaldir', g)).kod, 404);
+  } finally { fs.rmSync(kayit, { force: true }); if (eski) fs.writeFileSync(ayar, eski); claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); }); }
+});
 test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
   const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
   assert.deepEqual(etki(g, an), { once: { cikti: 900, token: 10000 }, sonra: { cikti: 600, token: 5000 } });
@@ -543,4 +576,12 @@ test('arka plan: çalışan, biten, hatalı ve durdurulan ayrılır, anahtar gö
 test('arka plan: API listeyi verir, bilinmeyen komutun çıktısı boş döner', async () => {
   const r = await api('arkaplan'); assert.equal(r.kod, 200); assert.ok(Array.isArray(r.j.liste) || 'bekle' in r.j);
   assert.deepEqual((await api('arkaplan-cikti?id=yok')).j, { metin: null });
+});
+test('dışarıda çalışan Gemini ve ChatGPT işlem listesinden tanınır, istek metni taşınmaz', () => {
+  const c = (s) => { const x = islemCoz(s); return x && [x.motor, x.durum, x.model]; };
+  assert.deepEqual(c(' 12 1 /a/b/agy -p  --input-format stream-json --model gemini-4-neon-medium'), ['gemini', 'calisiyor', 'gemini-4-neon-medium']);
+  assert.deepEqual(c('12 1 node /usr/bin/gemini.js'), ['gemini', 'acik', null]); assert.deepEqual(c('12 1 codex exec --json -'), ['codex', 'calisiyor', null]); assert.deepEqual(c('12 1 codex'), ['codex', 'acik', null]);
+  for (const s of ['12 1 codex app-server', '12 1 agy --hub', '12 1 vim gemini', '12 1 /bin/zsh -c agy -p x', '12 1 constructor', '']) assert.equal(c(s), null);
+  assert.deepEqual(Object.keys(islemCoz('12 1 agy -p gizli istek')).sort(), ['durum', 'model', 'motor', 'pid', 'ust']);
+  assert.deepEqual([...yazilanDosyalar('p1\nf1\naw\nn/a.output\nf3\nar\nn/b.output\n')], ['/a.output']);
 });

@@ -2,7 +2,9 @@ import { cevir, LOKAL, DILLER, SECILI, DIL, MAC, dilSec, dilAdi } from './dil.js
 import { $, h, doldur, api, tost, dene, ikon, fark, ANAHTAR, ISTEMCI } from './ortak.js';
 import { duzenleyici } from './duzenleyici.js';
 import { haritaCiz } from './harita.js';
-import { canliHarita, canliOlay, motorVer } from './canli.js';
+import { canliHarita, canliOlay, calisanOlay, motorVer } from './canli.js';
+import { stil } from './stiller/index.js';
+import { stilDugmesi, stilSecici } from './stilli.js';
 import { hareketHaritasi, hareketOlay } from './hareket.js';
 import { sinirGeldi, devirYenile, devirAc } from './devir.js';
 import { sohbetYap } from './sohbet.js';
@@ -72,7 +74,7 @@ function ciz() {
   if (yer.sayfa === 'dosya') return dosyaSayfasi(yer.p);
   if (yer.sayfa === 'ajan') return ajanSayfasi(yer.a);
   if (yer.sayfa === 'harita') return haritaSayfasi(yer.a);
-  if (yer.sayfa === 'kullanim') return kullanimSayfasi($('#ana'));
+  if (yer.sayfa === 'kullanim') return kullanimSayfasi($('#ana'), pencere);
   if (yer.sayfa === 'arkaplan') return arkaplanSayfasi($('#ana'));
   genelSayfasi();
 }
@@ -157,7 +159,7 @@ function genelSayfasi() {
   const sorun = (baslik, acikla, satirlar, dugme) => satirlar.length > 0 && h('section.sorun', h('h2', baslik, h('span.adet', satirlar.length), dugme), h('p', acikla), h('div.grupk', satirlar.slice(0, 8)), satirlar.length > 8 && h('details', h('summary', cevir('moreItems', { n: satirlar.length - 8 })), h('div.grupk', satirlar.slice(8))));
   const son = [...D.dosyalar].filter((d) => !d.hafiza).sort((a, b) => b.mtime - a.mtime).slice(0, 6);
   doldur($('#ana'), h('div.sayfa.genis',
-    h('div.genelbas', h('h1.bas', cevir('overviewTitle')), h('div.genelsec', temaSecici(), dilSecici())),
+    h('div.genelbas', h('h1.bas', cevir('overviewTitle')), h('div.genelsec', stilSecici(), temaSecici(), dilSecici())),
     h('p.alt', cevir('overviewIntroStart'), h('span.bastan-ad', cevir('overviewIntroMark')), cevir('overviewIntroEnd')),
     h('div.ajanlar', ajanlar().map((a) => {
       const s = D.ajanlar[a.id], l = D.dosyalar.filter((d) => d.alan === a.id && !d.hafiza);
@@ -287,10 +289,11 @@ let sahne = null;
 function haritaSayfasi(id) {
   const adim = yer.g === 'adim', pc = yer.g === 'bilgisayar', tuval = h('div.tuval' + (adim || pc ? '' : '.canlit'));
   const tur = (g, t) => h('button', { 'aria-pressed': String((yer.g || '') === g), onclick: () => git({ sayfa: 'harita', ...(id ? { a: id } : {}), ...(g ? { g } : {}) }) }, t);
-  doldur($('#ana'), h('div.harita',
+  doldur($('#ana'), h('div.harita', { 'data-stil': adim ? '' : stil().id },
     h('header', h('div.sekme', tur('', cevir('live')), tur('bilgisayar', cevir('computer')), tur('adim', cevir('stepByStep'))),
       h('p.alt', adim ? cevir('stepsHint') : pc ? cevir('computerHint') : cevir('liveHint')),
-      adim && h('div.sekme', ajanlar().map((a) => h('button', { 'aria-pressed': String(a.id === id), onclick: () => git({ sayfa: 'harita', a: a.id, g: 'adim' }) }, rozet(a.id), a.ad)))), tuval));
+      adim && h('div.sekme', ajanlar().map((a) => h('button', { 'aria-pressed': String(a.id === id), onclick: () => git({ sayfa: 'harita', a: a.id, g: 'adim' }) }, rozet(a.id), a.ad))),
+      !adim && stilDugmesi(() => git(yer, false))), tuval));
   if (adim) haritaCiz(tuval, { D, id, dosya, ac, bagla: dene((x, y) => bagla(x, y)) });
   else sahne = pc ? hareketHaritasi(tuval, ctx) : canliHarita(tuval, ctx);
 }
@@ -462,6 +465,7 @@ function dinle() {
   e.onmessage = dene(async (m) => {
     const o = JSON.parse(m.data);
     if (o.t === 'canli') { hareketOlay(o); return canliOlay(o, ctx); }
+    if (o.t === 'calisan') return calisanOlay(o);
     if (o.t === 'terminal') return terminal?.olay(o);
     if (o.t === 'sohbetler') return sohbetYenile();
     if (o.t === 'sinir') { sinirGeldi(o.sinir); return devirYenile(); }

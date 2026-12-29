@@ -2,7 +2,8 @@
 // Bütün dosyalar gösterilmez. Her yer tek kutudur, tıklanınca son hareketleri açılır.
 import { cevir, LOKAL } from './dil.js';
 import { h, doldur, api, ikon } from './ortak.js';
-import { kazan } from './devir.js';
+import { stil } from './stiller/index.js';
+import { stilKazan, gezginYap } from './stilli.js';
 import { logo } from './logo.js';
 const NS = 'http://www.w3.org/2000/svg';
 const COK = 7, SON = 8;                    // bir yanda görünen kutu, kutuda görünen hareket
@@ -40,6 +41,7 @@ export function hareketHaritasi(tuval, ctx) {
     const k = alan + '>' + y.k, ac = acik.has(k), i = y.tur === 'site' ? logo(y.ad) : y.tur === 'baglanti' && y.ad ? logo(y.ad) : ikon(IKON[y.tur] || 'dunya');
     const e = h('div.yer' + (yanik ? '.yanik' : ''), h('button', { 'aria-expanded': String(ac), onclick: () => { ac ? acik.delete(k) : acik.add(k); ciz(); } }, i, h('span.t', h('b', adi(y)), h('small', yazi(y.son[0]) || saat(y.son[0].z))), h('span.sy', { title: cevir('actionCount', { n: y.sayi }) }, y.sayi)),
       ac && h('ol', y.son.map((s) => h('li', h('time', saat(s.z)), h('span', yazi(s) || adi(y))))));
+    if (yanik && stil().gezgin) e.append(gezginYap(y.son[0].yaz ? 'yaz' : 'oku'));
     e.dataset.k = k; e.dataset.y = y.k; return e;
   }
   function yan(alan, l, yanan, ag) {
@@ -51,9 +53,9 @@ export function hareketHaritasi(tuval, ctx) {
   }
   function satir(alan) {
     const a = al(alan), yanan = new Set([...suren.values()].filter((s) => s.alan === alan).flatMap((s) => s.l)), calisiyor = a.oturumlar.size > 0, son = [...suren.values()].filter((s) => s.alan === alan).at(-1);
-    const l = [...a.yerler.values()], sonYer = son && a.yerler.get(son.l.at(-1)), top = h('div.top', kazan('claude'));
+    const l = [...a.yerler.values()], sonYer = son && a.yerler.get(son.l.at(-1)), top = h('div.top', stilKazan('claude'));
     const e = h('section.hsat', { 'aria-label': ctx.alan(alan).ad }, yan(alan, l.filter((y) => !AG.has(y.tur)), yanan, false),
-      h('div.hub' + (calisiyor ? '.calisiyor' : ''), top, h('b', ctx.alan(alan).ad), h('div.huby', sonYer ? adi(sonYer) : calisiyor ? cevir('thinking') : a.zaman ? cevir('lastAt', { time: saat(a.zaman) }) : '')),
+      h('div.hub' + (calisiyor ? '.calisiyor' : ''), top, stil().gezgin && gezginYap('bekliyor'), h('b', ctx.alan(alan).ad), h('div.huby', sonYer ? adi(sonYer) : calisiyor ? cevir('thinking') : a.zaman ? cevir('lastAt', { time: saat(a.zaman) }) : '')),
       yan(alan, l.filter((y) => AG.has(y.tur)), yanan, true));
     e.firstChild.nextSibling.dataset.motor = 'claude'; return e;
   }

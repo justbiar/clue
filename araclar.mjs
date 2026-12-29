@@ -34,6 +34,20 @@ export function araclar({ kok, claude, claudeJson }) {
   };
 }
 
+// Bir aracın kurulu olduğu yerler. Ad diskteki listeyle karşılaştırılır, istekten gelen ad hiçbir yola eklenmez.
+export function kuruluYerler({ koklar, claude, claudeJson, tur, ad }) {
+  if (tur === 'eklenti') return Object.entries(nesne(json(path.join(claude, 'plugins/installed_plugins.json')).plugins)).filter(([id]) => id.split('@')[0] === ad)
+    .flatMap(([id, l]) => (Array.isArray(l) ? l : []).map((x) => ({ yer: { user: 'genel', project: 'proje', local: 'yerel' }[x?.scope], id, kok: typeof x?.projectPath === 'string' ? x.projectPath : null }))).filter((x) => x.yer && (x.yer === 'genel' || x.kok));
+  if (tur !== 'skill' && tur !== 'mcp') return [];
+  const out = new Map();
+  for (const kok of koklar) for (const x of araclar({ kok, claude, claudeJson })[tur]) if (x.ad === ad) {
+    const genel = x.yer === 'genel', k = { yer: x.yer, id: ad, kok: genel ? null : kok };
+    if (tur === 'skill') k.yol = path.join(genel ? claude : path.join(kok, '.claude'), 'skills', ad);
+    out.set(k.yer + '\0' + (k.kok || ''), k);
+  }
+  return [...out.values()];
+}
+
 // ---------- kullanım sayfası: kurulu olan ile gerçekten çalışan ----------
 const yolIci = (kok, x) => { const p = path.resolve(kok, String(x)); return p === kok || p.startsWith(kok + '/') ? p : null; };
 function eklentiler(claude) {

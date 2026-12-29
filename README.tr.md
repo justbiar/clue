@@ -66,7 +66,7 @@ Eski sürümler `~/Library/Application Support/Clue/gecmis` içindedir, dosya ba
 
 5 saatlik ve haftalık limitin ne kadarının gittiğini, gün gün kaç token harcadığını ve bunu hangi modelin, ajanın ve sohbetin yediğini gösterir. Aynı işin API liste fiyatıyla ne tutacağını da yazar. Bu bir tahmindir, abonelikte bu parayı ödemezsin.
 
-**Claude bunu gerçekten kullandı mı?** bölümü çalışan skill, eklenti, MCP sunucusu ve hook'ları, kaç kez çalıştıklarını ve kurulu olup hiç çalışmayanları listeler. İlk çalıştığı günden önceki ve sonraki 14 günde cevap başına token'ı da karşılaştırır. Bu bir ipucudur, kanıt değildir.
+**Claude bunu gerçekten kullandı mı?** bölümü çalışan skill, eklenti, MCP sunucusu ve hook'ları, kaç kez çalıştıklarını ve kurulu olup hiç çalışmayanları listeler. Kullanılmayanı oradan kaldırabilirsin: Clue önce sorar, skill klasörünü Çöp Sepeti'ne taşır, eklenti ve MCP sunucusunu Claude Code'un kendi komutuyla kaldırır. İlk çalıştığı günden önceki ve sonraki 14 günde cevap başına token'ı da karşılaştırır. Bu bir ipucudur, kanıt değildir.
 
 Her şey bu bilgisayarda, Claude Code ve Codex'in tuttuğu kayıtlardan sayılır. Codex token'ları fiyatsız gösterilir.
 

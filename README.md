@@ -56,7 +56,13 @@ The same page lists the agent's skills, hooks and MCP servers, and whether each 
 
 The map follows your open Claude Code sessions. When an agent reads or writes a file, the thread between them glows. Drag the dot on a file to an agent to load it, or cut the thread to hide it.
 
+The pot shows who is working and with which model: Claude, or Gemini and ChatGPT, even when you started them in a terminal. Commands Claude left running in the background are counted there too (Mac and Linux).
+
 Switch the map to **Computer** to see where Claude is right now: files, Terminal and apps on one side, websites like X, YouTube or GitHub on the other. The place it is using lights up. Click a place to see its last actions. It covers the last 24 hours of your Claude Code sessions. You see site names, file names, search words and Claude's own short notes, never full addresses or commands.
+
+Prefer a different look? **Map style** turns the map into a meadow with little bots, or a pixel art camp with couriers. They walk to the file, read it and carry a page back. You can [add your own style](CONTRIBUTING.md#add-a-map-style).
+
+<img src="docs/map-styles.webp" width="100%" alt="Two map styles side by side: cute bots around a smiling pot, and pixel art couriers around a field kitchen">
 
 ### Hand off when Claude hits its limit
 
@@ -98,7 +104,7 @@ Your Claude chats and Code sessions in one list. Search, archive, move a session
 
 See how much of your 5-hour and weekly limit is gone, how many tokens you used each day, and which model, agent and chat used them. Clue also shows what the same work would cost at API list prices. That is an estimate: with a subscription you do not pay it.
 
-**Did Claude really use it?** lists the skills, plugins, MCP servers and hooks that ran, how often, and which installed ones never did. It also compares tokens per reply in the 14 days before and after the first run. Treat it as a hint, not proof, because the model or your work may have changed too.
+**Did Claude really use it?** lists the skills, plugins, MCP servers and hooks that ran, how often, and which installed ones never did. You can remove an unused one there: Clue asks first, moves a skill folder to the Trash, and removes a plugin or MCP server with Claude Code's own command. It also compares tokens per reply in the 14 days before and after the first run. Treat it as a hint, not proof, because the model or your work may have changed too.
 
 Everything is counted on your computer from the records Claude Code and Codex keep. Codex tokens are shown without a cost.
 
