@@ -8,7 +8,10 @@
 
 [English](README.md) · [Katkı](CONTRIBUTING.md) · [Lisans: MIT](LICENSE)
 
-<img src="docs/map.webp" width="100%" alt="Canlı harita">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.webp">
+  <img src="docs/demo-light.webp" width="100%" alt="Kısa demo: Claude haritada dosya okur, yazar ve siler, sonra bir dosya “Baştan bilir” sütunundan “Göremez” sütununa sürüklenir ve token tahmini düşer">
+</picture>
 
 </div>
 

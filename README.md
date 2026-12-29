@@ -20,7 +20,10 @@ npx github:justbiar/clue
 
 [Install](#install) · [Features](#what-you-can-do) · [Privacy](#privacy) · [Contribute](#contribute) · [Türkçe](README.tr.md)
 
-<img src="docs/map.webp" width="100%" alt="Live map: two agents at work, with glowing threads to the files they are reading and writing">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.webp">
+  <img src="docs/demo-light.webp" width="100%" alt="Short demo: Claude reads, writes and erases files on the map, then a file is dragged from Always loaded to Hidden and the token estimate drops">
+</picture>
 
 </div>
 
