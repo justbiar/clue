@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" width="240" alt="Clue logo: an amber ball of yarn on midnight blue">
 
-# Clue
+# Clue - Nervous System for AI
 
 **See what your Claude agents know. Then change it.**
 

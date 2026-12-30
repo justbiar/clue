@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" width="240" alt="Clue logosu: gece mavisi üstünde kehribar ip yumağı">
 
-# Clue
+# Clue - Yapay Zekanın Sinir Sistemi
 
 **Claude ajanlarının ne bildiğini gör. Sonra değiştir.**
 
