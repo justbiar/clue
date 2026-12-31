@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import nodePath from 'node:path';
 import path, { WINDOWS, duz, yolYap } from './yol.mjs';
-import { komutCoz } from './sistem.mjs';
+import { komutCoz, copeAt, MAC } from './sistem.mjs';
 import v8 from 'node:v8';
 import { spawn, spawnSync } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
@@ -884,6 +884,15 @@ test('kullanılmayan skill klasörü Windows\'ta Geri Dönüşüm Kutusu\'na gid
   const p = path.dirname(y('claude/skills/boşta skill/SKILL.md', '# Boşta\n')); y('claude/skills/boşta skill/ek/not.md', 'x');
   const r = await api('arac-kaldir', { tur: 'skill', ad: 'boşta skill' });
   assert.equal(r.kod, 200, JSON.stringify(r.j)); assert.ok(!fs.existsSync(p)); assert.ok(coptenAl(p));
+});
+test('macOS 15 öncesi: /usr/bin/trash yoksa dosya Çöp Kutusu\'na gider', { skip: !MAC }, async () => {
+  const ad = `clue-cop-test-${process.pid}`, p = path.join(T, ad), cop = path.join(os.homedir(), '.Trash', ad);
+  y(`${ad}/deneme dosya/SKILL.md`, '# x');
+  await copeAt(p, '/usr/bin/olmayan-trash');
+  assert.ok(!fs.existsSync(p));
+  assert.ok(fs.existsSync(cop));
+  spawnSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', 'ObjC.import("Foundation"); $.NSFileManager.defaultManager.removeItemAtPathError($.NSProcessInfo.processInfo.environment.objectForKey("CLUE_COP").js, null)'], { env: { ...process.env, CLUE_COP: cop } });
+  assert.ok(!fs.existsSync(cop));
 });
 test('önce ve sonra karşılaştırması az veriyle sonuç vermez', () => {
   const g = new Map([['2026-12-01', { mesaj: 100, cikti: 90000, token: 1e6 }], ['2026-12-10', { mesaj: 100, cikti: 60000, token: 5e5 }]]), an = new Date(2026, 11, 10, 9) / 1000;
