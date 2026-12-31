@@ -102,9 +102,9 @@ The **New folder** window can start `AGENTS.md` from a template. To add one, add
 
 ## Add a map style
 
-The map can look completely different: other agents, files, walkers and ground. Clue comes with two, `sirin` (cute, soft vector shapes) and `askeri` (military, pixel art). Yours can use any look, as long as all of its parts match.
+The map can look completely different: other agents, files, walkers and ground. Clue comes with three, `sirin` (cute, soft vector shapes), `askeri` (military, pixel art) and `deniz` (underwater, vector shapes with an ink outline). Yours can use any look, as long as all of its parts match.
 
-1. Copy the pair that is closer to your idea: `public/stiller/sirin.js` and `sirin.css`, or `askeri.js` and `askeri.css`. Rename both files to your style's id, for example `space.js` and `space.css`.
+1. Copy the pair that is closer to your idea: `public/stiller/sirin.js` and `sirin.css`, `askeri.js` and `askeri.css`, or `deniz.js` and `deniz.css`. Rename both files to your style's id, for example `space.js` and `space.css`.
 2. Change `id` and `ad` in the `.js` file. `ad` is a text key, so add it to `en.json` and `tr.json`.
 3. Draw your parts as SVG text in the `.js` file:
 
