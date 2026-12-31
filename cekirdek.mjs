@@ -183,3 +183,57 @@ export function ajanDurumu({ baslangic, dosyalar, gizliMi, haricMi }) {
   }
   return { durum, klasorler };
 }
+
+export const MOTORLAR = ['claude', 'gemini', 'codex'];
+
+export function ortakKopruVarMi(metin, hedef = 'AGENTS.md') {
+  if (typeof metin !== 'string' || !metin) return false;
+  const temiz = hedef.replace(/^\.\//, '');
+  return baglantilariBul(metin).some((l) => l.tur === 'ice' && l.ref.replace(/^\.\//, '') === temiz);
+}
+
+export function ortakKopruEkle(metin, hedef = 'AGENTS.md') {
+  const ham = typeof metin === 'string' ? metin : '';
+  if (ortakKopruVarMi(ham, hedef)) return ham;
+  if (!ham.trim()) return `@${hedef}\n`;
+  const son = /\r?\n\r?\n$/.test(ham) ? '' : /\r?\n$/.test(ham) ? '\n' : '\n\n';
+  return `${ham}${son}@${hedef}\n`;
+}
+
+// Proje kural dosyalarının motorlar arası uyumunu hesaplar.
+export function uyumHesapla({ kok, varMi, oku, motorDurum }) {
+  const bul = (adaylar) => adaylar.map((rel) => path.join(kok, rel)).find((p) => varMi(p)) || null;
+  const agents = bul(['AGENTS.md']);
+  const claude = bul(['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md']);
+  const gemini = bul(['GEMINI.md', '.gemini/GEMINI.md']);
+  const eksikDosyalar = [];
+  if (!agents) eksikDosyalar.push('AGENTS.md');
+  if (!claude) eksikDosyalar.push('CLAUDE.md');
+  if (!gemini) eksikDosyalar.push('GEMINI.md');
+  const projeBastanVar = (m) => Object.entries(motorDurum[m] || {}).some(([p, s]) => s?.d === 'bastan' && yolIci(p, kok));
+  const eksikMotorlar = MOTORLAR.filter((m) => !projeBastanVar(m));
+  const ortakBagli = {
+    claude: Boolean(agents && motorDurum.claude?.[agents]?.d === 'bastan'),
+    gemini: Boolean(agents && motorDurum.gemini?.[agents]?.d === 'bastan' && (!gemini || ortakKopruVarMi(oku(gemini) || '', path.relative(path.dirname(gemini), agents)))),
+    codex: Boolean(agents && motorDurum.codex?.[agents]?.d === 'bastan'),
+  };
+  const kopukMotorlar = [];
+  if (agents && claude && !ortakBagli.claude) kopukMotorlar.push('claude');
+  if (agents && gemini && !ortakBagli.gemini) kopukMotorlar.push('gemini');
+  const durum = !agents && !claude && !gemini && eksikMotorlar.length === MOTORLAR.length
+    ? 'bos'
+    : eksikDosyalar.length > 0 || eksikMotorlar.length > 0
+      ? 'eksik'
+      : kopukMotorlar.length > 0
+        ? 'kopuk'
+        : 'ortak';
+  return {
+    durum,
+    uyari: durum !== 'ortak',
+    dosyalar: { agents, claude, gemini },
+    eksikDosyalar,
+    eksikMotorlar,
+    kopukMotorlar,
+    ortakBagli,
+  };
+}

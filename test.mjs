@@ -10,7 +10,7 @@ import { komutCoz } from './sistem.mjs';
 import v8 from 'node:v8';
 import { spawn, spawnSync } from 'node:child_process';
 import { cevirici, dilBul } from './public/ceviri.js';
-import { tokenTahmini, baglantilariBul, okumaYasagi } from './cekirdek.mjs';
+import { tokenTahmini, baglantilariBul, okumaYasagi, ortakKopruVarMi, ortakKopruEkle, uyumHesapla } from './cekirdek.mjs';
 import { siteBul, yerler, neYapti, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import { guvenliKlasor } from './ses.mjs';
 import { duzYazi } from './terminal.mjs';
@@ -1535,5 +1535,140 @@ test('turUyarisi canlı model ve tekrar döngüsü uyarılarını doğru oluştu
       if (once[ad]) Object.defineProperty(globalThis, ad, once[ad]);
       else delete globalThis[ad];
     }
+  }
+});
+
+test('motor bazlı kural hizalama çeviri anahtarları her iki sözlükte bulunur', () => {
+  const okuJson = (p) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, p), 'utf8'));
+  const en = okuJson('public/diller/en.json');
+  const tr = okuJson('public/diller/tr.json');
+  const anahtarlar = [
+    'engineClaude', 'engineGemini', 'engineCodex', 'engineSelectLabel',
+    'engineRulesFor', 'readsFile', 'sharedViaAgents',
+    'ruleSyncTitle', 'ruleSyncDesc', 'ruleSyncMissing', 'ruleSyncUnlinked',
+    'ruleSyncConnect', 'ruleSyncSeparate', 'ruleSyncDoneShared',
+    'ruleSyncDoneSeparate', 'ruleSyncAllGood', 'errRuleSync',
+  ];
+  const appKaynak = fs.readFileSync(path.join(import.meta.dirname, 'public/app.js'), 'utf8') + '\n' + fs.readFileSync(path.join(import.meta.dirname, 'public/canli.js'), 'utf8');
+  for (const k of anahtarlar) {
+    assert.equal(typeof en[k], 'string', `en.json eksik: ${k}`);
+    assert.equal(typeof tr[k], 'string', `tr.json eksik: ${k}`);
+    assert.ok(en[k].length > 0 && tr[k].length > 0, `boş çeviri: ${k}`);
+    assert.ok(appKaynak.includes(`'${k}'`) || appKaynak.includes(`"${k}"`), `kullanılmayan yeni anahtar: ${k}`);
+  }
+});
+
+test('ortakKopruVarMi, ortakKopruEkle ve uyumHesapla motor uyumunu doğru hesaplar', () => {
+  assert.equal(ortakKopruVarMi('@AGENTS.md\n'), true);
+  assert.equal(ortakKopruVarMi('@./AGENTS.md\n'), true);
+  assert.equal(ortakKopruVarMi('```\n@AGENTS.md\n```\n'), false);
+  assert.equal(ortakKopruEkle('# Kural\n'), '# Kural\n\n@AGENTS.md\n');
+  assert.equal(ortakKopruEkle('# Kural\r\n'), '# Kural\r\n\n@AGENTS.md\n');
+  assert.equal(ortakKopruEkle('# Kural\r\n\r\n'), '# Kural\r\n\r\n@AGENTS.md\n');
+  assert.equal(ortakKopruEkle('# Kural\n\n@AGENTS.md\n'), '# Kural\n\n@AGENTS.md\n');
+  assert.equal(ortakKopruEkle(''), '@AGENTS.md\n');
+
+  const kok = path.join(T, 'uyum-birim');
+  const dosyalar = {
+    [path.join(kok, 'AGENTS.md')]: '# Ortak\n',
+    [path.join(kok, 'CLAUDE.md')]: '# Claude\n',
+    [path.join(kok, 'GEMINI.md')]: '# Gemini\n\n@AGENTS.md\n',
+  };
+  const kopuk = uyumHesapla({
+    kok,
+    varMi: (p) => Object.hasOwn(dosyalar, p),
+    oku: (p) => dosyalar[p] ?? null,
+    motorDurum: {
+      claude: { [path.join(kok, 'CLAUDE.md')]: { d: 'bastan' } },
+      gemini: { [path.join(kok, 'GEMINI.md')]: { d: 'bastan' }, [path.join(kok, 'AGENTS.md')]: { d: 'bastan' } },
+      codex: { [path.join(kok, 'AGENTS.md')]: { d: 'bastan' } },
+    },
+  });
+  assert.equal(kopuk.durum, 'kopuk');
+  assert.equal(kopuk.uyari, true);
+  assert.deepEqual(kopuk.kopukMotorlar, ['claude']);
+
+  dosyalar[path.join(kok, 'CLAUDE.md')] = '# Claude\n\n@AGENTS.md\n';
+  const ortak = uyumHesapla({
+    kok,
+    varMi: (p) => Object.hasOwn(dosyalar, p),
+    oku: (p) => dosyalar[p] ?? null,
+    motorDurum: {
+      claude: { [path.join(kok, 'CLAUDE.md')]: { d: 'bastan' }, [path.join(kok, 'AGENTS.md')]: { d: 'bastan' } },
+      gemini: { [path.join(kok, 'GEMINI.md')]: { d: 'bastan' }, [path.join(kok, 'AGENTS.md')]: { d: 'bastan' } },
+      codex: { [path.join(kok, 'AGENTS.md')]: { d: 'bastan' } },
+    },
+  });
+  assert.equal(ortak.durum, 'ortak');
+  assert.equal(ortak.uyari, false);
+});
+
+test('durum motorAjanlar/uyum döner ve POST /api/kural-hizala ortak/ayri kiplerini uygular', async () => {
+  assert.equal((await api('yeni-klasor', { ad: 'MotorTest' })).kod, 200);
+  const kok = path.join(T, 'kok/MotorTest');
+  const agentsP = path.join(kok, 'AGENTS.md');
+  const claudeP = path.join(kok, 'CLAUDE.md');
+  const geminiP = path.join(kok, 'GEMINI.md');
+
+  let d = (await api('durum')).j;
+  assert.equal(d.ajanlar.MotorTest[agentsP]?.d, 'bastan');
+  assert.equal(d.motorAjanlar.MotorTest.codex[agentsP]?.d, 'bastan');
+  assert.equal(d.motorAjanlar.MotorTest.gemini[agentsP]?.d, 'bastan');
+  assert.notEqual(d.motorAjanlar.MotorTest.claude[agentsP]?.d, 'bastan');
+  assert.equal(d.uyum.MotorTest.uyari, true);
+  assert.deepEqual(d.uyum.MotorTest.eksikDosyalar, ['CLAUDE.md', 'GEMINI.md']);
+
+  const ayri = await api('kural-hizala', { alan: 'MotorTest', kip: 'ayri' });
+  assert.equal(ayri.kod, 200);
+  assert.ok(fs.existsSync(claudeP) && fs.existsSync(geminiP));
+  assert.equal(ayri.j.uyum.durum, 'kopuk');
+
+  d = (await api('durum')).j;
+  assert.equal(d.motorAjanlar.MotorTest.claude[claudeP]?.d, 'bastan');
+  assert.equal(d.motorAjanlar.MotorTest.gemini[geminiP]?.d, 'bastan');
+  assert.equal(d.motorAjanlar.MotorTest.codex[claudeP]?.d, 'habersiz');
+
+  const eskiClaude = oku('kok/MotorTest/CLAUDE.md');
+  const ortak = await api('kural-hizala', { alan: 'MotorTest', kip: 'ortak' });
+  assert.equal(ortak.kod, 200);
+  assert.equal(ortak.j.uyum.durum, 'ortak');
+  assert.equal(ortak.j.uyum.uyari, false);
+  assert.ok(oku('kok/MotorTest/CLAUDE.md').startsWith(eskiClaude));
+  assert.match(oku('kok/MotorTest/CLAUDE.md'), /^@AGENTS\.md$/m);
+  assert.match(oku('kok/MotorTest/GEMINI.md'), /^@AGENTS\.md$/m);
+
+  const tekrar = await api('kural-hizala', { alan: 'MotorTest', kip: 'ortak' });
+  assert.equal(tekrar.kod, 200);
+  assert.deepEqual(tekrar.j.olusturulan, []);
+  assert.deepEqual(tekrar.j.guncellenen, []);
+
+  assert.equal((await api('kural-hizala', { alan: 'MotorTest', kip: 'gecersiz' })).kod, 400);
+  assert.equal((await api('kural-hizala', { alan: 'genel', kip: 'ortak' })).kod, 400);
+  assert.equal((await api('kural-hizala', { alan: 'YokOyle', kip: 'ortak' })).kod, 404);
+
+  assert.equal((await api('yeni-klasor', { ad: 'MotorOrtak' })).kod, 200);
+  const ortakKok = path.join(T, 'kok/MotorOrtak');
+  fs.rmSync(path.join(ortakKok, 'AGENTS.md'), { force: true });
+  y('kok/MotorOrtak/CLAUDE.md', '# Ozel Kural\n');
+  const ortakYeni = await api('kural-hizala', { alan: 'MotorOrtak', kip: 'ortak' });
+  assert.equal(ortakYeni.kod, 200);
+  assert.equal(ortakYeni.j.uyum.durum, 'ortak');
+  assert.equal(oku('kok/MotorOrtak/AGENTS.md'), '# Ozel Kural\n');
+  assert.match(oku('kok/MotorOrtak/CLAUDE.md'), /^# Ozel Kural\n\n@AGENTS\.md\n$/);
+  assert.equal(oku('kok/MotorOrtak/GEMINI.md'), '@AGENTS.md\n');
+});
+
+test('motor bazlı UI, canlı harita ve stil kontratları korunur', () => {
+  const app = fs.readFileSync(path.join(import.meta.dirname, 'public/app.js'), 'utf8');
+  for (const token of ['motorSecici', 'motorRozetleri', 'uyumKarti', 'kural-hizala', 'D.motorAjanlar', "'data-kip': 'ortak'", "'data-kip': 'ayri'", 'ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+    assert.ok(app.includes(token), `app.js ${token} içermeli`);
+  }
+  const canli = fs.readFileSync(path.join(import.meta.dirname, 'public/canli.js'), 'utf8');
+  for (const token of ['motorHaritasi', 'D().motorAjanlar', 'ajanAktifMotor', 'hubMotor']) {
+    assert.ok(canli.includes(token), `canli.js ${token} içermeli`);
+  }
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  for (const token of ['.motorrozetler', '.motorrozet', '.ajan-motorsec', '.uyumkart', '.ip.m-gemini', '.ip.m-codex']) {
+    assert.ok(stil.includes(token), `stil.css ${token} stilini içermeli`);
   }
 });

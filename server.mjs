@@ -10,7 +10,7 @@ import { turIzle } from './tur.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, okumaYasagi, desenRegex, sluglastir } from './cekirdek.mjs';
+import { baglantilariBul, coz, yeniRef, basligiBul, tokenTahmini, ajanDurumu, okumaKurali, okumaYasagi, desenRegex, sluglastir, MOTORLAR, ortakKopruEkle, uyumHesapla } from './cekirdek.mjs';
 import { chatDefteri } from './onbellek.mjs';
 import { oturumDefteri } from './oturum.mjs';
 import { sohbetKayitDefteri } from './sohbetkayit.mjs';
@@ -34,6 +34,8 @@ const VERI = duz(process.env.DEFTER_VERI) || VERI_YERI;
 const TARANAN = duz(process.env.DEFTER_KOK) || path.join(EV, 'Desktop');
 const TEK = !!process.env.DEFTER_TEK;   // taranan klasörün kendisi bir projedir
 const CLAUDE = duz(process.env.DEFTER_CLAUDE_DIR) || path.join(EV, '.claude');
+const GEMINI_DIR = duz(process.env.DEFTER_GEMINI_DIR) || (process.env.DEFTER_CLAUDE_DIR ? path.join(path.dirname(CLAUDE), 'gemini') : path.join(EV, '.gemini'));
+const CODEX_DIR = duz(process.env.DEFTER_CODEX_DIR) || (process.env.DEFTER_CLAUDE_DIR ? path.join(path.dirname(CLAUDE), 'codex') : path.join(EV, '.codex'));
 const CLAUDE_JSON = process.env.DEFTER_CLAUDE_DIR ? path.join(CLAUDE, '.claude.json') : path.join(EV, '.claude.json');
 const PROJELER = process.env.DEFTER_PROJELER || path.join(CLAUDE, 'projects');
 const MASAUSTU = process.env.DEFTER_MASAUSTU || path.join(CLAUDE_UYGULAMASI, 'claude-code-sessions');
@@ -59,6 +61,7 @@ const sohbetKaydi = sohbetKayitDefteri({ veri: VERI, hata: (...a) => hata(...a) 
 
 const ozet = (s) => crypto.createHash('sha1').update(s).digest('hex');
 const oku = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
+const normalDosya = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 // Arayüz dili: sayfa her istekte x-dil başlığıyla bildirir. Metinler public/diller içindedir, eksik olan İngilizceden gelir.
 const DIL_KLASORU = path.join(BURASI, 'public/diller');
 const DILLER = Object.fromEntries(fs.readdirSync(DIL_KLASORU).filter((x) => x.endsWith('.json')).sort().map((x) => [x.slice(0, -5), JSON.parse(fs.readFileSync(path.join(DIL_KLASORU, x), 'utf8'))]));
@@ -91,7 +94,7 @@ function gez(kok, fn, derinlik = 0) {
     if (g.isSymbolicLink()) continue;
     const p = path.join(kok, g.name);
     if (g.isDirectory()) {
-      if (ATLA.has(g.name) || (g.name === 'worktrees' && kok.endsWith('/.claude')) || g.name.endsWith('.app') || (g.name.startsWith('.') && g.name !== '.claude') || derinlik > 9) continue;
+      if (ATLA.has(g.name) || (g.name === 'worktrees' && kok.endsWith('/.claude')) || g.name.endsWith('.app') || (g.name.startsWith('.') && g.name !== '.claude' && g.name !== '.gemini') || derinlik > 9) continue;
       gez(p, fn, derinlik + 1);
     } else if (g.name.endsWith('.md')) fn(p);
   }
@@ -126,6 +129,10 @@ function tara() {
     if (a.id === GENEL) {
       for (const ad of fs.existsSync(a.kok) ? fs.readdirSync(a.kok) : []) if (ad.endsWith('.md')) ekle(path.join(a.kok, ad), ad);
       for (const alt of ['rules', 'agents', 'commands']) gez(path.join(a.kok, alt), (p) => ekle(p, path.relative(a.kok, p)));
+      const geminiGenel = path.join(GEMINI_DIR, 'GEMINI.md');
+      if (normalDosya(geminiGenel)) ekle(geminiGenel, '.gemini/GEMINI.md');
+      const codexGenel = path.join(CODEX_DIR, 'AGENTS.md');
+      if (normalDosya(codexGenel)) ekle(codexGenel, '.codex/AGENTS.md');
     } else {
       gez(a.kok, (p) => { const rel = path.relative(a.kok, p); if (rel !== UYGULAMA_DOSYASI && !rel.startsWith(ORTAK_KLASOR + '/')) ekle(p, rel); });
       if (dosyalar.size === once) return false;
@@ -180,10 +187,13 @@ function yaz(p, metin, kim = 'sen') {
 function dosyaTazele(p) {
   const e = dosyalar.get(p);
   if (!fs.existsSync(p)) { dosyalar.delete(p); return; }
-  const a = e ? alanBul(e.alan) : alanlar.find((x) => p.startsWith(x.kok + '/') || (x.hafiza && p.startsWith(x.hafiza + '/')));
+  const geminiGenel = path.join(GEMINI_DIR, 'GEMINI.md'), codexGenel = path.join(CODEX_DIR, 'AGENTS.md');
+  const a = e ? alanBul(e.alan) : alanlar.find((x) => p.startsWith(x.kok + '/') || (x.hafiza && p.startsWith(x.hafiza + '/')))
+    || ((p === geminiGenel || p === codexGenel) ? alanBul(GENEL) : null);
   if (!a) return;
   const hafiza = !!(a.hafiza && p.startsWith(a.hafiza + '/'));
-  const d = dosyaOku(p, a, path.relative(hafiza ? a.hafiza : a.kok, p), hafiza);
+  const rel = p === geminiGenel ? '.gemini/GEMINI.md' : p === codexGenel ? '.codex/AGENTS.md' : path.relative(hafiza ? a.hafiza : a.kok, p);
+  const d = dosyaOku(p, a, rel, hafiza);
   if (d) dosyalar.set(p, d);
 }
 
@@ -248,27 +258,102 @@ function rehberYaz(a, hepsi, sira = siraOku(a)) {
   const satirlar = sirala(new Set(liste), sira).map((y) => '@' + path.relative(path.dirname(p), y).replace(/ /g, '\\ '));
   fs.writeFileSync(p, `# Clue\n\n${cevir('ruleListNote')}\n\n${sira.length ? `${cevir('ruleOrderNote')}\n\n${sira.map((y, i) => `${i + 1}. \`${ic(y) ? path.relative(a.kok, y) : evli(y)}\``).join('\n')}\n` : ''}${sira.length && satirlar.length ? '\n' : ''}${satirlar.length ? satirlar.join('\n') + '\n' : ''}`);
 }
-function dogalBaslangic(a) {
+function dogalBaslangic(a, motor = null) {
   const l = [];
   const varsa = (p) => { if (dosyalar.has(p)) { l.push(p); return true; } return false; };
+  if (motor === 'gemini') {
+    varsa(path.join(GEMINI_DIR, 'GEMINI.md'));
+    if (a.id !== GENEL) ['GEMINI.md', '.gemini/GEMINI.md', 'AGENTS.md'].forEach((x) => varsa(path.join(a.kok, x)));
+    return l;
+  }
+  if (motor === 'codex') {
+    varsa(path.join(CODEX_DIR, 'AGENTS.md'));
+    if (a.id !== GENEL) ['AGENTS.md', 'AGENTS.override.md'].forEach((x) => varsa(path.join(a.kok, x)));
+    return l;
+  }
   varsa(path.join(CLAUDE, 'CLAUDE.md'));
   for (const d of dosyalar.values()) if (d.alan === GENEL && d.rel.startsWith('rules/') && !kosullu(d)) l.push(d.yol);
   if (a.id !== GENEL) {
     const claude = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md'].map((x) => varsa(path.join(a.kok, x))).some(Boolean);
-    if (!claude) ['AGENTS.md', '.claude/AGENTS.md'].forEach((x) => varsa(path.join(a.kok, x)));
+    if (!claude && motor !== 'claude') ['AGENTS.md', '.claude/AGENTS.md'].forEach((x) => varsa(path.join(a.kok, x)));
     for (const d of dosyalar.values()) if (d.alan === a.id && !d.hafiza && d.rel.startsWith('.claude/rules/') && !kosullu(d)) l.push(d.yol);
     varsa(path.join(a.hafiza, 'MEMORY.md'));
   }
   return l;
 }
-function ajan(a) {
-  const ay = ayarlar(a);
-  const r = ajanDurumu({ baslangic: [...dogalBaslangic(a), ...rehberOku(a)], dosyalar, ...ay });
+function motorAjan(a, motor = null) {
+  const claudeMu = !motor || motor === 'claude';
+  const ay = claudeMu ? ayarlar(a) : { gizliMi: () => false, haricMi: () => false };
+  const baslangic = claudeMu ? [...dogalBaslangic(a, motor), ...rehberOku(a)] : dogalBaslangic(a, motor);
+  const r = ajanDurumu({ baslangic, dosyalar, ...ay });
   for (const d of dosyalar.values()) {
     if (r.durum[d.yol] || (d.alan !== a.id && d.alan !== GENEL)) continue;
-    r.durum[d.yol] = { d: ay.gizliMi(d.yol) ? 'gizli' : d.hafiza || [...r.klasorler].some((k) => d.yol.startsWith(k + '/')) ? 'klasor' : 'habersiz' };
+    r.durum[d.yol] = {
+      d: ay.gizliMi(d.yol)
+        ? 'gizli'
+        : (claudeMu && d.hafiza) || [...r.klasorler].some((k) => d.yol.startsWith(k + '/'))
+          ? 'klasor'
+          : 'habersiz',
+    };
   }
   return r.durum;
+}
+const ajan = (a) => motorAjan(a);
+const motorAjanlarHaritasi = (a) => Object.fromEntries(MOTORLAR.map((m) => [m, motorAjan(a, m)]));
+const kuralUyumuAl = (a, motorDurum = motorAjanlarHaritasi(a)) => uyumHesapla({
+  kok: a.kok,
+  varMi: (p) => dosyalar.has(p),
+  oku: (p) => dosyalar.get(p)?.metin ?? oku(p),
+  motorDurum,
+});
+function kuralHizala(a, kip) {
+  if (kip !== 'ortak' && kip !== 'ayri') throw hata(400, 'errBadRequest');
+  const agentsP = path.join(a.kok, 'AGENTS.md');
+  const claudeP = path.join(a.kok, 'CLAUDE.md');
+  const geminiP = path.join(a.kok, 'GEMINI.md');
+  for (const p of [agentsP, claudeP, geminiP]) {
+    if (fs.lstatSync(p, { throwIfNoEntry: false })?.isDirectory()) throw hata(409, 'errRuleSync');
+  }
+  const olusturulan = [], guncellenen = [];
+  if (kip === 'ortak') {
+    if (!fs.existsSync(agentsP)) {
+      const kaynakAdaylari = ['CLAUDE.md', '.claude/CLAUDE.md', 'GEMINI.md', '.gemini/GEMINI.md', 'CLAUDE.local.md', 'AGENTS.override.md'];
+      const kaynak = kaynakAdaylari.map((rel) => oku(path.join(a.kok, rel))).find((m) => typeof m === 'string' && m.trim());
+      yaz(agentsP, kaynak ?? `# ${a.ad}\n`);
+      olusturulan.push(agentsP);
+    }
+    for (const p of [claudeP, geminiP]) {
+      if (fs.existsSync(p)) {
+        const eski = oku(p) ?? '';
+        const yeni = ortakKopruEkle(eski, 'AGENTS.md');
+        if (yeni !== eski) {
+          yaz(p, yeni);
+          guncellenen.push(p);
+        }
+      } else {
+        yaz(p, '@AGENTS.md\n');
+        olusturulan.push(p);
+      }
+    }
+  } else {
+    const varMi = (adaylar) => adaylar.some((rel) => fs.existsSync(path.join(a.kok, rel)));
+    const eksikler = [
+      [!varMi(['AGENTS.md']), agentsP],
+      [!varMi(['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md']), claudeP],
+      [!varMi(['GEMINI.md', '.gemini/GEMINI.md']), geminiP],
+    ];
+    for (const [eksik, p] of eksikler) {
+      if (!eksik) continue;
+      yaz(p, `# ${a.ad}\n`);
+      olusturulan.push(p);
+    }
+  }
+  const degisen = [...olusturulan, ...guncellenen];
+  if (degisen.length) {
+    tara();
+    bildir({ t: 'degisti', yollar: degisen });
+  }
+  return { kip, olusturulan, guncellenen, uyum: kuralUyumuAl(a) };
 }
 
 function gorunurluk(a, p, istenen) {
@@ -328,17 +413,23 @@ function sinirlar() {
 }
 const disari = (d) => ({ yol: d.yol, alan: d.alan, rel: d.rel, hafiza: d.hafiza, baslik: d.baslik, satir: d.satir, token: d.token, mtime: d.mtime,
   baglar: d.baglar.filter((l) => l.hedef || l.kirik).map((l) => ({ ref: l.ref, tur: l.tur, hedef: l.hedef, kirik: !!l.kirik })) });
-const durum = () => ({
-  sistem: { kok: path.basename(TARANAN), tek: TEK, claude: MAC || WINDOWS },
-  alanlar: alanlar.map((a) => ({ id: a.id, ad: a.id === GENEL ? cevir('allAgents') : a.ad, kok: a.kok })),
-  dosyalar: [...dosyalar.values()].map(disari),
-  ajanlar: Object.fromEntries(alanlar.map((a) => [a.id, ajan(a)])),
-  sinirlar: sinirlar(),
-  sira: Object.fromEntries(alanlar.map((a) => [a.id, sirala(bastanlar(a), siraOku(a))])),
-  siraVar: alanlar.filter((a) => a.id !== GENEL && siraOku(a).length).map((a) => a.id),
-  simgeler,
-  oksuz: alanlar.flatMap((a) => (a.id === GENEL ? [] : kopyalar(a).filter((k) => !dosyalar.has(k.asil)).map((k) => ({ alan: a.id, asil: k.asil })))),
-});
+const durum = () => {
+  const motorAjanlar = Object.fromEntries(alanlar.map((a) => [a.id, motorAjanlarHaritasi(a)]));
+  const uyum = Object.fromEntries(alanlar.filter((a) => a.id !== GENEL).map((a) => [a.id, kuralUyumuAl(a, motorAjanlar[a.id])]));
+  return {
+    sistem: { kok: path.basename(TARANAN), tek: TEK, claude: MAC || WINDOWS },
+    alanlar: alanlar.map((a) => ({ id: a.id, ad: a.id === GENEL ? cevir('allAgents') : a.ad, kok: a.kok })),
+    dosyalar: [...dosyalar.values()].map(disari),
+    ajanlar: Object.fromEntries(alanlar.map((a) => [a.id, ajan(a)])),
+    motorAjanlar,
+    uyum,
+    sinirlar: sinirlar(),
+    sira: Object.fromEntries(alanlar.map((a) => [a.id, sirala(bastanlar(a), siraOku(a))])),
+    siraVar: alanlar.filter((a) => a.id !== GENEL && siraOku(a).length).map((a) => a.id),
+    simgeler,
+    oksuz: alanlar.flatMap((a) => (a.id === GENEL ? [] : kopyalar(a).filter((k) => !dosyalar.has(k.asil)).map((k) => ({ alan: a.id, asil: k.asil })))),
+  };
+};
 
 // ---------- dosya işlemleri ----------
 const dosyaSart = (p) => dosyalar.get(p) || (() => { throw hata(404, 'errFileMoved'); })();
@@ -762,6 +853,8 @@ function izle() {
   const kur = (dir, recursive, suz) => { try { fs.watch(dir, { recursive }, (_, f) => { if (f && (!suz || suz(duz(f)))) degisti(path.join(dir, f)); }).on('error', () => {}); } catch {} };
   kur(TARANAN, true);
   kur(CLAUDE, false, (f) => /\.(md|json)$/.test(f));
+  kur(GEMINI_DIR, false, (f) => f === 'GEMINI.md');
+  kur(CODEX_DIR, false, (f) => f === 'AGENTS.md');
   for (const alt of ['rules', 'agents', 'commands']) kur(path.join(CLAUDE, alt), true);
   for (const a of alanlar) if (a.hafiza) kur(a.hafiza, true);
 }
@@ -963,6 +1056,13 @@ const YOLLAR = {
   'POST /api/kural-bilerek': (q, g) => {
     const a = ajanSart(g.alan); if (!kuralDurumu(a).bulgular.some((b) => b.iz === g.iz)) throw hata(404, 'errRulesChanged');
     kuralKaydi.bilerek = [...kuralKaydi.bilerek.filter((x) => x !== g.iz), ...(g.bilerek ? [g.iz] : [])].slice(-2000); kuralYaz(); return kuralDurumu(a);
+  },
+  'POST /api/kural-hizala': (q, g) => {
+    nesneGirdi(g);
+    if (typeof g.alan !== 'string' || !g.alan.trim() || g.alan === GENEL) throw hata(400, 'errAgentNotFound');
+    const a = alanBul(g.alan);
+    if (!a) throw hata(404, 'errAgentNotFound');
+    return kuralHizala(a, g.kip);
   },
   'GET /api/dosya': (q) => { const d = dosyaSart(q.get('p')); return { metin: d.metin, ozet: ozet(d.metin) }; },
   'POST /api/dosya': (q, g) => {

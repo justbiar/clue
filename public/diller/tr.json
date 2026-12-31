@@ -820,5 +820,22 @@
   "swLinkTitle": "Ajan etkileşimleri",
   "swLinkFromTo": "{from} → {to}",
   "swLinkCount": "{n} mesaj",
-  "swLinksEmpty": "Bu ajanlar arasında henüz mesaj aktarılmadı."
+  "swLinksEmpty": "Bu ajanlar arasında henüz mesaj aktarılmadı.",
+  "engineClaude": "Claude",
+  "engineGemini": "Gemini",
+  "engineCodex": "ChatGPT",
+  "engineSelectLabel": "Motor",
+  "engineRulesFor": "{engine} için kurallar",
+  "readsFile": "{engine} bu dosyayı okuyor",
+  "sharedViaAgents": "AGENTS.md üzerinden ortak",
+  "ruleSyncTitle": "Kural dosyaları hizalı değil",
+  "ruleSyncDesc": "Bu klasörde farklı yapay zeka motorları farklı kural dosyaları okuyor.",
+  "ruleSyncMissing": "{engines} için eksik: {files}",
+  "ruleSyncUnlinked": "CLAUDE.md veya GEMINI.md, AGENTS.md dosyasına bağlı değil.",
+  "ruleSyncConnect": "Ortak AGENTS.md'ye bağla",
+  "ruleSyncSeparate": "Eksik dosyaları ayrı aç",
+  "ruleSyncDoneShared": "Ortak AGENTS.md'ye bağlandı.",
+  "ruleSyncDoneSeparate": "Eksik kural dosyaları oluşturuldu.",
+  "ruleSyncAllGood": "Tüm motorlar hizalı.",
+  "errRuleSync": "Kural dosyaları hizalanamadı."
 }

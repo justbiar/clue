@@ -34,15 +34,19 @@ const kazanMotorlari = (x) => { const l = kimler(x).map((m) => m.motor); return 
 // Detay haritasındaki kazan da aynı işareti taşır. is: Claude'dan başka şu an çalışanlar
 export function kazandaki(alan) { const x = halAl(alan), l = kazanMotorlari(x); return { m: l.includes(x.motor) ? x.motor : l[0], l, is: kimler(x).filter((q) => q.durum === 'calisiyor' && q.motor !== 'claude').map((q) => q.motor) }; }
 // Clue'nun dışında açılan Gemini ve ChatGPT, klasörü haritada yoksa kendi kazanını alır
+const hubMotor = (a) => { const x = halAl(a), l = kazanMotorlari(x); return l.includes(x.motor) ? x.motor : l[0]; };
+const motorEtiket = (m) => cevir(m === 'gemini' ? 'engineGemini' : m === 'codex' ? 'engineCodex' : 'engineClaude');
 let disAjan = [];
 const ayriAjan = () => disAjan.filter((m) => !K.ajan?.includes(m.alan));
 const disAdi = (m, ctx) => `${motorAdi(m.motor)} · ${(m.alan && ctx.alan(m.alan)?.ad) || m.klasor}`;
 export function calisanOlay({ alanlar, disarda = [] }) {
+  const onceMotor = (K.ajan || []).map((a) => `${a}:${hubMotor(a)}`).join(',');
   for (const x of hal.values()) x.dis = BOSTA;
   for (const [a, d] of Object.entries(alanlar)) halAl(a).dis = d;
   const imza = () => ayriAjan().map((m) => m.k).join('|'), once = imza(); disAjan = disarda.map((m) => ({ ...m, k: `x:${m.motor}:${m.alan || '/' + m.klasor}` }));
   for (const m of disAjan) if (m.alan) { const x = halAl(m.alan); x.dis = { ...x.dis, motorlar: [...x.dis.motorlar, m] }; }
-  if (once === imza()) sahne?.halCiz(); else sahne?.guncelle();
+  const yeniMotor = (K.ajan || []).map((a) => `${a}:${hubMotor(a)}`).join(',');
+  if (once === imza() && onceMotor === yeniMotor) sahne?.halCiz(); else sahne?.guncelle();
 }
 const gecici = new Map();         // `ajan>yol` -> bitiş: ipi olmayan ama okunan dosya
 let sahne = null; const hepsiAcik = new Set();
@@ -52,9 +56,9 @@ const tepsiKapali = new Set(kayit.tepsiKapali || []);   // sol tepsi: sohbet lis
 export function panelYerSifirla() { K.pyer = {}; K.tepsiYer = null; sakla(); sahne?.panelKoy(); }
 
 export function motorVer(alan, motor, token) {
-  const x = halAl(alan); x.motor = motor;
+  const x = halAl(alan), degisti = x.motor !== motor; x.motor = motor;
   if (token != null) x.tasinan = token;
-  sahne?.kazanCiz(alan);
+  if (degisti && sahne) sahne.guncelle(); else sahne?.kazanCiz(alan);
 }
 export function canliOlay(o, ctx) {
   if (o.e === 'yer') return;   // yalnız Bilgisayar sekmesini ilgilendirir
@@ -130,7 +134,7 @@ export function canliHarita(tuval, ctx) {
       if (bagliIp.has(e)) {
         e.cizgi.style.opacity = '0.96';
         e.cizgi.style.strokeWidth = e.tur === 'bastan' ? '3.5' : '2.3';
-        if (e.tur !== 'bastan') e.cizgi.style.stroke = 'var(--claude)';
+        if (e.tur !== 'bastan') e.cizgi.style.stroke = e.motor === 'gemini' ? 'var(--gemini, #4a80e8)' : e.motor === 'codex' ? 'var(--codex, #2b9e80)' : 'var(--claude)';
       } else {
         e.cizgi.style.opacity = '0.16';
       }
@@ -168,23 +172,52 @@ export function canliHarita(tuval, ctx) {
   }
 
   // ---- veriden düğüm ve ip ----
+  const motorHaritasi = (alan, motor = 'claude') => {
+    const ma = D().motorAjanlar?.[alan]?.[motor];
+    if (ma && typeof ma === 'object') return ma;
+    return motor === 'claude' ? (D().ajanlar?.[alan] || {}) : {};
+  };
+  const ajanAktifMotor = (a) => {
+    const x = halAl(a), l = kazanMotorlari(x);
+    return l.includes(x.motor) ? x.motor : l[0];
+  };
   function kur() {
     const dugum = new Map(), ip = new Map();
     const ekle = (k, v) => { if (!dugum.has(k)) dugum.set(k, { k, ajanlar: new Set(), ...v }); return dugum.get(k); };
     const bag = (a, b, v) => { const k = a + '>' + b; const e = ip.get(k); if (e) e.yollar.push(...v.yollar); else ip.set(k, { k, a, b, ...v }); };
-    for (const a of K.ajan) ekle('a:' + a, { tur: 'ajan', a });
-    for (const m of ayriAjan()) ekle(m.k, { tur: 'dis' });
+    const disList = ayriAjan();
+    for (const a of K.ajan) ekle('a:' + a, { tur: 'ajan', a, motor: ajanAktifMotor(a) });
+    for (const m of disList) ekle(m.k, { tur: 'dis', motor: m.motor, alan: m.alan || null });
     const tek = new Set(K.serbest.filter(ctx.dosya));
-    for (const a of K.ajan) for (const [p, s] of Object.entries(D().ajanlar[a])) { const d = ctx.dosya(p); if (s.d === 'bastan' || (s.d === 'yol' && d.alan !== a) || (s.d === 'gizli') || (!d.rel.includes('/') && !d.hafiza)) tek.add(p); }
+    for (const a of K.ajan) {
+      const m = ajanAktifMotor(a);
+      for (const [p, s] of Object.entries(motorHaritasi(a, m))) { const d = ctx.dosya(p); if (!d) continue; if (s.d === 'bastan' || (s.d === 'yol' && d.alan !== a) || (s.d === 'gizli') || (!d.rel.includes('/') && !d.hafiza)) tek.add(p); }
+    }
+    for (const dm of disList) {
+      if (!dm.alan) continue;
+      for (const [p, s] of Object.entries(motorHaritasi(dm.alan, dm.motor))) { const d = ctx.dosya(p); if (!d) continue; if (s.d === 'bastan' || (s.d === 'yol' && d.alan !== dm.alan) || (!d.rel.includes('/') && !d.hafiza)) tek.add(p); }
+    }
     for (const [k, t] of gecici) { if (t < Date.now()) gecici.delete(k); else tek.add(k.slice(k.indexOf('>') + 1)); }
     for (const p of tek) ekle('d:' + p, { tur: 'dosya', d: ctx.dosya(p) });
     const grupAnahtari = (d) => `k:${d.alan}/${d.hafiza ? cevir('memory') : d.rel.split('/')[0]}`;
-    for (const a of K.ajan) for (const [p, s] of Object.entries(D().ajanlar[a])) {
-      const d = ctx.dosya(p);
-      if (tek.has(p)) { const n = dugum.get('d:' + p); if (s.d === 'bastan' || s.d === 'yol' || s.d === 'klasor') { n.ajanlar.add(a); bag('a:' + a, n.k, { tur: s.d === 'bastan' ? 'bastan' : 'yol', alan: a, yollar: [p] }); } else if (!n.ajanlar.size) n.yakin = a; if (s.d === 'gizli' && d.alan === a) n.gizli = true; continue; }
-      const gk = grupAnahtari(d), n = ekle(gk, { tur: 'grup', ad: gk.slice(gk.indexOf('/') + 1), l: [], hafiza: d.hafiza });
-      if (!n.l.includes(d)) n.l.push(d);
-      if (s.d === 'habersiz') { if (!n.ajanlar.size) n.yakin = a; } else { n.ajanlar.add(a); bag('a:' + a, gk, { tur: 'yol', alan: a, yollar: [p] }); }
+    for (const a of K.ajan) {
+      const m = ajanAktifMotor(a);
+      for (const [p, s] of Object.entries(motorHaritasi(a, m))) {
+        const d = ctx.dosya(p); if (!d) continue;
+        if (tek.has(p)) { const n = dugum.get('d:' + p); if (s.d === 'bastan' || s.d === 'yol' || s.d === 'klasor') { n.ajanlar.add(a); bag('a:' + a, n.k, { tur: s.d === 'bastan' ? 'bastan' : 'yol', alan: a, motor: m, yollar: [p] }); } else if (!n.ajanlar.size) n.yakin = a; if (s.d === 'gizli' && d.alan === a) n.gizli = true; continue; }
+        const gk = grupAnahtari(d), n = ekle(gk, { tur: 'grup', ad: gk.slice(gk.indexOf('/') + 1), l: [], hafiza: d.hafiza });
+        if (!n.l.includes(d)) n.l.push(d);
+        if (s.d === 'habersiz') { if (!n.ajanlar.size) n.yakin = a; } else { n.ajanlar.add(a); bag('a:' + a, gk, { tur: 'yol', alan: a, motor: m, yollar: [p] }); }
+      }
+    }
+    for (const dm of disList) {
+      if (!dm.alan) continue;
+      for (const [p, s] of Object.entries(motorHaritasi(dm.alan, dm.motor))) {
+        if (s.d !== 'bastan' && s.d !== 'yol' && s.d !== 'klasor') continue;
+        const d = ctx.dosya(p); if (!d) continue;
+        if (tek.has(p)) { const n = dugum.get('d:' + p); n.ajanlar.add(dm.alan); bag(dm.k, n.k, { tur: s.d === 'bastan' ? 'bastan' : 'yol', alan: dm.alan, motor: dm.motor, yollar: [p] }); }
+        else { const gk = grupAnahtari(d), n = ekle(gk, { tur: 'grup', ad: gk.slice(gk.indexOf('/') + 1), l: [], hafiza: d.hafiza }); if (!n.l.includes(d)) n.l.push(d); n.ajanlar.add(dm.alan); bag(dm.k, gk, { tur: 'yol', alan: dm.alan, motor: dm.motor, yollar: [p] }); }
+      }
     }
     for (const k of gecici.keys()) { const i = k.indexOf('>'), a = k.slice(0, i), p = k.slice(i + 1); if (dugum.has('a:' + a) && !ip.has(`a:${a}>d:${p}`)) { dugum.get('d:' + p).ajanlar.add(a); bag('a:' + a, 'd:' + p, { tur: 'gecici', alan: a, yollar: [p] }); } }
     for (const n of [...dugum.values()]) if (n.tur === 'grup' && K.acik.has(n.k)) for (const d of n.l) { ekle('d:' + d.yol, { tur: 'dosya', d, ust: n.k }); bag(n.k, 'd:' + d.yol, { tur: 'ic', yollar: [d.yol] }); }
@@ -254,7 +287,7 @@ export function canliHarita(tuval, ctx) {
       n.e = h('div.dg.grup.rb-spot' + (n.ajanlar.size ? '' : '.bosta'), { tabIndex: 0, role: 'button', 'aria-expanded': String(K.acik.has(n.k)), title: K.acik.has(n.k) ? cevir('close') : cevir('showContents') }, n.hafiza ? ikon('beyin') : ctx.simge(`${ctx.alan(n.l[0].alan).kok}/${n.ad}`, 'klasor'), h('span.t', n.ad), h('span.sy.rb-sayac', n.l.length));
       n.tikla = () => { const aciliyor = !K.acik.has(n.k); aciliyor ? K.acik.add(n.k) : K.acik.delete(n.k); yeniAcilanGrup = aciliyor ? n.k : null; sakla(); guncelle(); yeniAcilanGrup = null; };
     } else {
-      const b = [...K.ajan].some((a) => D().ajanlar[a][n.d.yol]?.d === 'bastan');
+      const b = [...K.ajan].some((a) => motorHaritasi(a, ajanAktifMotor(a))[n.d.yol]?.d === 'bastan') || ayriAjan().some((dm) => dm.alan && motorHaritasi(dm.alan, dm.motor)[n.d.yol]?.d === 'bastan');
       n.e = h('div.dg.rb-spot' + (b ? '.bastan' : '') + (n.gizli ? '.gizli' : '') + (n.ajanlar.size || n.ust ? '' : '.bosta'), { tabIndex: 0, role: 'button', title: `${ctx.alan(n.d.alan).ad} / ${n.d.rel}` }, ctx.simge(n.d.yol, n.gizli ? 'kapaligoz' : b ? 'simsek' : 'dosya'), h('span.t', taban(n.d)), nokta);
       n.e.setAttribute('aria-label', n.e.title);
       n.tikla = () => kartAc(n);
@@ -267,9 +300,9 @@ export function canliHarita(tuval, ctx) {
     const bilgi = [cevir('mapArrows')];
     if (n.tur === 'dosya') {
       for (const a of K.ajan) {
-        const durum = D().ajanlar[a][n.d.yol]?.d;
+        const m = ajanAktifMotor(a), durum = motorHaritasi(a, m)[n.d.yol]?.d;
         const ad = { bastan: 'alwaysReads', yol: 'onDemandTitle', klasor: 'onDemandTitle', gizli: 'hiddenTitle' }[durum];
-        bilgi.push(ctx.alan(a).ad + ': ' + cevir(ad || 'unknownTitle'));
+        bilgi.push(`${ctx.alan(a).ad} (${motorEtiket(m)}): ${cevir(ad || 'unknownTitle')}`);
       }
       if (!n.d.hafiza) bilgi.push(cevir('mapVisibility'));
     }
@@ -301,9 +334,9 @@ export function canliHarita(tuval, ctx) {
     const parca = svg('g'), ust_ = svg('g');
     for (const n of N.values()) dugumCiz(n);
     for (const e of E.values()) {
-      e.cizgi = svg('path', { class: 'ip ' + e.tur }); e.dokun = svg('path', { class: 'ipdokun' });
+      e.cizgi = svg('path', { class: 'ip ' + e.tur + (e.motor && e.motor !== 'claude' ? ' m-' + e.motor : '') }); e.dokun = svg('path', { class: 'ipdokun' });
       const hafiza = e.yollar.every((p) => ctx.dosya(p)?.hafiza);
-      if (e.alan && !hafiza && e.tur !== 'gecici') { e.dokun.addEventListener('pointerenter', () => kesGoster(e)); e.dokun.addEventListener('pointerleave', kesGizle); e.dokun.addEventListener('click', () => kesGoster(e)); } else e.dokun.style.pointerEvents = 'none';
+      if (e.alan && !hafiza && e.tur !== 'gecici' && (!e.motor || e.motor === 'claude')) { e.dokun.addEventListener('pointerenter', () => kesGoster(e)); e.dokun.addEventListener('pointerleave', kesGizle); e.dokun.addEventListener('click', () => kesGoster(e)); } else e.dokun.style.pointerEvents = 'none';
       parca.append(e.cizgi, e.dokun); ipKoy(e);
     }
     ipler.replaceChildren(parca, ust_); ipler.ust = ust_;
@@ -396,7 +429,7 @@ export function canliHarita(tuval, ctx) {
   // baştan okunan dosyaların ipleri ajana, oradan rafa akar; sonra kazan yeni aracın rengine döner
   function devret(a) {
     const n = N.get('a:' + a), hedef = [...rafta.querySelectorAll('.rafhedef')].find((e) => e.dataset.motor === halAl(a).motor); if (!n) return;
-    akit(a, Object.entries(D().ajanlar[a]).filter(([, s]) => s.d === 'bastan').map(([p]) => p), true, true);
+    akit(a, Object.entries(motorHaritasi(a, halAl(a).motor)).filter(([, s]) => s.d === 'bastan').map(([p]) => p), true, true);
     const az = hareketAz();
     if (hedef && !az) {
       const r = hedef.getBoundingClientRect(), [x, y] = dunyada({ clientX: r.left + 24, clientY: r.top + r.height / 2 }), c = svg('path', { class: 'ip yanik', d: yolu(n, { x, y }) }); ipler.ust.append(c);
@@ -549,7 +582,22 @@ export function canliHarita(tuval, ctx) {
     kartKapat(); const p = n.d.yol; seciliKartDugum = n.k;
     // Dosyanın içeriği kartta okunur, içindeki bağlantılar o dosyayı açar
     const onizle = h('div.donizle.md', { onclick: (o) => { const a = o.target.closest('.bag'); if (a) ctx.ac(a.dataset.p); } }, h('p.bos', '…'));
-    const kart = seciliKart = h('div.dkart.rb-spot', { role: 'dialog', 'aria-label': n.d.baslik }, h('b', n.d.baslik), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`), onizle,
+    // Dosyanın hangi motorlarca okunduğunu gösteren rozetler (D.motorAjanlar mevcutsa)
+    const okuyanRozetler = (() => {
+      if (!D().motorAjanlar) return null;
+      const rozetler = [];
+      for (const m of ['claude', 'gemini', 'codex']) {
+        const durum = D().motorAjanlar[n.d.alan]?.[m]?.[p]?.d;
+        if (durum !== 'bastan' && durum !== 'yol' && durum !== 'klasor') continue;
+        const ad = motorEtiket(m);
+        const acikla = durum === 'bastan' ? cevir('readsFile', { engine: ad }) : `${ad} · ${cevir('onDemandTitle')}`;
+        const r = h('span.motorrozet' + (durum === 'bastan' ? '.bastan' : '.yol'), { title: acikla, 'aria-label': acikla }, motorIkon(m), h('span', ad));
+        r.dataset.motor = m;
+        rozetler.push(r);
+      }
+      return rozetler.length ? h('div.motorrozetler', rozetler) : null;
+    })();
+    const kart = seciliKart = h('div.dkart.rb-spot', { role: 'dialog', 'aria-label': n.d.baslik }, h('b', n.d.baslik), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`), okuyanRozetler, onizle,
       n.d.hafiza ? h('p.bos', cevir('memoryManaged')) : K.ajan.filter((a) => D().ajanlar[a][p] || n.d.alan !== a).map((a) => {
         const s = D().ajanlar[a][p]?.d, su = s === 'bastan' ? 'bastan' : !s || s === 'gizli' ? 'gizli' : 'gerekince', dis = n.d.alan !== a && n.d.alan !== 'genel';
         return h('label', h('span', ctx.alan(a).ad), h('select', { 'aria-label': ctx.alan(a).ad + ' – ' + cevir('visibilityOf', { file: n.d.rel }), onchange: (o) => (o.target.value === 'bastan' ? bagla(a, p) : ctx.durumVer(a, p, o.target.value).catch((x) => { tost(x.message); guncelle(); })) },
@@ -689,7 +737,7 @@ export function canliHarita(tuval, ctx) {
   function olay(o) {
     halCiz();
     if (!K.ajan.includes(o.alan)) return;
-    if (o.e === 'istek' && o.ilk) akit(o.alan, yurut(o.alan, Object.entries(D().ajanlar[o.alan]).filter(([, s]) => s.d === 'bastan').map(([p]) => p), { kendi: true }), false, true);
+    if (o.e === 'istek' && o.ilk) akit(o.alan, yurut(o.alan, Object.entries(motorHaritasi(o.alan, o.motor || halAl(o.alan).motor)).filter(([, s]) => s.d === 'bastan').map(([p]) => p), { kendi: true }), false, true);
     const i = isler.get(o.id); if (!i) return;
     if (o.e === 'basla') {
       const yeni = i.yollar.filter((p) => !uclar(o.alan, p));

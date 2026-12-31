@@ -91,7 +91,6 @@
     "one": "{n} hook",
     "other": "{n} hook"
   },
-  "live": "Canlı",
   "stepByStep": "Addım-addım",
   "stepsHint": "Soldan sağa: Claude haradan başlayır və hansı fayl hansına aparır.",
   "liveHint": "Söhbət üçün Claude-a, təfərrüatlar üçün iki dəfə klikləyin. Faylı yükləmək üçün üzərindəki nöqtəni Claude-a sürükləyin. Sapı kəsmək üçün kursoru üzərinə gətirin.",

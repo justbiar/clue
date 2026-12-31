@@ -1231,3 +1231,113 @@ body:not(.yansiz) #yan {
     max-width: 100%;
   }
 }
+
+/* Motor bazlı kural dosyaları: ipler, rozetler, seçici ve uyum kartı */
+.ip.m-gemini { stroke: var(--gemini, #4a80e8); opacity: .58; }
+.ip.m-gemini.bastan { stroke: var(--gemini, #4a80e8); stroke-width: 3; opacity: .82; }
+.ip.m-codex { stroke: var(--codex, #2b9e80); opacity: .58; }
+.ip.m-codex.bastan { stroke: var(--codex, #2b9e80); stroke-width: 3; opacity: .82; }
+.ip.m-gemini.yanik,
+.ip.m-codex.yanik { stroke: var(--isik); opacity: 1; stroke-width: 4.5; }
+
+.motorrozetler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.dkart .motorrozetler { margin-top: 8px; }
+.kart .motorrozetler { margin-top: 3px; }
+.motorrozet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 19px;
+  padding: 0 7px 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ikinci);
+  background: var(--dolgu);
+  border: .5px solid var(--cizgi);
+  --rm: var(--claude);
+}
+.motorrozet[data-motor=gemini] { --rm: var(--gemini, #4a80e8); }
+.motorrozet[data-motor=codex] { --rm: var(--codex, #2b9e80); }
+.motorrozet svg { width: 11px; height: 11px; flex: none; }
+.motorrozet.bastan {
+  color: var(--murekkep);
+  background: color-mix(in srgb, var(--rm) 14%, var(--kagit));
+  border-color: color-mix(in srgb, var(--rm) 45%, var(--cizgi));
+}
+.motorrozet.yol {
+  color: var(--ikinci);
+  background: color-mix(in srgb, var(--rm) 7%, var(--kagit));
+  border-color: color-mix(in srgb, var(--rm) 24%, var(--cizgi));
+}
+.motorrozet.pasif,
+.motorrozet.yok {
+  opacity: .45;
+  text-decoration: line-through;
+}
+
+.ajan-motorsec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.ajanbas .motorsec,
+.genelsec .motorsec {
+  flex-wrap: wrap;
+}
+
+.uyumkart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--vurgu-ince);
+  box-shadow: inset 3px 0 0 var(--ip), inset 0 0 0 .5px color-mix(in srgb, var(--ip) 26%, var(--cizgi));
+  color: var(--murekkep);
+}
+.uyumkart.tamam {
+  background: color-mix(in srgb, var(--yesil) 10%, var(--kagit));
+  box-shadow: inset 3px 0 0 var(--yesil), inset 0 0 0 .5px color-mix(in srgb, var(--yesil) 26%, var(--cizgi));
+}
+.uyumbas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.uyumbas .ik { width: 16px; height: 16px; flex: none; color: var(--ip); }
+.uyumkart.tamam .uyumbas .ik { color: var(--yesil); }
+.uyumlist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--ikinci);
+}
+.uyumislem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .uyumkart { padding: 12px; }
+  .uyumislem .dugme { flex: 1 1 auto; justify-content: center; }
+}

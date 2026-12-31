@@ -868,5 +868,22 @@
     "one": "{n} message",
     "other": "{n} messages"
   },
-  "swLinksEmpty": "No messages passed between these agents yet."
+  "swLinksEmpty": "No messages passed between these agents yet.",
+  "engineClaude": "Claude",
+  "engineGemini": "Gemini",
+  "engineCodex": "ChatGPT",
+  "engineSelectLabel": "Engine",
+  "engineRulesFor": "Rules for {engine}",
+  "readsFile": "{engine} reads this file",
+  "sharedViaAgents": "Shared via AGENTS.md",
+  "ruleSyncTitle": "Rule files out of sync",
+  "ruleSyncDesc": "Different AI engines read different rule files in this folder.",
+  "ruleSyncMissing": "Missing for {engines}: {files}",
+  "ruleSyncUnlinked": "CLAUDE.md or GEMINI.md does not link to AGENTS.md.",
+  "ruleSyncConnect": "Link to shared AGENTS.md",
+  "ruleSyncSeparate": "Create missing files separately",
+  "ruleSyncDoneShared": "Linked to shared AGENTS.md.",
+  "ruleSyncDoneSeparate": "Created missing rule files.",
+  "ruleSyncAllGood": "All engines are aligned.",
+  "errRuleSync": "Could not align rule files."
 }
