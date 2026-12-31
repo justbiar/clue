@@ -60,6 +60,7 @@ DEFTER_KOK=/tmp/clue-demo DEFTER_VERI=/tmp/clue-data DEFTER_PORT=8800 node serve
 | `public/sohbet.js`, `public/sohbetler.js` | chat panel, chat list |
 | `public/terminal.js` | terminal panel and its small VT100/xterm screen |
 | `public/diller/` | interface text, one file per language |
+| `public/sablonlar/` | starter templates for a new folder, one Markdown file per template and language |
 | `public/dil.js`, `public/ceviri.js` | picks the language, finds the text |
 | `public/tema.js` | light or dark: the choice, or the system theme |
 | `public/stil.css` | all colors and styles, theme variables at the top |
@@ -89,6 +90,15 @@ New code may use English names. Please do not mix a rename into a feature.
 Keys you have not translated yet appear in English. No other file needs a change.
 
 New interface text goes into `en.json` and `tr.json`, and the code calls `cevir('key')`. If you do not know Turkish, put the English text in `tr.json` too and say so in the pull request.
+
+## Add a starter template
+
+The **New folder** window can start `AGENTS.md` from a template. To add one, add `public/sablonlar/<id>.en.md`, for example `support.en.md`, and run `npm test`. No other file needs a change.
+
+- The first line is the name people see in the list: `<!-- Customer support -->`. It is not copied into the new file.
+- Clue writes the folder name as the `# heading`, so start your own headings at `##`.
+- For another language, add `<id>.<code>.md`, for example `support.tr.md`. Without it, people see the English file.
+- Keep it short, because the agent reads it in every chat. Do not name files that a new folder does not have: Clue would show them as broken links.
 
 ## Add a map style
 
