@@ -359,6 +359,7 @@
   "mapStyleClassic": "Classic",
   "mapStyleCute": "Cute",
   "mapStyleMilitary": "Military",
+  "mapStyleUnderwater": "Underwater",
   "mapStyleOwn": "Add your own style",
   "imageLabel": "image",
   "toolbar": "Toolbar",

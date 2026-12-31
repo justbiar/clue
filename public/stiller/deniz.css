@@ -1,0 +1,47 @@
+/* Deniz altı: açık temada güneşli lagün, koyu temada derin deniz. Her kural [data-stil=deniz] ile başlar, başka stile karışmaz. */
+[data-stil=deniz]{--zemin:#dff5f3;--kagit:#fffdf6;--murekkep:#17404d;--silik:#48697a;--ikinci:#345a68;--ip:#e08f1f;--isik:#ff6f61;--vurgu-ince:#ffefc2;--cizgi:rgba(23,64,77,.16)}
+:where([data-tema=dark]) [data-stil=deniz]{--zemin:#0e2639;--kagit:#1a3c54;--murekkep:#eaf8fb;--silik:#a3c2d0;--ikinci:#c2dbe5;--ip:#f0b95a;--isik:#5feed2;--vurgu-ince:#4d4a37;--cizgi:rgba(255,255,255,.15)}
+[data-stil=deniz] .canli,[data-stil=deniz] .tuval:not(.canlit),.stilornek[data-stil=deniz]{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='360' viewBox='0 0 420 360'%3E%3Cpath fill='%23e4f9f5' opacity='.75' d='M0 60Q105 26 210 58T420 60V140Q315 170 210 142T0 140Z'/%3E%3Cpath fill='%23f8ecc0' opacity='.8' d='M0 246Q110 214 220 246T420 246V318Q310 348 200 316T0 318Z'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' opacity='.7'%3E%3Cpath d='M0 30C30 30 45 14 78 20S130 42 160 28S215 12 245 28S305 46 335 28S390 30 420 30M0 112C30 112 46 96 74 106S124 126 154 110S206 96 240 114S300 126 332 108S390 112 420 112M0 206C30 206 52 188 88 200S146 218 180 202S236 190 266 206S322 214 350 198S390 206 420 206M78 20Q64 66 74 106M160 28Q172 70 154 110M245 28Q228 74 240 114M335 28Q350 66 332 108M74 106Q98 156 88 200M154 110Q162 156 180 202M240 114Q268 160 266 206M332 108Q332 154 350 198'/%3E%3C/g%3E%3Cg fill='none' stroke='%23dcc98f' stroke-width='2' stroke-linecap='round' opacity='.6'%3E%3Cpath d='M40 274q14-7 28 0t28 0M186 288q14-7 28 0t28 0M322 270q14-7 28 0t28 0M108 304q11-6 22 0t22 0M262 306q11-6 22 0t22 0'/%3E%3C/g%3E%3C/svg%3E") 0 0/420px 360px,#c8eeee}
+:where([data-tema=dark]) [data-stil=deniz] :is(.canli,.tuval:not(.canlit)),:where([data-tema=dark]) .stilornek[data-stil=deniz]{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='360' viewBox='0 0 420 360'%3E%3Cpath fill='%23123650' opacity='.7' d='M0 70Q105 36 210 68T420 70V156Q315 188 210 158T0 156Z'/%3E%3Cpath fill='%23091c2c' opacity='.6' d='M0 240Q110 208 220 240T420 240V322Q310 350 200 320T0 322Z'/%3E%3Cg fill='%237ff0e0'%3E%3Ccircle cx='58' cy='44' r='1.8' opacity='.8'/%3E%3Ccircle cx='214' cy='96' r='1.4' opacity='.6'/%3E%3Ccircle cx='338' cy='52' r='2' opacity='.75'/%3E%3Ccircle cx='122' cy='188' r='1.5' opacity='.65'/%3E%3Ccircle cx='286' cy='206' r='1.8' opacity='.7'/%3E%3Ccircle cx='392' cy='150' r='1.3' opacity='.55'/%3E%3Ccircle cx='36' cy='296' r='1.6' opacity='.7'/%3E%3Ccircle cx='226' cy='318' r='1.9' opacity='.7'/%3E%3Ccircle cx='352' cy='292' r='1.4' opacity='.6'/%3E%3C/g%3E%3Cg fill='%237ff0e0' opacity='.13'%3E%3Ccircle cx='58' cy='44' r='7'/%3E%3Ccircle cx='338' cy='52' r='8'/%3E%3Ccircle cx='286' cy='206' r='7'/%3E%3Ccircle cx='226' cy='318' r='8'/%3E%3C/g%3E%3Cg fill='none' stroke='%235fa3bd' stroke-width='1.5' opacity='.4'%3E%3Ccircle cx='160' cy='54' r='4'/%3E%3Ccircle cx='169' cy='43' r='2.5'/%3E%3Ccircle cx='318' cy='254' r='4.5'/%3E%3Ccircle cx='310' cy='242' r='2.5'/%3E%3Ccircle cx='82' cy='246' r='3'/%3E%3C/g%3E%3C/svg%3E") 0 0/420px 360px,#0e2a40}
+[data-stil=deniz] .ip{stroke:#4f9fae;stroke-width:6;opacity:.5;stroke-dasharray:.1 13}
+:where([data-tema=dark]) [data-stil=deniz] .ip{stroke:#8fd0e0;opacity:.38}
+[data-stil=deniz] .ip.bastan{stroke:var(--ip);stroke-width:5;opacity:.85;stroke-dasharray:9 8}
+[data-stil=deniz] .ip.yanik{stroke:var(--isik);opacity:1;filter:none}[data-stil=deniz] .ip.yaziyor{stroke:var(--claude)}
+[data-stil=deniz] .dg{border-radius:15px;box-shadow:0 0 0 2.500px #17404d,0 5px 0 1px rgba(23,64,77,.24)}
+:where([data-tema=dark]) [data-stil=deniz] .dg{box-shadow:0 0 0 2.500px #6fa9c0,0 5px 0 1px rgba(0,0,0,.34)}
+[data-stil=deniz] .dg .t{font-weight:650}
+[data-stil=deniz] .dg.bastan{box-shadow:0 0 0 2.500px var(--ip),0 5px 0 1px rgba(150,96,20,.28)}
+[data-stil=deniz] .dg:hover{box-shadow:0 0 0 3px var(--claude),0 5px 0 1px rgba(23,64,77,.24)}
+[data-stil=deniz] .dg.yanik{box-shadow:0 0 0 3.500px var(--isik),0 5px 0 1px rgba(23,64,77,.24)}
+[data-stil=deniz] .dg.hedef{box-shadow:0 0 0 5px var(--claude)}
+[data-stil=deniz] .hub b,[data-stil=deniz] .huby{border-radius:12px;padding:0 9px;font-weight:650}
+[data-stil=deniz] .yer,[data-stil=deniz] .yer>button{border-radius:16px}[data-stil=deniz] .yer{box-shadow:0 0 0 2.500px var(--cizgi),0 4px 0 1px var(--cizgi)}[data-stil=deniz] .yer.yanik{box-shadow:0 0 0 3px var(--isik),0 4px 0 1px var(--cizgi)}
+[data-stil=deniz] .kazan .yuzde{font-size:13.500px;font-weight:800;fill:#17404d;stroke:#f1fcfd;stroke-width:3.500px;stroke-linejoin:round;paint-order:stroke}
+[data-stil=deniz] .amblem{left:82%;top:78%;width:30%;height:30%;background:#fffdf6;box-shadow:0 0 0 2.500px #17404d}
+[data-stil=deniz] .amblem.cok{left:92%;width:44%}[data-stil=deniz] .amblem.cok svg{width:17px;height:17px}
+:where([data-tema=dark]) [data-stil=deniz] .uyku,:where([data-tema=dark]) [data-stil=deniz] .horul{fill:#a3c2d0}
+[data-stil=deniz] .yuruyor svg{transform:rotate(52deg);transform-origin:50% 48%}
+[data-stil=deniz] .uyuyor .gozler{transform:scaleY(.16);transform-origin:0 19px}[data-stil=deniz] .uyuyor .ust{transform:translateY(3px) rotate(6deg);transform-origin:30px 56px}[data-stil=deniz] .uyuyor .hava{visibility:hidden}
+[data-stil=deniz] :is(.oku,.yaz,.sil) .gozler{transform:translate(1px,2px)}
+@media (prefers-reduced-motion:no-preference){
+  [data-stil=deniz] .yuruyor .bacak{animation:denizpalet .3s ease-in-out infinite alternate;transform-origin:30px 50px}[data-stil=deniz] .yuruyor .bacak.sag{animation-direction:alternate-reverse}
+  [data-stil=deniz] .yuruyor .kol.sag{animation:denizkulac .6s ease-in-out infinite alternate;transform-origin:36px 45px}[data-stil=deniz] .tasiyor.yuruyor .kol.sag{animation:none}
+  [data-stil=deniz] .hava circle{animation:denizhava 1.800s ease-out infinite;animation-delay:var(--g,0s)}[data-stil=deniz] .hava circle:nth-child(2){animation-delay:calc(var(--g,0s) - .6s)}[data-stil=deniz] .hava circle:nth-child(3){animation-delay:calc(var(--g,0s) - 1.200s)}
+  [data-stil=deniz] .bekliyor svg{animation:denizsalin 2.400s ease-in-out infinite alternate;animation-delay:var(--g,0s)}
+  [data-stil=deniz] .bekliyor .bacak{animation:denizpalet 1.200s ease-in-out infinite alternate;transform-origin:30px 50px}[data-stil=deniz] .bekliyor .bacak.sag{animation-direction:alternate-reverse}
+  [data-stil=deniz] .bekliyor .gozler{animation:denizkirp 4.600s infinite;animation-delay:var(--g,0s);transform-box:fill-box;transform-origin:center}
+  [data-stil=deniz] .uyuyor .uyku,[data-stil=deniz] .horul{animation:denizuyku 2.800s ease-in infinite;animation-delay:var(--g,0s)}
+  [data-stil=deniz] .oku .ust{animation:denizoku 1.100s ease-in-out infinite alternate;transform-origin:30px 58px}
+  [data-stil=deniz] :is(.yaz,.sil) .kol.sag{animation:denizyaz .3s linear infinite alternate}
+  [data-stil=deniz] .sus .ot{animation:denizot 3.200s ease-in-out infinite alternate;animation-delay:var(--g,0s);transform-box:fill-box;transform-origin:50% 100%}
+  [data-stil=deniz] .sus .cikan circle{animation:denizcik 3.600s ease-in infinite;animation-delay:var(--g,0s)}[data-stil=deniz] .sus .cikan circle:nth-child(2){animation-delay:calc(var(--g,0s) - 1.200s)}[data-stil=deniz] .sus .cikan circle:nth-child(3){animation-delay:calc(var(--g,0s) - 2.400s)}
+  [data-stil=deniz] .hub.calisiyor .balik{animation:denizbalik 2.600s ease-in-out infinite alternate}
+  [data-stil=deniz] .hub.calisiyor .kazank{animation:denizfanus 1.400s ease-in-out infinite alternate;transform-origin:50% 94%}
+  [data-stil=deniz] .hub.calisiyor>.gezgin .kol.sag{animation:denizel .45s ease-in-out infinite alternate;transform-origin:36px 45px}
+}
+@keyframes denizpalet{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}@keyframes denizkulac{from{transform:rotate(-50deg)}to{transform:rotate(25deg)}}
+@keyframes denizhava{0%{transform:translateY(5px);opacity:0}30%{opacity:1}100%{transform:translateY(-9px);opacity:0}}@keyframes denizsalin{from{transform:translateY(1.500px)}to{transform:translateY(-3px)}}
+@keyframes denizkirp{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}@keyframes denizuyku{0%{transform:translate(-5px,7px);opacity:0}40%{opacity:1}100%{transform:translate(7px,-9px);opacity:0}}
+@keyframes denizoku{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}@keyframes denizyaz{from{transform:translate(-1px,-2px)}to{transform:translate(4px,4px)}}
+@keyframes denizot{from{transform:skewX(-6deg)}to{transform:skewX(6deg)}}@keyframes denizcik{0%{transform:translateY(12px);opacity:0}20%,70%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
+@keyframes denizbalik{from{transform:translate(2px,2px)}to{transform:translate(8px,-1px)}}@keyframes denizfanus{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}@keyframes denizel{to{transform:rotate(-130deg)}}
