@@ -52,6 +52,22 @@ async function gorselHazirla(f) {
   const c = t.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, t.width, t.height); c.drawImage(b, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', .88);
 }
 
+// Canlı uyarılar sohbet geçmişine veya devir metnine eklenmez.
+export function turUyarisi(x, secilen) {
+  const acikSecim = secilen && !/^(default|best|unknown|opusplan)$/i.test(secilen);
+  const modelBasligi = acikSecim || x.kaynak === 'secim' ? 'selectedModelMismatch' : 'reportedModelChange';
+  const kaynak = { secim: 'modelSelected', oturum: 'modelSession', yanit: 'modelReply', onceki: 'modelPreviousReply' };
+  const bilgi = (k, ad) => h('div', h('span', cevir(kaynak[k])), h('code', ad));
+  const model = x.neden === 'model';
+  const kutu = h('aside.turuyari', { role: 'status' },
+    h('strong', cevir(model ? modelBasligi : 'possibleRetryLoop')),
+    model && bilgi(x.kaynak === 'yanit' ? 'onceki' : x.kaynak, x.once),
+    model && bilgi(x.yeniKaynak, x.sonra),
+    h('p', cevir(model ? 'modelEvidence' : 'retryEvidence')),
+    h('button', { type: 'button', onclick: () => kutu.remove() }, cevir('dismissTurnNotice')));
+  return kutu;
+}
+
 // ctx: { D, dosya, alan, ajanlar, ac, suankiAjan, acikDosya, kayitBekle }
 export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', kapat }) {
   const t = tercih();
@@ -449,6 +465,11 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
         for (const x of s.filter(Boolean).map(JSON.parse)) {
           if (kayit !== buKayit) break dis;
           if (x.t === 'id') S.id = x.id;
+          else if (x.t === 'uyari') {
+            const uyari = turUyarisi(x, gModel);
+            if (bekle.parentNode === akis) bekle.before(uyari); else akis.append(uyari);
+            asagi();
+          }
           else if (x.t === 'oturum') { S.oturum = x.oturum; S.catalla = false; bekle.textContent = cevir('thinkingDots'); kaydetBekle(800); }
           else if (x.t === 'dal') { S.dalKopya = x.ad; S.dalAdi = x.dal; buKayit.push({ t: 'dal', ad: x.dal }); akis.append(h('p.devirsat', ikon('dal'), cevir('branchStarted', { name: x.dal })), bekle); modelCiz(); kaydetBekle(800); }
           else if (x.t === 'devir') { if (S.motor === 'claude') S.claude = x.kaynak; S.motor = x.motor; S.oturum = null; kutu = null; kutuKayit = null; ctx.motorVer?.(S.alan, x.motor, x.token); const dv = { t: 'devir', ad: x.ad, oto: !!x.oto, sohbetsiz: !!x.sohbetsiz, adet: x.adet, token: x.token }; buKayit.push(dv); if (!akis.querySelector('.ben,.devirsat')) bekle.remove(); akis.append(devirSatiri(dv), bekle); bekle.textContent = cevir('startingName', { name: x.ad }); ust(); kaydetBekle(800); }

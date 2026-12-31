@@ -6,6 +6,7 @@ import os from 'node:os';
 import path, { WINDOWS, duz } from './yol.mjs';
 import { yerler, neYapti, yazarMi, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import crypto from 'node:crypto';
+import { turIzle } from './tur.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -562,6 +563,7 @@ function claudeKos({ a, g, mesaj, mod, yolla, is, son, oto, devret }) {
   if (seviye) arg.push('--effort', seviye);
   if (g.oturum) arg.push('--resume', g.oturum, ...(g.catalla ? ['--fork-session'] : []));
   let sonuc, oturum = g.oturum || null, dolu = false, birak = false;
+  const izle = turIzle(model, yolla);
   const dalda = g.yer === 'dal', yeniDal = dalda && !g.dal ? 'clue-' + crypto.randomBytes(4).toString('hex') : null, dal = dalda ? g.dal || yeniDal : null, kopya = dal && path.join(gitKok(a.kok), DALLAR, dal);
   if (yeniDal) arg.push('--worktree', yeniDal);
   // İzin bekleyen araçlar: kişi Clue'da onaylar veya reddeder, yanıt Claude'un stdin'ine gider
@@ -569,6 +571,7 @@ function claudeKos({ a, g, mesaj, mod, yolla, is, son, oto, devret }) {
   const yanitla = (r) => { if (is.surec?.stdin?.writable) is.surec.stdin.write(JSON.stringify({ type: 'control_response', response: r }) + '\n'); };
   is.izin = (no, evet) => {
     const girdi = izinler.get(no); if (!girdi) return; izinler.delete(no);
+    if (!evet) izle.izinReddedildi();
     yanitla({ subtype: 'success', request_id: no, response: evet ? { behavior: 'allow', updatedInput: girdi } : { behavior: 'deny', message: 'The user declined this in Clue.' } });
   };
   const girdi = duzenle ? JSON.stringify({ type: 'user', message: { role: 'user', content: mesaj }, parent_tool_use_id: null, session_id: '' }) + '\n' : mesaj;
@@ -583,6 +586,7 @@ function claudeKos({ a, g, mesaj, mod, yolla, is, son, oto, devret }) {
     if (dal && oturum && (o.type === 'assistant' || o.type === 'user') && !o.parent_tool_use_id) satirIsle(a, oturum, JSON.stringify(o).replaceAll(JSON.stringify(kopya).slice(1, -1), JSON.stringify(gitKok(a.kok)).slice(1, -1)));
     if (yeniDal && o.type === 'system' && o.subtype === 'init') yolla({ t: 'dal', ad: yeniDal, dal: 'worktree-' + yeniDal });
     if (birak) return;
+    izle(o);
     if (o.type === 'system' && o.subtype === 'init') { oturum = o.session_id; yolla({ t: 'oturum', oturum, model: o.model }); }
     else if (o.type === 'rate_limit_event') { sinirYaz(sinirOku(o.rate_limit_info)); dolu = sinirDolu(sinir, devirAyari.esik); }
     else if (o.type === 'stream_event' && !o.parent_tool_use_id) {
