@@ -17,14 +17,14 @@ import { duzYazi } from './terminal.mjs';
 import { arkaplanDefteri } from './arkaplan.mjs';
 import { kutular, dosyaGrubu, aciklama } from './detay.mjs';
 import { kurallaraBol, kuralListesi, tekrarlar, altKapsam, cevapCoz, soru } from './kurallar.mjs';
-import { kullanimDefteri, ozetle, maliyet, hookAdi, etki } from './kullanim.mjs';
+import { kullanimDefteri, ozetle, maliyet, aile, hookAdi, etki } from './kullanim.mjs';
 import { calisanlar } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
-import { geminiModelleriCoz, geminiModelSec } from './modeller.mjs';
+import { geminiModelleriCoz, geminiModelSec, codexModelleriCoz } from './modeller.mjs';
 import { dagit, islemCoz, kimCalisiyor, yazilanDosyalar, baslatan, claudeMu, claudeMuWin, antigravityAcikMi, antigravityDurumu } from './calisan.mjs';
 import { ustDuzelt } from './win.mjs';
 import { sohbetKayitDefteri } from './sohbetkayit.mjs';
-import { hedefTamamMi, turIstegi, ozetCikar } from './suru.mjs';
+import { hedefTamamMi, turIstegi, ozetCikar, etkilesimOzeti, suruDefteri } from './suru.mjs';
 
 const T = duz(fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));   // native: Windows'un kısa adını da açar (RUNNER~1)
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -50,6 +50,7 @@ await new Promise((ok, no) => { s.stdout.once('data', ok); s.stderr.once('data',
 // Windows, kapanmakta olan programın klasörünü bir an bırakmaz
 test.after(async () => { s.kill(); for (let i = 0; ; i++) try { return fs.rmSync(T, { recursive: true, force: true }); } catch (e) { if (i > 50) throw e; await new Promise((ok) => setTimeout(ok, 100)); } });
 const U = `http://127.0.0.1:${PORT}`;
+const { yolIci } = await import('./yol.mjs');
 const K = /name="anahtar" content="(\w+)"/.exec(await (await fetch(U)).text())[1];
 const api = async (p, g, h = { 'x-anahtar': K }) => { const r = await fetch(`${U}/api/${p}`, g ? { method: 'POST', headers: h, body: JSON.stringify(g) } : { headers: h }); return { kod: r.status, j: await r.json() }; };
 const hal = async (p) => (await api('durum')).j.ajanlar['Ajan Bir'][p]?.d;
@@ -60,6 +61,48 @@ test('anahtarsız istek ve klasör dışı yol reddedilir', async () => {
   assert.equal((await api('dosya?p=/etc/passwd')).kod, 404);
   assert.equal((await api('yeni', { alan: 'Ajan Bir', rel: '../../kacak' })).kod, 400);
   assert.equal((await fetch(U + '/..%2fserver.mjs')).status, 404);
+});
+test('POST API yabancı Origin isteğini reddeder', async () => {
+  const r = await fetch(`${U}/api/suru-yonlendir`, {
+    method: 'POST',
+    headers: { 'x-anahtar': K, origin: 'https://yabanci.example', 'content-type': 'application/json' },
+    body: JSON.stringify({ id: 'yok', metin: 'deneme' }),
+  });
+  assert.equal(r.status, 403);
+});
+test('duzenleyici CRLF frontmatter bloğunu kaybetmez', async () => {
+  const kutular = new Map([
+    ['meta[name=diller]', { content: 'en,tr' }], ['meta[name=anahtar]', { content: 'test' }],
+    ['#cubuk', { setAttribute() {} }], ['#yan', { setAttribute() {} }],
+  ]);
+  const adlar = ['document', 'localStorage', 'navigator', 'fetch'];
+  const once = Object.fromEntries(adlar.map((ad) => [ad, Object.getOwnPropertyDescriptor(globalThis, ad)]));
+  const koy = (ad, value) => Object.defineProperty(globalThis, ad, { value, configurable: true, writable: true });
+  koy('document', { querySelector: (s) => kutular.get(s), documentElement: {}, createElement: () => ({ setAttribute() {}, append() {}, addEventListener() {} }) });
+  koy('localStorage', { getItem: () => null });
+  koy('navigator', { languages: ['en'], platform: '' });
+  koy('fetch', async (url) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'public', String(url)), 'utf8')) }));
+  const { bol } = await import('./public/duzenleyici.js?crlf-test');
+  const metin = '---\r\nname: deneme\r\n---\r\n# Başlık\r\n\r\nİçerik\r\n';
+  const bloklar = bol(metin);
+  assert.ok(bloklar);
+  assert.equal(bloklar[0].tur, 'on');
+  assert.equal(bloklar[0].raw, '---\r\nname: deneme\r\n---\r\n');
+  assert.equal(bloklar.map((x) => x.raw).join(''), metin);
+  for (const ad of adlar) {
+    if (once[ad]) Object.defineProperty(globalThis, ad, once[ad]);
+    else delete globalThis[ad];
+  }
+});
+test('yolIci varsa Windows yollarını büyük-küçük harf duyarsız denetler', () => {
+  if (typeof yolIci !== 'function') return;
+  if (WINDOWS) {
+    assert.equal(yolIci('C:/Proje/Dosya.md', 'c:/proje'), true);
+    assert.equal(yolIci('C:/Proje/Dosya.md', 'c:/projeler'), false);
+  } else {
+    assert.equal(yolIci('/tmp/Proje/Dosya.md', '/tmp/Proje'), true);
+    assert.equal(yolIci('/tmp/Proje/Dosya.md', '/tmp/Projeler'), false);
+  }
 });
 test('görünürlük doğru hesaplanır', async () => {
   assert.deepEqual(await Promise.all([A, DIL, GENELK, KURGU, NOT, YALNIZ].map(hal)), ['bastan', 'bastan', 'bastan', 'yol', 'klasor', 'habersiz']);
@@ -639,6 +682,8 @@ test('Gemini paneli: modeller ve seviyeler ayrılır, doğrudan sohbet, kısa mo
   assert.equal(geminiModelSec(c.modeller, 'gemini-4-neon', 'high'), 'gemini-4-neon-high');
   assert.equal(geminiModelSec(c.modeller, 'gemini-4-neon', 'yok'), 'gemini-4-neon-medium');
   assert.equal(geminiModelSec(c.modeller, '--kotu', 'high'), null);
+  const cx = codexModelleriCoz({ models: [{ slug: 'gpt-5.6-luna', display_name: 'GPT-5.6-Luna', visibility: 'list', supported_in_api: true }, { slug: 'hidden-m', visibility: 'hide', supported_in_api: true }] });
+  assert.deepEqual(cx.modeller.map((m) => [m.id, m.ad]), [['gpt-5.6-luna', 'GPT-5.6-Luna']]);
   try {
     komutYaz('agy', `if(process.argv[2]==='models'){process.stdout.write('gemini-4-neon-low\\ngemini-4-neon-medium\\ngemini-4-neon-high\\ngemini-4-helium-medium\\n');process.exit(0);}
 yaz({event:'init',conversation_id:'${KOD}',init:{model:'gemini-4-neon-high'}});yaz({event:'step_update',step_update:{conversation_id:'${KOD}',step_index:1,step_type:'agent_response',text_delta:'Tamam'}});yaz({event:'result',result:{status:'SUCCESS',usage:{output_tokens:17}}});`);
@@ -769,6 +814,38 @@ test('kullanım: Codex sayımı bir kez alınır, önbellek girdiden ayrılır',
   const s = (t) => JSON.stringify({ timestamp: '2026-12-01T10:00:00Z', type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { total_tokens: t }, last_token_usage: { input_tokens: 100, cached_input_tokens: 40, output_tokens: 7 } } } }) + '\n';
   y('ku4/codex/2026/12/rollout.jsonl', JSON.stringify({ type: 'turn_context', payload: { cwd: '/x/P', model: 'gpt-5' } }) + '\n' + s(107) + s(107) + s(214));
   const k = defter('ku4'); await k.guncelle(); const m = ozet_(k).modeller; assert.deepEqual(m.map((x) => [x.model, x.mesaj, x.girdi, x.okuma, x.cikti]), [['gpt-5', 2, 120, 80, 14]]);
+});
+test('kullanım: Gemini Antigravity ve Gemini CLI kayıtları okunur, aile ve kaynak süzgeci çalışır', async () => {
+  assert.deepEqual(['claude-opus-5-6', 'claude-mythos-5', 'gemini-4-neon', 'gpt-5', 'o3', 'codex-mini-latest', 'baska'].map(aile), ['opus', 'fable', 'gemini', 'codex', 'codex', 'codex', 'diger']);
+  const gid = '88888888-8888-4888-8888-888888888888';
+  const agy = [
+    JSON.stringify({ step_index: 0, type: 'USER_INPUT', created_at: '2026-12-02T10:00:00Z', content: '<USER_REQUEST>\n/plan [Short answer mode is on.]\n\nGemini usage ekle\n</USER_REQUEST>' }),
+    JSON.stringify({ step_index: 1, model: 'gemini-4-neon-high', response_id: 'r1', created_at: '2026-12-02T10:00:05Z', input_tokens: 1000, cache_read_tokens: 400, output_tokens: 200, tool_calls: [{ name: 'read_file', args: { Path: '/Users/demo/Proje/a.js' } }] }),
+    JSON.stringify({ step_index: 2, model: 'gemini-4-neon-high', response_id: 'r1', created_at: '2026-12-02T10:00:06Z', input_tokens: 1000, cache_read_tokens: 400, output_tokens: 200 }),
+  ].join('\n') + '\n';
+  y(`ku6/gemini/brain/${gid}/.system_generated/logs/transcript_full.jsonl`, agy);
+  y('ku6/gemini/tmp/proj/chats/session-1.json', JSON.stringify({
+    sessionId: 'gcli-1',
+    cwd: '/Users/demo/Gcli',
+    messages: [
+      { id: 'u1', type: 'user', content: 'Merhaba Gemini' },
+      { id: 'm1', type: 'gemini', model: 'gemini-2.5-pro', timestamp: '2026-12-02T11:00:00Z', tokens: { input: 100000, cached: 20000, output: 1000, thoughts: 500 } },
+    ],
+  }));
+  const k = kullanimDefteri({ projeler: path.join(T, 'ku6/projeler'), codex: path.join(T, 'ku6/codex'), gemini: [path.join(T, 'ku6/gemini/brain'), path.join(T, 'ku6/gemini/tmp')], dosya: path.join(T, 'ku6/onbellek.json') });
+  await k.guncelle();
+  const o = ozetle(k.dosyalar(), { alanAdi: (c) => ({ alan: null, klasor: path.basename(c) }) });
+  assert.deepEqual(o.kaynaklar, ['gemini']);
+  const neon = o.modeller.find((x) => x.model === 'gemini-4-neon');
+  assert.deepEqual([neon.aile, neon.tur, neon.mesaj, neon.girdi, neon.okuma, neon.cikti, neon.maliyet], ['gemini', 'gemini', 1, 1000, 400, 200, 0]);
+  const pro = o.modeller.find((x) => x.model === 'gemini-2.5-pro');
+  const beklenen = (80000 * 1.25 + 20000 * 0.3125 + 1500 * 10) / 1e6;
+  assert.deepEqual([pro.girdi, pro.okuma, pro.cikti], [80000, 20000, 1500]);
+  assert.ok(Math.abs(pro.maliyet - beklenen) < 1e-9);
+  assert.equal(o.sohbetler.find((s) => s.id === gid).baslik, 'Gemini usage ekle');
+  assert.equal(o.sohbetler.find((s) => s.id === gid).klasor, 'Proje');
+  assert.equal(ozetle(k.dosyalar(), { kaynak: 'claude', alanAdi: () => ({ alan: null, klasor: '' }) }).toplam.mesaj, 0);
+  assert.equal(ozetle(k.dosyalar(), { kaynak: 'gemini', alanAdi: () => ({ alan: null, klasor: '' }) }).toplam.mesaj, 2);
 });
 test('kurulu ile çalışan ayrılır, hook komutundan yalnız program adı kalır', () => {
   assert.deepEqual(['TOKEN=gizli /a/b/kontrol.sh --anahtar gizli', 'node "/x/plugins/cache/pazar/eklenti/1.0/a.js"', 'Loading caveman mode...', 'TOKEN=gizli', null].map(hookAdi), ['kontrol.sh', 'eklenti', 'Loading caveman mode...', null, null]);
@@ -1055,6 +1132,42 @@ test('sürü yardımcıları: hedef tamamlama işareti ve tur isteği doğru ür
   assert.ok(!p.includes('Gelecek tur'));
 });
 
+test('sürü etkileşim özeti: markdown gürültüsünü temizler ve aynı turda aynı çifti tekilleştirir', () => {
+  const ham = '```js\n```\n## Başlık\n- **Kalın** ve _eğik_ `kod` [bağlantı](https://ornek.test)\n> Alıntı   satırı\n[GOAL_REACHED]';
+  assert.equal(etkilesimOzeti(ham), 'Başlık Kalın ve eğik kod bağlantı Alıntı satırı');
+  assert.equal(etkilesimOzeti('   ###   \n-  '), '');
+  assert.equal(etkilesimOzeti('Uzun   metin   örneği', 10), 'Uzun meti…');
+
+  const veri = path.join(T, 'suru-tekil-veri');
+  fs.mkdirSync(veri, { recursive: true });
+  const gid = '88888888-8888-4888-8888-888888888888';
+  fs.writeFileSync(path.join(veri, 'suru.json'), JSON.stringify({
+    gorevler: [{
+      id: gid,
+      durum: 'tamam',
+      tur: 3,
+      uyeler: [],
+      etkilesimler: [
+        { id: 'e0', tur: 2, kaynakId: 'u1', hedefId: 'u1', ozet: 'Kendine mesaj' },
+        { id: 'e1', tur: 2, kaynakId: 'u1', hedefId: 'u2', ozet: '###   ' },
+        { id: 'e2', tur: 2, kaynakId: 'u1', hedefId: 'u2', ozet: '**İlk**   mesaj' },
+        { id: 'e3', tur: 2, kaynakId: 'u2', hedefId: 'u1', ozet: 'Aynı tur ters yön' },
+        { id: 'e4', tur: 3, kaynakId: 'u2', hedefId: 'u1', ozet: '- Yeni tur mesajı' },
+      ],
+    }],
+  }));
+
+  const d = suruDefteri({ veri });
+  const liste = d.durum().gorevler[0].etkilesimler;
+  assert.deepEqual(liste.map((x) => ({ id: x.id, tur: x.tur, ozet: x.ozet })), [
+    { id: 'e2', tur: 2, ozet: 'İlk mesaj' },
+    { id: 'e4', tur: 3, ozet: 'Yeni tur mesajı' },
+  ]);
+  const diskteki = JSON.parse(fs.readFileSync(path.join(veri, 'suru.json'), 'utf8'));
+  assert.equal(diskteki.gorevler[0].etkilesimler.length, 2);
+  assert.equal(diskteki.gorevler[0].etkilesimler[0].ozet, 'İlk mesaj');
+});
+
 test('sürü API: doğrulama, iki turlu ortak pano, canlı SSE ve durdur/sil akışı', async () => {
   const hataKod = async (g) => (await api('suru-basla', g)).kod;
   assert.equal(await hataKod({ hedef: '', uyeler: [{ alan: 'Ajan Bir' }] }), 400);
@@ -1084,7 +1197,7 @@ test('sürü API: doğrulama, iki turlu ortak pano, canlı SSE ve durdur/sil ak�
   let sseBuf = '';
   const olayOkuma = (async () => {
     const bitis = Date.now() + 12000;
-    while (Date.now() < bitis && !sseBuf.includes('"t":"suru"')) {
+    while (Date.now() < bitis && !sseBuf.includes('"e":"etkilesim"')) {
       const { value, done } = await Promise.race([reader.read(), new Promise((ok) => setTimeout(() => ok({ done: true }), 12000))]);
       if (done) break;
       sseBuf += dec.decode(value, { stream: true });
@@ -1109,9 +1222,17 @@ test('sürü API: doğrulama, iki turlu ortak pano, canlı SSE ve durdur/sil ak�
     }
     await olayOkuma;
     assert.ok(sseBuf.includes('"t":"suru"'), 'SSE suru olayi bekleniyordu');
+    assert.ok(sseBuf.includes('"e":"etkilesim"'), 'SSE etkilesim olayi bekleniyordu');
+    const etkilesimOlaylari = sseBuf.split('\n')
+      .filter((x) => x.startsWith('data:'))
+      .map((x) => JSON.parse(x.slice(5)))
+      .filter((x) => x.t === 'suru' && x.e === 'etkilesim');
+    assert.ok(etkilesimOlaylari.some((x) => x.id === gid && x.kayit?.kaynakId !== x.kayit?.hedefId && x.kayit?.ozet), 'SSE etkilesim kaydı geçerli olmalı');
     assert.equal(son.durum, 'tamam');
     assert.equal(son.tur, 2);
     assert.equal(son.pano.length, 4);
+    assert.ok(Array.isArray(son.etkilesimler) && son.etkilesimler.length > 0, 'gorev.etkilesimler dolu olmalı');
+    assert.ok(son.etkilesimler.every((x) => x.kaynakId !== x.hedefId && x.ozet), 'etkileşim kaynağı, hedefi ve özeti geçerli olmalı');
     assert.ok(son.uyeler.every((u) => u.hedefTamam));
     const log = fs.readFileSync(sayacDosya, 'utf8').trim().split('\n').map((x) => JSON.parse(x));
     assert.ok(log.some((x) => x.round2 && x.hasBoard), 'Round 2 must receive Round 1 shared board');
@@ -1148,6 +1269,53 @@ test('sürü API: doğrulama, iki turlu ortak pano, canlı SSE ve durdur/sil ak�
   } finally {
     await reader.cancel();
     fs.rmSync(sayacDosya, { force: true });
+    claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); });
+  }
+});
+
+test('sürü duraklatılıp devam eder, tamamlanan sürü yeniden başlatılabilir', async () => {
+  const claudeler = ['bin/claude', 'bin/claude.js', 'bin/claude.cmd'].map((x) => path.join(T, x));
+  const onceki = claudeler.map((p) => (fs.existsSync(p) ? fs.readFileSync(p) : null));
+  claudeYaz(`let g='';process.stdin.on('data',(d)=>g+=d).on('end',()=>{
+    const yaz=(o)=>process.stdout.write(JSON.stringify(o)+'\\n');
+    yaz({type:'system',subtype:'init',session_id:'${SOHBET}'});
+    if(g.includes('PAUSE-SWARM')){
+      setTimeout(()=>{
+        const m='ROUND-1-PAUSE';
+        yaz({type:'stream_event',parent_tool_use_id:null,event:{type:'content_block_delta',delta:{type:'text_delta',text:m}}});
+        yaz({type:'result',is_error:false,result:m});
+      },120);
+      return;
+    }
+    const metin='FAST-SWARM-DONE\\n[GOAL_REACHED]';
+    yaz({type:'stream_event',parent_tool_use_id:null,event:{type:'content_block_delta',delta:{type:'text_delta',text:metin}}});
+    yaz({type:'result',is_error:false,result:metin});
+  });`);
+  const bekle = async (f) => { for (let i = 0; i < 120; i++) { const x = await f(); if (x) return x; await new Promise((ok) => setTimeout(ok, 50)); } assert.fail('sürü durumu zamanında değişmedi'); };
+  try {
+    const basla = async (hedef, turSiniri = 0) => (await api('suru-basla', {
+      hedef, uyeler: [{ alan: 'Ajan Bir', rol: 'Tester', motor: 'claude' }],
+      ayar: { mod: 'oku', calisma: 'paralel', turSiniri, bekleme: 0 },
+    })).j.gorev;
+    const durumu = async (id) => (await api('suru')).j.gorevler.find((x) => x.id === id);
+
+    const duraklayan = await basla('PAUSE-SWARM');
+    assert.equal((await api('suru-duraklat', { id: duraklayan.id })).kod, 200);
+    assert.equal((await durumu(duraklayan.id)).durum, 'duraklatildi');
+    await bekle(async () => !(await api('suru')).j.aktifId);
+    assert.equal((await api('suru-devam', { id: duraklayan.id })).kod, 200);
+    assert.equal((await durumu(duraklayan.id)).durum, 'calisiyor');
+    assert.equal((await api('suru-dur', { id: duraklayan.id })).kod, 200);
+    assert.equal((await api('suru-sil', { id: duraklayan.id })).kod, 200);
+
+    const tamamlanan = await basla('FAST-SWARM', 1);
+    await bekle(async () => { const x = await durumu(tamamlanan.id); return x?.durum === 'tamam' ? x : null; });
+    assert.equal((await api('suru-devam', { id: tamamlanan.id })).kod, 200);
+    await bekle(async () => { const d = (await api('suru')).j; const x = d.gorevler.find((g) => g.id === tamamlanan.id); return !d.aktifId && x?.durum === 'tamam' && x.pano.length >= 2 ? x : null; });
+    assert.equal((await api('suru-sil', { id: tamamlanan.id })).kod, 200);
+  } finally {
+    const a = (await api('suru')).j.aktifId;
+    if (a) await api('suru-dur', { id: a });
     claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); });
   }
 });
@@ -1209,5 +1377,163 @@ test('sürü otomatik devir: Claude limite takılınca aynı turda kurulu Gemini
   } finally {
     agySil();
     claudeler.forEach((p, i) => { if (onceki[i]) { fs.writeFileSync(p, onceki[i]); fs.chmodSync(p, 0o755); } else fs.rmSync(p, { force: true }); });
+  }
+});
+test('sürü API geçersiz gövdelerde 500 yerine 400 JSON döner', async () => {
+  for (const yol of ['suru-basla', 'suru-dur', 'suru-duraklat', 'suru-devam', 'suru-yonlendir', 'suru-uye-ekle', 'suru-sil']) {
+    const res = await fetch(`${U}/api/${yol}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-anahtar': K },
+      body: 'null',
+    });
+    assert.equal(res.status, 400, `${yol} null gövdede 400 dönmeli`);
+    const j = await res.json();
+    assert.equal(typeof j?.hata, 'string');
+  }
+  assert.equal((await api('suru-dur', { id: 'gecersiz-id' })).kod, 400);
+  assert.equal((await api('suru-basla', { hedef: '   ', uyeler: [{ alan: 'Ajan Bir' }] })).kod, 400);
+  assert.equal((await api('suru-basla', { hedef: 'Deneme', uyeler: [] })).kod, 400);
+});
+
+test('çeviri sözlükleri en ve tr birebir aynı anahtarlara ve yer tutuculara sahiptir', () => {
+  const okuJson = (p) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, p), 'utf8'));
+  const en = okuJson('public/diller/en.json');
+  const tr = okuJson('public/diller/tr.json');
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(tr).sort());
+  const yerTutucular = (v) => {
+    const metinler = typeof v === 'string' ? [v] : [v?.one, v?.other].filter(Boolean);
+    return [...new Set(metinler.flatMap((m) => [...m.matchAll(/\{(\w+)\}/g)].map((x) => x[1])))].sort();
+  };
+  for (const [k, ev] of Object.entries(en)) {
+    const tv = tr[k];
+    for (const v of [ev, tv]) {
+      if (typeof v === 'string') assert.ok(v.length > 0, `boş çeviri: ${k}`);
+      else {
+        assert.equal(typeof v, 'object', `geçersiz çeviri tipi: ${k}`);
+        assert.ok(typeof v.one === 'string' && v.one.length > 0, `eksik one: ${k}`);
+        assert.ok(typeof v.other === 'string' && v.other.length > 0, `eksik other: ${k}`);
+      }
+    }
+    assert.deepEqual(yerTutucular(ev), yerTutucular(tv), `yer tutucu uyumsuzluğu: ${k}`);
+  }
+});
+
+test('uygulama kodundaki statik çeviri anahtarları her iki sözlükte de bulunur', () => {
+  const okuJson = (p) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, p), 'utf8'));
+  const en = okuJson('public/diller/en.json');
+  const tr = okuJson('public/diller/tr.json');
+  const dosyalar = [];
+  const gez = (d) => {
+    for (const g of fs.readdirSync(d, { withFileTypes: true })) {
+      const tam = path.join(d, g.name);
+      if (g.isDirectory() && g.name !== 'vendor' && g.name !== 'diller') gez(tam);
+      else if (g.isFile() && /\.(?:js|mjs)$/.test(g.name) && g.name !== 'test.mjs') dosyalar.push(tam);
+    }
+  };
+  gez(path.join(import.meta.dirname, 'public'));
+  for (const g of fs.readdirSync(import.meta.dirname, { withFileTypes: true })) {
+    if (g.isFile() && g.name.endsWith('.mjs') && g.name !== 'test.mjs') dosyalar.push(path.join(import.meta.dirname, g.name));
+  }
+  const kaynak = dosyalar.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const anahtarlar = new Set([...kaynak.matchAll(/\bcevir\s*\(\s*['"]([a-zA-Z0-9_]+)['"]/g)].map((m) => m[1]));
+  for (const k of anahtarlar) {
+    assert.ok(Object.hasOwn(en, k), `en.json içinde eksik anahtar: ${k}`);
+    assert.ok(Object.hasOwn(tr, k), `tr.json içinde eksik anahtar: ${k}`);
+  }
+});
+
+test('sıfır npm bağımlılığı ve ReactBits tasarım/erişilebilirlik kontratı korunur', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'package.json'), 'utf8'));
+  assert.equal(Object.keys(pkg.dependencies || {}).length, 0);
+  assert.equal(Object.keys(pkg.devDependencies || {}).length, 0);
+  const ortak = fs.readFileSync(path.join(import.meta.dirname, 'public/ortak.js'), 'utf8');
+  for (const ad of ['hareketAz', 'isikBagla', 'kademeVer', 'sayiSay', 'sekmeHapKur']) {
+    assert.match(ortak, new RegExp(`export\\s+(?:const|function)\\s+${ad}\\b`), `ortak.js ${ad} dışa aktarmalı`);
+  }
+  assert.match(ortak, /prefers-reduced-motion:\s*reduce/);
+  assert.match(ortak, /'aria-hidden':\s*'true'/);
+});
+
+test('erişilebilirlik landmark ve sekme ARIA nitelikleri korunur', () => {
+  const html = fs.readFileSync(path.join(import.meta.dirname, 'public/index.html'), 'utf8');
+  assert.match(html, /id="cubuk"[^>]*role="toolbar"/);
+  assert.match(html, /id="tost"[^>]*role="status"[^>]*aria-live="polite"/);
+  for (const dosya of ['public/app.js', 'public/kullanim.js', 'public/suru.js']) {
+    const src = fs.readFileSync(path.join(import.meta.dirname, dosya), 'utf8');
+    assert.match(src, /aria-pressed/, `${dosya} aria-pressed kullanmalı`);
+  }
+});
+test('canlı harita, ayarlar, navigasyon ve sürü iletişim erişilebilirliği korunur', () => {
+  const canli = fs.readFileSync(path.join(import.meta.dirname, 'public/canli.js'), 'utf8');
+  for (const token of ["role: 'region'", 'aria-expanded', 'aria-controls', 'aria-labelledby', 'aria-description', 'canli-agents-toggle', 'canli-handoff-toggle', 'canli-handoff-body', "closest('.tepsi,.kpencere,.raf')", 'keydown', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape']) {
+    assert.ok(canli.includes(token), `canli.js ${token} niteliğini korumalı`);
+  }
+  const ayarlar = fs.readFileSync(path.join(import.meta.dirname, 'public/ayarlar.js'), 'utf8');
+  assert.ok(ayarlar.includes("cevir('mapStyle')"), 'ayarlar.js Harita stili erişilebilirlik etiketini korumalı');
+  assert.ok(ayarlar.includes("cevir('settingsAppearance')"), 'ayarlar.js Harita stilini Görünüm bölümünde tutmalı');
+
+  const app = fs.readFileSync(path.join(import.meta.dirname, 'public/app.js'), 'utf8');
+  assert.ok(!app.includes('stilSecici()'), 'app.js Genel Bakış üzerinde yinelenen Harita stili seçicisi içermemeli');
+  for (const token of ['yan-agents-toggle', 'yan-agents-list', 'surudenDetay', 'detayDonus', "if (yer.g !== 'detay') detayDonus = null"]) {
+    assert.ok(app.includes(token), `app.js ${token} navigasyon/panel desteğini korumalı`);
+  }
+
+  const suru = fs.readFileSync(path.join(import.meta.dirname, 'public/suru.js'), 'utf8');
+  for (const token of ['tabIndex: 0', "'aria-pressed'", "'aria-expanded'", 'etkilesimGrupla', 'sekmeKapYenile', 'data-panel-odak', 'article.surupanokart[tabindex]', 'hataRozeti', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'swLinkFromTo', 'swLinkCount', 'swLinksEmpty', 'swAllMembers']) {
+    assert.ok(suru.includes(token), `suru.js ${token} iletişim/erişilebilirlik desteğini korumalı`);
+  }
+
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  for (const bad of ['var(--panel)', 'var(--border)', 'var(--text)', 'var(--muted)', 'var(--muted-surface)', 'var(--accent)']) {
+    assert.ok(!stil.includes(bad), `stil.css tanımsız tema değişkeni içermemeli: ${bad}`);
+  }
+  assert.ok(stil.includes('.rafic{display:flex;flex-direction:column'), 'stil.css .rafic dikey akışını korumalı');
+  assert.ok(stil.includes('.raf.dar,.raf.kapali'), 'stil.css daralmış Handoff panel stilini korumalı');
+  assert.ok(stil.includes('.suruog .suruhizli button'), 'stil.css birleşik Swarm alıcı çip stilini korumalı');
+});
+
+test('turUyarisi canlı model ve tekrar döngüsü uyarılarını doğru oluşturur ve kapatır', async () => {
+  const kutular = new Map([
+    ['meta[name=diller]', { content: 'en,tr' }], ['meta[name=anahtar]', { content: 'test' }],
+    ['#cubuk', { setAttribute() {} }], ['#yan', { setAttribute() {} }],
+  ]);
+  const adlar = ['document', 'localStorage', 'navigator', 'fetch', 'addEventListener'];
+  const once = Object.fromEntries(adlar.map((ad) => [ad, Object.getOwnPropertyDescriptor(globalThis, ad)]));
+  const koy = (ad, value) => Object.defineProperty(globalThis, ad, { value, configurable: true, writable: true });
+  const elYap = (tag) => ({
+    tagName: String(tag).toUpperCase(), className: '', _text: null, type: '', children: [], attrs: {}, listeners: {}, removed: false,
+    get textContent() { return this._text !== null ? this._text : this.children.map((c) => c.textContent).join(''); },
+    set textContent(v) { this._text = String(v); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    append(...nodes) { for (const n of nodes) this.children.push(typeof n === 'string' || typeof n === 'number' ? { textContent: String(n), children: [] } : n); },
+    addEventListener(ev, fn) { this.listeners[ev] = fn; },
+    remove() { this.removed = true; },
+  });
+  koy('document', { querySelector: (sel) => kutular.get(sel), documentElement: {}, createElement: elYap });
+  koy('localStorage', { getItem: () => null });
+  koy('navigator', { languages: ['en'], platform: '' });
+  koy('fetch', async (url) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'public', String(url)), 'utf8')) }));
+  koy('addEventListener', () => {});
+  try {
+    const { turUyarisi } = await import('./public/sohbet.js?tur-uyari-test');
+    const u1 = turUyarisi({ neden: 'model', once: 'opus', sonra: 'claude-sonnet-4', kaynak: 'secim', yeniKaynak: 'oturum' }, 'opus');
+    assert.equal(u1.attrs.role, 'status');
+    assert.equal(u1.children[0].textContent, METIN.en.selectedModelMismatch);
+    const kapat = u1.children.at(-1);
+    assert.equal(kapat.textContent, METIN.en.dismissTurnNotice);
+    kapat.listeners.click();
+    assert.equal(u1.removed, true);
+
+    const u2 = turUyarisi({ neden: 'model', once: 'claude-opus-4', sonra: 'claude-sonnet-4', kaynak: 'yanit', yeniKaynak: 'yanit' }, 'default');
+    assert.equal(u2.children[0].textContent, METIN.en.reportedModelChange);
+
+    const u3 = turUyarisi({ neden: 'tekrar' }, 'opus');
+    assert.equal(u3.children[0].textContent, METIN.en.possibleRetryLoop);
+    assert.equal(u3.children[1].textContent, METIN.en.retryEvidence);
+  } finally {
+    for (const ad of adlar) {
+      if (once[ad]) Object.defineProperty(globalThis, ad, once[ad]);
+      else delete globalThis[ad];
+    }
   }
 });

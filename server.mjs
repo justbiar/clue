@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
-import path, { WINDOWS, duz } from './yol.mjs';
+import path, { WINDOWS, duz, yolIci } from './yol.mjs';
 import { yerler, neYapti, yazarMi, gecmisHareket, eylem, sekmeBekle, sekmeOgren } from './hareket.mjs';
 import crypto from 'node:crypto';
 import { turIzle } from './tur.mjs';
@@ -19,7 +19,7 @@ import { arkaplanDefteri } from './arkaplan.mjs';
 import { kullanimDefteri, ozetle, baslangic, hookAdi, etki, FIYAT_TARIHI } from './kullanim.mjs';
 import { terminaller, TERMINAL_VAR, ptyAc, ptyKapat, duzYazi } from './terminal.mjs';
 import { sesler, SES_VAR, guvenliKlasor } from './ses.mjs';
-import { modelleriSor, geminiModelleriSor, geminiModelSec, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs';
+import { modelleriSor, geminiModelleriSor, geminiModelSec, codexModelleriOku, limitSor, modelGecerli, SEVIYELER } from './modeller.mjs';
 import { ARACLAR, HEDEFLER, konusma, anlati, sinirOku, sinirDolu, sinirHatasi, kullanim, sonKullanim, pencere } from './devir.mjs';
 import { MAC, EV, VERI_YERI, CLAUDE_UYGULAMASI, copeAt, baglantiAc, baslat, komutBul, komutCoz, altOrtam } from './sistem.mjs';
 import { kutular, aciklama } from './detay.mjs';
@@ -102,7 +102,7 @@ const ORTAK_KLASOR = path.join('.claude', 'rules', 'defter-ortak');   // başka 
 function dosyaOku(p, alan, rel, hafiza) {
   const metin = oku(p);
   if (metin === null) return null;
-  return { yol: p, alan: alan.id, rel, hafiza, metin, baslik: basligiBul(metin, p), satir: metin.split('\n').length - (metin.endsWith('\n') ? 1 : 0), token: tokenTahmini(metin), mtime: fs.statSync(p).mtimeMs, baglar: [] };
+  return { yol: p, alan: alan.id, rel, hafiza, metin, ara: Object.create(null), baslik: basligiBul(metin, p), satir: metin.split('\n').length - (metin.endsWith('\n') ? 1 : 0), token: tokenTahmini(metin), mtime: fs.statSync(p).mtimeMs, baglar: [] };
 }
 
 function alanlariBul() {
@@ -346,10 +346,10 @@ function yeniYol(a, rel) {
   if (typeof rel !== 'string' || !rel.trim()) throw hata(400, 'errNameEmpty');
   if (!rel.endsWith('.md')) rel += '.md';
   const p = path.resolve(a.kok, rel);
-  if (!p.startsWith(a.kok + '/') || rel.split('/').some((x) => x === '..' || ATLA.has(x) || x === '.git')) throw hata(400, 'errPathNotAllowed');
+  if (!yolIci(p, a.kok) || p === a.kok || rel.split('/').some((x) => x === '..' || ATLA.has(x) || x === '.git')) throw hata(400, 'errPathNotAllowed');
   let ust = path.dirname(p);
   while (!fs.existsSync(ust)) ust = path.dirname(ust);
-  if (!(duz(fs.realpathSync(ust)) + '/').startsWith(duz(fs.realpathSync(a.kok)) + '/')) throw hata(400, 'errPathOutside');
+  if (!yolIci(fs.realpathSync(ust), fs.realpathSync(a.kok))) throw hata(400, 'errPathOutside');
   if (fs.existsSync(p)) throw hata(409, 'errFileExists');
   return p;
 }
@@ -924,6 +924,36 @@ const govde = (req) => new Promise((ok, no) => {
   req.on('data', (d) => { s += d; if (s.length > 5e6) { no(hata(413, 'errTooLarge')); req.destroy(); } });
   req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch { no(hata(400, 'errBadRequest')); } });
 });
+// Swarm POST gövdeleri doğrudan suru.mjs'e gitmeden önce biçimsel olarak doğrulanır.
+// Böylece null/dizi gibi JSON değerleri TypeError ile 500'e dönüşmez; istemci her zaman 4xx alır.
+const SURU_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const nesneGirdi = (g) => {
+  if (!g || typeof g !== 'object' || Array.isArray(g)) throw hata(400, 'errBadRequest');
+  return g;
+};
+const suruIdGirdi = (g) => {
+  nesneGirdi(g);
+  if (typeof g.id !== 'string' || !SURU_ID.test(g.id)) throw hata(400, 'errSwarmNotFound');
+  return g;
+};
+const suruBaslaGirdi = (g) => {
+  nesneGirdi(g);
+  if (typeof g.hedef !== 'string' || !g.hedef.trim()) throw hata(400, 'errSwarmGoal');
+  if (!Array.isArray(g.uyeler) || !g.uyeler.length) throw hata(400, 'errSwarmAgents');
+  if (g.uyeler.length > 24 || g.uyeler.some((u) => !u || typeof u !== 'object' || Array.isArray(u))) throw hata(400, 'errSwarmAgents');
+  if (g.ayar !== undefined && (!g.ayar || typeof g.ayar !== 'object' || Array.isArray(g.ayar))) throw hata(400, 'errBadRequest');
+  return g;
+};
+const suruYonGirdi = (g) => {
+  suruIdGirdi(g);
+  if (typeof g.metin !== 'string' || !g.metin.trim()) throw hata(400, 'errMessageEmpty');
+  return g;
+};
+const suruUyeGirdi = (g) => {
+  suruIdGirdi(g);
+  if (typeof g.alan !== 'string' || !g.alan.trim()) throw hata(400, 'errAgentNotFound');
+  return g;
+};
 const YOLLAR = {
   'GET /api/durum': () => durum(),
   'GET /api/araclar': (q) => { const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound'); return araclar({ kok: a.kok, claude: CLAUDE, claudeJson: CLAUDE_JSON }); },
@@ -991,7 +1021,7 @@ const YOLLAR = {
     bildir({ t: 'degisti', yollar: [] }); return {};
   },
   'POST /api/simge': (q, g) => {
-    if (typeof g.k !== 'string' || !alanlar.some((a) => g.k === a.kok || g.k.startsWith(a.kok + '/') || (a.hafiza && g.k.startsWith(a.hafiza + '/')))) throw hata(400, 'errIconPath');
+    if (typeof g.k !== 'string' || !alanlar.some((a) => yolIci(g.k, a.kok) || (a.hafiza && yolIci(g.k, a.hafiza)))) throw hata(400, 'errIconPath');
     if (g.s && !simgeUygun(g.s)) throw hata(400, 'errIcon');
     if (g.s) simgeler[g.k] = g.s; else delete simgeler[g.k];
     simgeYaz(); bildir({ t: 'degisti', yollar: [] }); return {};
@@ -1001,10 +1031,10 @@ const YOLLAR = {
     return fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => x.endsWith('.md')).sort().reverse().map((x) => { const [z, k] = x.slice(0, -3).split('-'); return { id: x, zaman: Number(z), kim: k, metin: oku(path.join(dir, x)) }; }) : [];
   },
   'GET /api/ara': (q) => {
-    const s = (q.get('q') || '').toLocaleLowerCase(dil()); if (s.length < 2) return [];
+    const l = dil(), s = (q.get('q') || '').toLocaleLowerCase(l); if (s.length < 2) return [];
     const out = [];
     for (const d of dosyalar.values()) {
-      const i = d.metin.toLocaleLowerCase(dil()).indexOf(s);
+      const i = (d.ara[l] ??= d.metin.toLocaleLowerCase(l)).indexOf(s);
       if (i >= 0) { const b = d.metin.lastIndexOf('\n', i) + 1, e = d.metin.indexOf('\n', i); out.push({ yol: d.yol, satir: d.metin.slice(b, e < 0 ? undefined : e).trim().slice(0, 160) }); }
       if (out.length >= 40) break;
     }
@@ -1049,15 +1079,15 @@ const YOLLAR = {
   'POST /api/dur':(q, g) => { sohbetler.get(g.id)?.kill(); return {}; },
   'POST /api/izin':(q, g) => { if (typeof g.no === 'string') sohbetler.get(g.id)?.izin(g.no, g.evet === true); return {}; },
   'GET /api/suru': () => suru.durum(),
-  'POST /api/suru-basla': (q, g) => suru.basla(g),
-  'POST /api/suru-duraklat': (q, g) => suru.duraklat(g.id),
-  'POST /api/suru-devam': (q, g) => suru.devam(g.id),
-  'POST /api/suru-dur': (q, g) => suru.dur(g.id),
-  'POST /api/suru-yonlendir': (q, g) => suru.yonlendir(g.id, g.metin),
-  'POST /api/suru-uye-ekle': (q, g) => suru.uyeEkle(g.id, g),
-  'POST /api/suru-uye-cikar': (q, g) => suru.uyeCikar(g.id, g.uyeId),
-  'POST /api/suru-izin': (q, g) => suru.izin(g.no, g.evet === true),
-  'POST /api/suru-sil': (q, g) => suru.sil(g.id),
+  'POST /api/suru-basla': (q, g) => suru.basla(suruBaslaGirdi(g)),
+  'POST /api/suru-duraklat': (q, g) => suru.duraklat(suruIdGirdi(g).id),
+  'POST /api/suru-devam': (q, g) => suru.devam(suruIdGirdi(g).id),
+  'POST /api/suru-dur': (q, g) => suru.dur(suruIdGirdi(g).id),
+  'POST /api/suru-yonlendir': (q, g) => { const x = suruYonGirdi(g); return suru.yonlendir(x.id, x.metin); },
+  'POST /api/suru-uye-ekle': (q, g) => suru.uyeEkle(suruUyeGirdi(g).id, g),
+  'POST /api/suru-uye-cikar': (q, g) => { const x = suruIdGirdi(g); if (typeof x.uyeId !== 'string' || !SURU_ID.test(x.uyeId)) throw hata(400, 'errAgentNotFound'); return suru.uyeCikar(x.id, x.uyeId); },
+  'POST /api/suru-izin': (q, g) => { nesneGirdi(g); if (typeof g.no !== 'string' || !g.no.trim()) throw hata(400, 'errBadRequest'); return suru.izin(g.no, g.evet === true); },
+  'POST /api/suru-sil': (q, g) => suru.sil(suruIdGirdi(g).id),
   // Terminal: var olan oturum verilirse ona bağlanılır (sayfa yenilendiğinde), yoksa yeni kabuk açılır.
   'POST /api/terminal': (q, g) => {
     if (!TERMINAL_VAR) throw hata(400, 'errTerminalUnsupported');
@@ -1080,8 +1110,9 @@ const YOLLAR = {
     const is = kullanim_.guncelle().then(() => true), bitti = await Promise.race([is, new Promise((ok) => setTimeout(ok, 700, false))]);
     if (!bitti) return { bekle: kullanim_.ilerleme.toplam ? Math.min(.99, kullanim_.ilerleme.biten / kullanim_.ilerleme.toplam) : 0 };
     const aralik = ['7', '30', 'ay', 'hepsi'].includes(q.get('aralik')) ? q.get('aralik') : '30', gun = /^\d{4}-\d\d-\d\d$/.test(q.get('gun') || '') ? q.get('gun') : null;
+    const kaynak = ['claude', 'gemini', 'codex'].includes(q.get('kaynak')) ? q.get('kaynak') : null;
     const alanAdi = (cwd) => { const c = duz(cwd).replace(/\/\.claude\/worktrees\/.*$/, ''), a = alanlar.find((x) => x.id !== GENEL && (c === x.kok || c.startsWith(x.kok + '/'))); return { alan: a?.id || null, klasor: a?.ad || path.basename(c) || cevir('noFolder') }; };
-    const { gunluk, ...o } = ozetle(kullanim_.dosyalar(), { bas: baslangic(aralik), gun, alanAdi });
+    const { gunluk, ...o } = ozetle(kullanim_.dosyalar(), { bas: baslangic(aralik), gun, kaynak, alanAdi });
     return { ...o, fiyatTarihi: FIYAT_TARIHI, araclar: calisanlar({ koklar: alanlar.filter((a) => a.id !== GENEL).map((a) => a.kok), claude: CLAUDE, claudeJson: CLAUDE_JSON, sayim: o.araclar, hookAdi }).map((x) => ({ ...x, etki: x.ilk ? etki(gunluk, x.ilk) : null })) };
   },
   'GET /api/arkaplan': async () => {
@@ -1101,7 +1132,7 @@ const YOLLAR = {
   'GET /api/limit': async () => (await limitDurumu()) || { okunamadi: true },
   'GET /api/modeller': async () => {
     const [c, g] = await Promise.all([modelDurumu(), geminiModelDurumu()]);
-    return { ...c, ses: SES_VAR, bulut: TERMINAL_VAR, gemini: g };
+    return { ...c, ses: SES_VAR, bulut: TERMINAL_VAR, gemini: g, codex: codexModelDurumu() };
   },
   // Sesle yazma: basla kayıt başlayınca, bitir yazı hazır olunca döner
   'POST /api/ses-basla': async (q, g) => {
@@ -1116,7 +1147,19 @@ const YOLLAR = {
   'POST /api/terminal-kapat': (q, g) => ({ var: terminal.kapat(g.id) }),
 };
 const ses = sesler(), sesHata = (is) => is.catch((e) => { throw hata(400, /^errVoice/.test(e.message) ? e.message : 'errVoiceStart'); });
-const kullanim_ = kullanimDefteri({ projeler: PROJELER, codex: process.env.DEFTER_CODEX || path.join(EV, '.codex/sessions'), dosya: path.join(VERI, 'kullanim.json') });
+const kullanim_ = kullanimDefteri({
+  projeler: PROJELER,
+  codex: process.env.DEFTER_CODEX || path.join(EV, '.codex/sessions'),
+  gemini: process.env.DEFTER_GEMINI
+    ? [duz(process.env.DEFTER_GEMINI)]
+    : [
+        path.join(EV, '.gemini/antigravity-cli/brain'),
+        path.join(EV, '.gemini/antigravity/brain'),
+        path.join(EV, '.gemini/antigravity-ide/brain'),
+        path.join(EV, '.gemini/tmp'),
+      ],
+  dosya: path.join(VERI, 'kullanim.json'),
+});
 const arkaplan = arkaplanDefteri({ projeler: PROJELER });
 const aracKoku = () => ({ koklar: alanlar.filter((a) => a.id !== GENEL).map((a) => a.kok), claude: CLAUDE, claudeJson: CLAUDE_JSON });
 const aracYerleri = (tur, ad) => { const l = kuruluYerler({ ...aracKoku(), tur, ad }); if (!l.length) throw hata(404, 'errToolNotFound'); return l; };
@@ -1136,12 +1179,25 @@ const limitDurumu = async () => {
   if (!limitSoz || Date.now() - limitSoz.an > 3e4) limitSoz = { an: Date.now(), is: limitSor(claudeBin()) };
   const r = await limitSoz.is; if (!r) limitSoz = null; return r;
 };
+// Dış CLI çıktısı bozuk olsa bile hem API hem de suru.mjs aynı kararlı şekli görür.
+const modelCevabi = (r) => {
+  const x = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+  const varsayilan = typeof x.varsayilan === 'string' || (x.varsayilan && typeof x.varsayilan === 'object' && !Array.isArray(x.varsayilan))
+    ? x.varsayilan
+    : null;
+  return { ...x, modeller: Array.isArray(x.modeller) ? x.modeller : [], varsayilan };
+};
 let modelSoz = null;
 // On dakikada bir yeniden sorulur, cevap gelmezse saklanmaz
 const modelDurumu = async () => {
-  if (!modelSoz || Date.now() - modelSoz.an > 6e5) modelSoz = { an: Date.now(), is: modelleriSor(claudeBin()) };
-  const r = await modelSoz.is; if (!r) modelSoz = null;
-  return r || { modeller: [], varsayilan: null };
+  if (!modelSoz || Date.now() - modelSoz.an > 6e5) {
+    try { modelSoz = { an: Date.now(), is: modelleriSor(claudeBin()) }; }
+    catch { modelSoz = null; return modelCevabi(); }
+  }
+  let r;
+  try { r = await modelSoz.is; } catch { modelSoz = null; return modelCevabi(); }
+  if (!r) modelSoz = null;
+  return modelCevabi(r);
 };
 let geminiModelSoz = null;
 const geminiModelDurumu = async () => {
@@ -1150,10 +1206,21 @@ const geminiModelDurumu = async () => {
   if (x.ad !== 'agy') return { var: true, arac: x.ad, modeller: [], varsayilan: null };
   let mt = 0; try { mt = fs.statSync(x.bin).mtimeMs; } catch {}
   if (!geminiModelSoz || geminiModelSoz.bin !== x.bin || geminiModelSoz.mt !== mt || Date.now() - geminiModelSoz.an > 6e5) {
-    geminiModelSoz = { an: Date.now(), bin: x.bin, mt, is: geminiModelleriSor(x.bin) };
+    try { geminiModelSoz = { an: Date.now(), bin: x.bin, mt, is: geminiModelleriSor(x.bin) }; }
+    catch { geminiModelSoz = null; return modelCevabi({ var: true, arac: x.ad }); }
   }
-  const r = await geminiModelSoz.is; if (!r) geminiModelSoz = null;
-  return { var: true, arac: x.ad, ...(r || { modeller: [], varsayilan: null }) };
+  let r;
+  try { r = await geminiModelSoz.is; } catch { geminiModelSoz = null; return modelCevabi({ var: true, arac: x.ad }); }
+  if (!r) geminiModelSoz = null;
+  return modelCevabi({ var: true, arac: x.ad, ...(r || {}) });
+};
+const codexModelDurumu = () => {
+  const x = aracBul('codex');
+  if (!x) return { var: false, arac: null, modeller: [], varsayilan: null };
+  let r;
+  try { r = codexModelleriOku(process.env.DEFTER_CODEX ? path.dirname(process.env.DEFTER_CODEX) : undefined); }
+  catch { return modelCevabi({ var: true, arac: x.ad }); }
+  return modelCevabi({ var: true, arac: x.ad, ...(r || {}) });
 };
 const terminal = terminaller((id, o) => bildir({ t: 'terminal', id, ...o }));
 const suru = suruDefteri({
@@ -1184,8 +1251,8 @@ const istek = async (req, res) => {
     }
     if (u.pathname === '/resim') {
       const d = dosyaSart(u.searchParams.get('d')), p = path.resolve(path.dirname(d.yol), u.searchParams.get('p') || '');
-      const tur = TURLER[path.extname(p).toLowerCase()], kokOnek = TARANAN.endsWith('/') ? TARANAN : TARANAN + '/';
-      if (!tur?.startsWith('image/') || !p.startsWith(kokOnek)) return json(404, { hata: cevir('errNoImage') });
+      const tur = TURLER[path.extname(p).toLowerCase()];
+      if (!tur?.startsWith('image/') || !yolIci(p, TARANAN)) return json(404, { hata: cevir('errNoImage') });
       let gercek, kok;
       try {
         gercek = duz(fs.realpathSync(p));
@@ -1193,7 +1260,7 @@ const istek = async (req, res) => {
         if (!fs.statSync(gercek).isFile()) return json(404, { hata: cevir('errNoImage') });
       } catch { return json(404, { hata: cevir('errNoImage') }); }
       const gercekTur = TURLER[path.extname(gercek).toLowerCase()];
-      if (!gercek.startsWith(kok.endsWith('/') ? kok : kok + '/') || !gercekTur?.startsWith('image/')) return json(404, { hata: cevir('errNoImage') });
+      if (!yolIci(gercek, kok) || !gercekTur?.startsWith('image/')) return json(404, { hata: cevir('errNoImage') });
       res.writeHead(200, { 'content-type': gercekTur, 'x-content-type-options': 'nosniff' });
       return void fs.createReadStream(gercek).on('error', () => res.destroy()).pipe(res);
     }
@@ -1207,7 +1274,7 @@ const istek = async (req, res) => {
         kok = duz(fs.realpathSync(GORSELLER));
         if (!fs.statSync(gercek).isFile()) return json(404, { hata: cevir('errNoImage') });
       } catch { return json(404, { hata: cevir('errNoImage') }); }
-      if (!gercek.startsWith(kok.endsWith('/') ? kok : kok + '/')) return json(404, { hata: cevir('errNoImage') });
+      if (!yolIci(gercek, kok)) return json(404, { hata: cevir('errNoImage') });
       res.writeHead(200, { 'content-type': tur, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' });
       return void fs.createReadStream(gercek).on('error', () => res.destroy()).pipe(res);
     }
@@ -1221,7 +1288,7 @@ const istek = async (req, res) => {
     const pub = path.join(BURASI, 'public');
     let altYol; try { altYol = u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname); } catch { return json(404, { hata: cevir('errNone') }); }
     const p = path.join(pub, altYol);
-    if (!p.startsWith(pub + '/') || !fs.existsSync(p) || !TURLER[path.extname(p)]) return json(404, { hata: cevir('errNone') });
+    if (!yolIci(p, pub) || !fs.existsSync(p) || !TURLER[path.extname(p)]) return json(404, { hata: cevir('errNone') });
     const bas = { 'content-type': TURLER[path.extname(p)], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY',
       'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'" };
     const ic = await fsp.readFile(p);

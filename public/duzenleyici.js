@@ -4,8 +4,8 @@ import { cevir, LOKAL } from './dil.js';
 import { h, ikon, marked, mdUret, tost } from './ortak.js';
 
 const KOMUTLAR = [
-  [cevir('blockHeading'), '## '], [cevir('blockSubheading'), '### '], [cevir('blockBullets'), '- '], [cevir('blockNumbers'), '1. '], [cevir('blockTodo'), '- [ ] '],
-  [cevir('blockQuote'), '> '], [cevir('blockTable'), cevir('blockTableText')], [cevir('blockCode'), '```\n\n```'], [cevir('blockLine'), '---'],
+  ['blockHeading', '## '], ['blockSubheading', '### '], ['blockBullets', '- '], ['blockNumbers', '1. '], ['blockTodo', '- [ ] '],
+  ['blockQuote', '> '], ['blockTable', null], ['blockCode', '```\n\n```'], ['blockLine', '---'],
 ];
 
 function sar(kutu, isaret) {
@@ -69,11 +69,17 @@ export function bol(metin) {
   const bloklar = [];
   const on = /^---\r?\n[\s\S]*?\r?\n---(?:(?:\r?\n)+|$)/.exec(metin);
   if (on) { bloklar.push({ raw: on[0], tur: 'on' }); metin = metin.slice(on[0].length); }
-  const t = marked.lexer(metin);
-  if (t.map((x) => x.raw).join('') !== metin) return null; // ayrıştırıcı metni birebir vermiyorsa ham düzenleme
+  const lf = metin.replace(/\r\n/g, '\n');
+  if (lf.includes('\r')) return null;
+  const t = marked.lexer(lf);
+  if (t.map((x) => x.raw).join('') !== lf) return null; // ayrıştırıcı metni birebir vermiyorsa ham düzenleme
+  let p = 0;
   for (const x of t) {
-    if (x.type === 'space' && bloklar.length) bloklar.at(-1).raw += x.raw;
-    else bloklar.push({ raw: x.raw, tur: x.type, token: x, links: t.links });
+    let q = p;
+    for (let i = 0; i < x.raw.length; i++) q += x.raw[i] === '\n' && metin[q] === '\r' ? 2 : 1;
+    const raw = metin.slice(p, q); p = q;
+    if (x.type === 'space' && bloklar.length) bloklar.at(-1).raw += raw;
+    else bloklar.push({ raw, tur: x.type, token: x, links: t.links });
   }
   return bloklar;
 }
@@ -84,6 +90,7 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
 
   function blokCiz(b, i) {
     const e = h('div.blok', { tabIndex: 0 });
+    e.dataset.tur = b.tur;
     if (b.tur === 'on') {
       const s = b.raw.trim().split(/\r?\n/).slice(1, -1).map((x) => /^\s*([\w-]+):\s*(.*)$/.exec(x)).filter(Boolean);
       e.append(h('div.on', s.map((m) => [h('b', m[1]), h('span', m[2])])));
@@ -93,7 +100,9 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
     }
     e.append(h('button.arti', { title: cevir('addBlockBelow'), 'aria-label': cevir('addBlockBelow'), onclick: (o) => { o.stopPropagation(); yeni(i); } }, '+'));
     if (b.tur === 'code') {
-      e.append(h('button.kodkopya', { title: cevir('copyCode'), 'aria-label': cevir('copyCode'), onclick: (o) => { o.stopPropagation(); navigator.clipboard?.writeText(b.token.text || '').then(() => tost(cevir('codeCopied'))).catch(() => {}); } }, ikon('kopyala')));
+      let kopyaZaman = 0;
+      const kopyaDugme = h('button.kodkopya', { title: cevir('copyCode'), 'aria-label': cevir('copyCode'), onclick: (o) => { o.stopPropagation(); navigator.clipboard?.writeText(b.token.text || '').then(() => { clearTimeout(kopyaZaman); kopyaDugme.dataset.kopyalandi = '1'; kopyaDugme.replaceChildren(ikon('tik')); kopyaZaman = setTimeout(() => { delete kopyaDugme.dataset.kopyalandi; kopyaDugme.replaceChildren(ikon('kopyala')); }, 1400); tost(cevir('codeCopied')); }).catch(() => {}); } }, ikon('kopyala'));
+      e.append(kopyaDugme);
     }
     e.addEventListener('click', (o) => {
       const a = o.target.closest('.bag');
@@ -119,15 +128,15 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
     B = bol(topla()); ciz(); kaydet(topla());
   }
   function yeni(i) {
-    if (B[i]) B[i].raw = B[i].raw.replace(/\n*$/, '\n\n');
+    if (B[i]) { const s = B[i].raw.includes('\r\n') ? '\r\n' : '\n'; B[i].raw = B[i].raw.replace(/(?:\r?\n)*$/, s + s); }
     B.splice(i + 1, 0, { raw: '', tur: 'yeni' });
     duzenle(i + 1);
   }
   function duzenle(i, imlec) {
     ciz();
-    const b = B[i], kuyruk = /\n*$/.exec(b.raw)[0];
+    const b = B[i], kuyruk = /(?:\r?\n)*$/.exec(b.raw)[0];
     const kutu = h('textarea.yazi', { value: b.raw.slice(0, b.raw.length - kuyruk.length), spellcheck: false, 'aria-label': cevir('blockText') });
-    const sar = h('div', { style: 'position:relative' }, kutu);
+    const sar = h('div.rb-duzenle', { style: 'position:relative' }, kutu);
     kap.children[i].replaceWith(sar);
     acikKutu = kutu;
     const boy = () => { kutu.style.height = 'auto'; kutu.style.height = kutu.scrollHeight + 'px'; };
@@ -141,7 +150,7 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
     const kapat = () => { liste?.remove(); liste = null; };
     const goster = (ogeler, secildi) => {
       kapat(); if (!ogeler.length) return;
-      liste = h('div.acilir', { style: `top:${kutu.offsetHeight + 6}px;left:0` }, ogeler.map(([ad, alt], n) => h('button' + (n ? '' : '.on_'), { onmousedown: (o) => { o.preventDefault(); secildi(n); } }, ad, alt && h('small', alt))));
+      liste = h('div.acilir.rb-in', { role: 'listbox', style: `top:${kutu.offsetHeight + 6}px;left:0;--rb-gecikme:0ms` }, ogeler.map(([ad, alt], n) => h('button' + (n ? '' : '.on_'), { role: 'option', 'aria-selected': String(n === 0), onmousedown: (o) => { o.preventDefault(); secildi(n); } }, ad, alt && h('small', alt))));
       liste.sec = secildi; sar.append(liste);
     };
     const araya = (bas, metin, geri = 0) => { const s = kutu.selectionStart; kapat(); kutu.setRangeText(metin, bas, s, 'end'); kutu.selectionStart = kutu.selectionEnd -= geri; boy(); };
@@ -150,14 +159,18 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
       const s = kutu.selectionStart, once = kutu.value.slice(0, s);
       const bagla = /\[\[([^\]\n]*)$/.exec(once), kom = /^\/(\S*)$/.exec(once);
       if (bagla) { const d = dosyaSec(bagla[1]).slice(0, 8); goster(d.map((x) => [x.ad, x.alt]), (n) => araya(s - bagla[0].length, '`' + d[n].ref + '`')); }
-      else if (kom && once === kutu.value) { const k = KOMUTLAR.filter((x) => x[0].toLocaleLowerCase(LOKAL).includes(kom[1].toLocaleLowerCase(LOKAL))); goster(k, (n) => araya(0, k[n][1], k[n][0] === cevir('blockCode') ? 4 : 0)); liste?.querySelectorAll('small').forEach((x) => x.remove()); }
+      else if (kom && once === kutu.value) {
+        const q = kom[1].toLocaleLowerCase(LOKAL);
+        const k = KOMUTLAR.map(([id, m]) => ({ id, ad: cevir(id), metin: m ?? cevir('blockTableText') })).filter((x) => x.ad.toLocaleLowerCase(LOKAL).includes(q));
+        goster(k.map((x) => [x.ad]), (n) => araya(0, k[n].metin, k[n].id === 'blockCode' ? 4 : 0));
+      }
       else kapat();
       clearTimeout(zaman); zaman = setTimeout(() => { isle(); kaydet(topla()); }, 900);
     });
     kutu.addEventListener('keydown', (o) => {
       if (liste) {
         const l = [...liste.children], n = l.findIndex((x) => x.classList.contains('on_'));
-        if (o.key === 'ArrowDown' || o.key === 'ArrowUp') { o.preventDefault(); l[n].classList.remove('on_'); const y = l[(n + (o.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]; y.classList.add('on_'); y.scrollIntoView({ block: 'nearest' }); return; }
+        if (o.key === 'ArrowDown' || o.key === 'ArrowUp') { o.preventDefault(); l[n].classList.remove('on_'); l[n].setAttribute('aria-selected', 'false'); const y = l[(n + (o.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]; y.classList.add('on_'); y.setAttribute('aria-selected', 'true'); y.scrollIntoView({ block: 'nearest' }); return; }
         if (o.key === 'Enter' || o.key === 'Tab') { o.preventDefault(); liste.sec(n); return; }
         if (o.key === 'Escape') { o.stopPropagation(); kapat(); return; }
       }
@@ -214,7 +227,7 @@ export function duzenleyici({ kap, metin, dosya, bagBul, dosyaSec, kaydet, ac })
         return;
       }
       let n = 1; const i = B ? B.findIndex((b) => (n += b.raw.split('\n').length - 1) > satir) : -1, e = kap.children[i < 0 && B ? B.length - 1 : i];
-      if (e && !acikKutu) { e.scrollIntoView({ block: 'center' }); e.classList.add('bulundu'); setTimeout(() => e.classList.remove('bulundu'), 2500); }
+      if (e && !acikKutu) { e.scrollIntoView({ block: 'center' }); e.classList.add('bulundu', 'rb-glow'); setTimeout(() => e.classList.remove('bulundu', 'rb-glow'), 2500); }
     },
     yazilyor: () => !!acikKutu && document.activeElement === acikKutu,
   };

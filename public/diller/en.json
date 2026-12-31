@@ -91,7 +91,6 @@
     "one": "{n} hook",
     "other": "{n} hooks"
   },
-  "live": "Live",
   "stepByStep": "Step by step",
   "stepsHint": "Left to right: where Claude starts, and which file leads to which.",
   "liveHint": "Click Claude to chat, double-click for details. Drag the dot on a file to Claude to load it. Hover over a thread to cut it.",
@@ -599,10 +598,10 @@
   "instructionsShort": "Short answer mode is on. State the result first and write at most 5 short bullets or 5 sentences. Do not repeat the question, describe what you will do or how you looked, write text between tool calls, or add a closing summary. Still mention errors, risks and anything left undone. Content you write to files and requested code are not shortened. If the user asks for detail, give detail.",
   "usage": "Usage",
   "usageTitle": "Where do your tokens go?",
-  "usageIntro": "Counted from the records Claude Code and Codex keep on this computer. Nothing is sent anywhere.",
+  "usageIntro": "Counted from the records Claude Code, Gemini (Antigravity) and Codex keep on this computer. Nothing is sent anywhere.",
   "usageReading": "Reading your chat records. This takes longer the first time.",
   "usageEmpty": "No records in this period.",
-  "usageEmptyHint": "Chats you have in Claude Code show up here.",
+  "usageEmptyHint": "Chats you have in Claude Code, Gemini or Codex show up here.",
   "limitSession": "5-hour limit",
   "limitWeek": "Weekly limit",
   "limitUsed": "{n}% used",
@@ -616,15 +615,17 @@
   "byCost": "Cost",
   "byTokens": "Tokens",
   "period": "Period",
+  "usageProvider": "Provider",
+  "usageAll": "All",
   "measure": "Show",
   "apiCost": "API equivalent",
   "apiCostHint": "Estimate at list prices of {date}. With a subscription you do not pay this.",
   "totalTokens": "Tokens",
-  "outputPart": "Claude wrote {n} of them",
+  "outputPart": "Models wrote {n} of them",
   "chatCount": "Chats",
   "replyCount": "{n} replies",
   "cacheRead": "Reused from cache",
-  "cacheReadHint": "Claude rereads the chat for every reply. This part is much cheaper.",
+  "cacheReadHint": "Models reread the chat for every reply. This part is much cheaper.",
   "perDay": "Per day",
   "dayOnly": "Only {day}",
   "showAllDays": "Show all days",
@@ -659,7 +660,7 @@
     "other": "in {n} chats"
   },
   "connectorName": "Connector {id}",
-  "familyOther": "ChatGPT, other",
+  "familyOther": "Other",
   "toolFirst": "First run {day}.",
   "toolEffect": "Tokens per reply, 14 days before and after: output {a} to {b}, total {c} to {d}.",
   "toolNoEffect": "Not enough replies on both sides of that day to compare.",
@@ -859,5 +860,12 @@
   "swAgentRemoved": "{name} left the swarm.",
   "swHandoff": "{name} hit the {from} limit — handed off to {to}.",
   "errSwarmMaxAgents": "You can add up to 24 agents to a swarm.",
-  "errSwarmFinished": "This mission is already finished."
+  "errSwarmFinished": "This mission is already finished.",
+  "swLinkTitle": "Agent interactions",
+  "swLinkFromTo": "{from} → {to}",
+  "swLinkCount": {
+    "one": "{n} message",
+    "other": "{n} messages"
+  },
+  "swLinksEmpty": "No messages passed between these agents yet."
 }

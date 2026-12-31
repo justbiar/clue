@@ -2,8 +2,9 @@
 import { cevir, LOKAL } from './dil.js';
 import { h, doldur, api, ikon, tost, modelAdi } from './ortak.js';
 
-const AILE = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable', diger: null };
-const secim = { aralik: '30', gun: null, olcu: 'maliyet', sira: 'maliyet' };
+const AILE = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable', gemini: 'Gemini', codex: 'ChatGPT', diger: null };
+const KAYNAK_AD = { claude: 'Claude', gemini: 'Gemini', codex: 'ChatGPT' };
+const secim = { aralik: '30', gun: null, kaynak: '', olcu: 'maliyet', sira: 'maliyet' };
 let sefer = 0;
 
 const sayi = (n) => new Intl.NumberFormat(LOKAL, { notation: n >= 1e4 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);
@@ -36,7 +37,7 @@ function gunDoldur(r) {
 }
 function yuvarla(n) { const u = 10 ** Math.floor(Math.log10(n)); return [1, 2, 4, 5, 10].map((x) => x * u).find((x) => x >= n); }
 function grafik(r, git) {
-  const o = secim.olcu, yaz = o === 'maliyet' ? dolar : sayi, l = gunDoldur(r), enCok = Math.max(...l.map((g) => g[o])), ust = enCok > 0 ? yuvarla(enCok) : 1;
+  const o = secim.olcu === 'maliyet' && r.toplam.token > 0 && !r.toplam.maliyet ? 'token' : secim.olcu, yaz = o === 'maliyet' ? dolar : sayi, l = gunDoldur(r), enCok = Math.max(...l.map((g) => g[o])), ust = enCok > 0 ? yuvarla(enCok) : 1;
   const ipucu = h('div.kulipucu', { hidden: true }), hafta = l.length <= 8;
   const goster = (g) => (e) => {
     const b = e.currentTarget, k = b.closest('.kulgrafik').getBoundingClientRect(), y = b.getBoundingClientRect();
@@ -103,19 +104,27 @@ export function kullanimSayfasi(ana, pencere) {
   const no = ++sefer, limit = h('div'), suzgec = h('div.kulsuzgec'), govde = h('div', { 'aria-live': 'polite' }); let son = null;
   const guncel = () => no === sefer && govde.isConnected;
   const sekme = (ad, liste, simdi, sec) => h('div.sekme', { role: 'group', 'aria-label': ad }, liste.map(([v, t]) => h('button', { 'aria-pressed': String(simdi === v), onclick: () => sec(v) }, t)));
-  const suzgecCiz = () => doldur(suzgec,
-    sekme(cevir('period'), [['7', cevir('range7')], ['30', cevir('range30')], ['ay', cevir('rangeMonth')], ['hepsi', cevir('rangeAll')]], secim.aralik, (v) => git({ aralik: v, gun: null })),
-    sekme(cevir('measure'), [['maliyet', cevir('byCost')], ['token', cevir('byTokens')]], secim.olcu, (v) => git({ olcu: v }, true)));
+  const suzgecCiz = () => {
+    const kaynaklar = son?.kaynaklar || [];
+    const kaynakGoster = kaynaklar.length > 1 || !!secim.kaynak;
+    const secenekler = [['', cevir('usageAll')], ...['claude', 'gemini', 'codex'].filter((k) => kaynaklar.includes(k) || secim.kaynak === k).map((k) => [k, KAYNAK_AD[k]])];
+    doldur(suzgec,
+      sekme(cevir('period'), [['7', cevir('range7')], ['30', cevir('range30')], ['ay', cevir('rangeMonth')], ['hepsi', cevir('rangeAll')]], secim.aralik, (v) => git({ aralik: v, gun: null })),
+      kaynakGoster && sekme(cevir('usageProvider'), secenekler, secim.kaynak, (v) => git({ kaynak: v, gun: null })),
+      sekme(cevir('measure'), [['maliyet', cevir('byCost')], ['token', cevir('byTokens')]], secim.olcu, (v) => git({ olcu: v }, true)));
+  };
   // yerinde: veri aynı, yalnız çizim değişir
   const git = (yeni, yerinde) => { Object.assign(secim, yeni); suzgecCiz(); if (yerinde && son) doldur(govde, icerik(son, git, pencere)); else getir(); };
   let istek = 0;
   async function getir() {
     const bu = ++istek;
     try {
-      const r = await api(`kullanim?aralik=${secim.aralik}${secim.gun ? '&gun=' + secim.gun : ''}`);
+      const r = await api(`kullanim?aralik=${secim.aralik}${secim.gun ? '&gun=' + secim.gun : ''}${secim.kaynak ? '&kaynak=' + secim.kaynak : ''}`);
       if (!guncel() || bu !== istek) return;
       if ('bekle' in r) { doldur(govde, h('div.bos', h('p', cevir('usageReading')), h('div.kulcubuk', h('i', { style: `width:${Math.round(r.bekle * 100)}%` })))); return void setTimeout(() => guncel() && bu === istek && getir(), 300); }
-      son = r; doldur(govde, icerik(r, git, pencere));
+      son = r;
+      if (secim.olcu === 'maliyet' && r.toplam.token > 0 && !r.toplam.maliyet) secim.olcu = 'token';
+      suzgecCiz(); doldur(govde, icerik(r, git, pencere));
     } catch (e) { if (guncel() && bu === istek) doldur(govde, h('p.bos', e.message)); }
   }
   doldur(ana, h('div.sayfa.genis.kul', h('h1.bas', cevir('usageTitle')), h('p.alt', cevir('usageIntro')), limit, suzgec, govde));

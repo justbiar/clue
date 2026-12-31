@@ -273,7 +273,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     } else if (x.yanit !== null) {
       dugmeler.textContent = cevir(x.yanit ? 'commandAllowed' : 'commandDenied');
     }
-    return h('div.izin', h('p', cevir('askCommand', { name: x.ad })), x.not && h('p.arac', x.not), h('pre', h('code', x.komut)), (dugmeler.childNodes.length > 0 || x.yanit !== null) && dugmeler);
+    return h('div.izin', { role: 'alert', 'aria-live': 'assertive' }, h('p', cevir('askCommand', { name: x.ad })), x.not && h('p.arac', x.not), h('pre', h('code', x.komut)), (dugmeler.childNodes.length > 0 || x.yanit !== null) && dugmeler);
   }
   function ogeCiz(x) {
     if (x.t === 'ben') return [x.gorseller?.length && h('div.bengorsel', x.gorseller.map((g) => h('img', { src: g.veri || gorselUrl(g.id), alt: g.ad }))), x.metin && h('div.ben', x.metin)];

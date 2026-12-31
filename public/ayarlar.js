@@ -13,21 +13,19 @@ export function ayarlarSayfasi(ana, { panelSifirla, temaSecici, dilSecici, kisay
   const satir = (ad, aciklama, sag) => h('div.ayar', h('div.t', h('b', ad), h('small', aciklama)), sag);
   const anahtar = (k, ad, aciklama) => h('label.ayar', h('div.t', h('b', ad), h('small', aciklama)),
     h('input', { type: 'checkbox', role: 'switch', checked: !!ayar(k), onchange: (e) => ayarVer(k, e.target.checked) }));
-  const stilSecim = h('select', { 'aria-label': cevir('mapStyle'), onchange: (e) => stilSec(e.target.value) },
+  const grup = (baslik, ...satirlar) => h('fieldset', h('legend', baslik), h('div.ayarlist', ...satirlar));
+  const stilSecim = h('select.dilsec', { 'aria-label': cevir('mapStyle'), onchange: (e) => stilSec(e.target.value) },
     STILLER.map((s) => h('option', { value: s.id, selected: s === stil() }, cevir(s.ad))));
   doldur(ana, h('div.sayfa.ayarlar', h('h1.bas', cevir('settingsTitle')), h('p.alt', cevir('settingsIntro')),
-    h('h3', cevir('settingsAppearance')),
-    h('div.ayarlist',
+    grup(cevir('settingsAppearance'),
       satir(cevir('theme'), cevir('themeHint'), temaSecici()),
       satir(cevir('language'), cevir('languageHint'), dilSecici()),
       satir(cevir('mapStyle'), cevir('mapStyleHint'), stilSecim)),
-    h('h3', cevir('map')),
-    h('div.ayarlist',
+    grup(cevir('map'),
       anahtar('gezinceKucult', cevir('shrinkWhilePanning'), cevir('shrinkWhilePanningHint')),
       satir(cevir('resetPanels'), cevir('resetPanelsHint'),
         h('button.dugme', { onclick: () => { panelSifirla(); tost(cevir('panelsReset')); } }, cevir('resetPanelsButton')))),
-    h('h3', cevir('shortcuts')),
-    h('div.ayarlist',
+    grup(cevir('shortcuts'),
       satir(cevir('shortcuts'), cevir('shortcutsHint'),
         h('button.dugme', { onclick: kisayolAc }, cevir('showShortcuts'))))));
 }

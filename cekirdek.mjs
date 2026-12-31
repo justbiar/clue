@@ -1,5 +1,5 @@
 // Dosya sistemine dokunmayan mantık: bağlantı bulma, yol çözme, ajan görünürlüğü.
-import path, { WINDOWS } from './yol.mjs';
+import path, { WINDOWS, yolIci } from './yol.mjs';
 
 export const sluglastir = (p) => p.replace(/[^a-zA-Z0-9]/g, '-');
 const YER_TUTUCU = /[<>*{}…]|YYYY|XX/;
@@ -82,7 +82,7 @@ export function coz(ref, tur, dosya, ctx) {
   if (ctx.var(goreli)) return { hedef: goreli, bicim: 'goreli' };
   if (tur === 'ice') return { hedef: null, kirik: true };
   let d = path.dirname(dosya);
-  while (d.startsWith(ctx.kok) && d !== ctx.kok) {
+  while (yolIci(d, ctx.kok) && (WINDOWS ? d.toLowerCase() !== ctx.kok.toLowerCase() : d !== ctx.kok)) {
     d = path.dirname(d);
     const y = path.resolve(d, ham);
     if (ctx.var(y)) return { hedef: y, bicim: 'kok' };
@@ -97,14 +97,14 @@ export function coz(ref, tur, dosya, ctx) {
   // düz yazıdaki yol, ilk klasörü burada yoksa başka bir yeri anlatıyordur
   if (tur === 'duz' && !ctx.klasorVar(path.resolve(path.dirname(dosya), ham.split('/')[0])) && !ctx.klasorVar(path.join(ctx.kok, ham.split('/')[0]))) return { hedef: null, kirik: false };
   return { hedef: null, kirik: !/\s/.test(ham) };
-  function sonuc(y, bicim) { return ctx.var(y) ? { hedef: y, bicim } : { hedef: null, kirik: !/\s/.test(ham) && y.startsWith(ctx.kok) }; }
+  function sonuc(y, bicim) { return ctx.var(y) ? { hedef: y, bicim } : { hedef: null, kirik: !/\s/.test(ham) && yolIci(y, ctx.kok) }; }
 }
 
 // Bir dosya taşınınca göndermenin yeni yazılışı, eski biçimi koruyarak.
 export function yeniRef(l, kaynakDosya, hedef, kok, ev) {
   const bosluk = (s) => (l.tur === 'ice' ? s.replace(/ /g, '\\ ') : l.kodlu || (l.tur === 'link' && /[%#?()<>]/.test(s)) ? kodla(s) : s);
-  const icinde = hedef.startsWith(kok + '/');
-  const evli = hedef.startsWith(ev + '/') ? '~/' + path.relative(ev, hedef) : hedef;
+  const icinde = yolIci(hedef, kok);
+  const evli = yolIci(hedef, ev) ? '~/' + path.relative(ev, hedef) : hedef;
   if (l.bicim === 'wiki') return path.basename(hedef, '.md');
   if (l.bicim === 'ev' || l.bicim === 'mutlak' || !icinde) return bosluk(l.bicim === 'mutlak' ? hedef : evli);
   if (l.bicim === 'goreli' || l.tur === 'ice' || l.tur === 'link') return bosluk(path.relative(path.dirname(kaynakDosya), hedef));
@@ -138,7 +138,11 @@ export function okumaKurali(kural, ayarKlasoru, kok, ev) {
 }
 
 // Kaba tahmin: dört karakter yaklaşık bir token. Gerçek sayı modele ve dile göre değişir.
-export const tokenTahmini = (text) => Math.ceil([...text].length / 4);
+export function tokenTahmini(text) {
+  let n = 0;
+  for (const _ of text) n++;
+  return Math.ceil(n / 4);
+}
 
 export function basligiBul(text, yol) {
   const g = text.replace(/^---\r?\n[\s\S]*?\n---\r?\n?/, '');

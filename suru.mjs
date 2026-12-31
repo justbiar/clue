@@ -42,6 +42,50 @@ export function ozetCikar(metin, max = 500) {
   return kisalt(tek, max);
 }
 
+// Etkileşim kartlarında başlık, madde işareti ve biçimlendirme gürültüsü gösterme.
+export function etkilesimOzeti(metin, max = 800) {
+  // Kodu temizlemeden önce erken kırpma yapma; uzun bir blok, anlamlı son satırları
+  // özetten düşürmemeli. Son kırpma aşağıda, gürültü çıkarıldıktan sonra yapılır.
+  const ham = ozetCikar(metin, Math.max(max * 2, String(metin ?? '').length))
+    // Kod blogunun yalnızca ``` satırlarını değil, içeriğini de özetten çıkar.
+    // Kapanmamış bir blokta da kalan kodun karta sızmasını önle.
+    .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/^\s*~~~[a-z0-9_-]*\s*[\s\S]*?(?:~~~|$)/gim, ' ')
+    .replace(/<pre\b[^>]*>[\s\S]*?(?:<\/pre>|$)/gi, ' ')
+    .replace(/<code\b[^>]*>[\s\S]*?(?:<\/code>|$)/gi, ' ')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/^\s{0,3}(?:[-*+]|>)(?:\s+|$)/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/_([^_]+)_/g, '$1');
+  return kisalt(ham.replace(/[ \t\n]+/g, ' ').trim(), max);
+}
+
+const etkilesimAnahtari = (x) => {
+  const a = String(x?.kaynakId || ''), b = String(x?.hedefId || '');
+  return `${x?.tur || 0}\0${a < b ? a : b}\0${a < b ? b : a}`;
+};
+
+function etkilesimleriTekillestir(gorev) {
+  const tek = new Map();
+  for (const x of gorev.etkilesimler || []) {
+    if (!x || !x.kaynakId || !x.hedefId || x.kaynakId === x.hedefId) continue;
+    const ozet = etkilesimOzeti(x.ozet);
+    if (!ozet) continue;
+    const kayit = { ...x, ozet };
+    // Aynı turdaki çift için ilk kayıt, akış sırasını koruyarak tek mesaj olarak tutulur.
+    if (!tek.has(etkilesimAnahtari(kayit))) tek.set(etkilesimAnahtari(kayit), kayit);
+  }
+  const yeni = [...tek.values()].slice(-120);
+  const degisti = yeni.length !== (gorev.etkilesimler || []).length
+    || yeni.some((x, i) => JSON.stringify(x) !== JSON.stringify(gorev.etkilesimler[i]));
+  if (degisti) gorev.etkilesimler = yeni;
+  return degisti;
+}
+
 // Bir turda ajana gönderilen yönerge: hedef, rol, takım arkadaşları, ortak pano ve kullanıcı yönlendirmeleri.
 export function turIstegi({ gorev, uye, tur, pano = [], yonlendirmeler = [], kisa = false }) {
   const sinir = gorev.ayar?.turSiniri || 0;
@@ -116,6 +160,18 @@ export function suruDefteri({
     let degisti = false;
     gorevler = o.gorevler.slice(0, EN_COK_GOREV).map((g) => {
       if (!g || typeof g !== 'object' || !ID.test(g.id || '')) return null;
+      const eskiEtkilesimler = g.etkilesimler;
+      g.etkilesimler ??= [];
+      if (!Array.isArray(g.etkilesimler)) {
+        g.etkilesimler = [];
+        degisti = true;
+      }
+      if (eskiEtkilesimler == null) degisti = true;
+      if (g.etkilesimler.length > 120) {
+        g.etkilesimler.splice(0, g.etkilesimler.length - 120);
+        degisti = true;
+      }
+      if (etkilesimleriTekillestir(g)) degisti = true;
       if (g.durum === 'calisiyor') {
         degisti = true;
         g.durum = 'duraklatildi';
@@ -164,6 +220,32 @@ export function suruDefteri({
     gorev.guncelleme = kayit.zaman;
     yazBekle();
     bildir({ t: 'suru', e: 'akis', id: gorev.id, oge: kayit });
+  }
+
+  function etkilesimEkle(gorev, kaynak, hedef) {
+    if (!kaynak || kaynak.uyeId === hedef.id) return;
+    const kaynakId = kaynak.uyeId;
+    const zaman = Number(kaynak.zaman) || Date.now();
+    const cift = etkilesimAnahtari({ kaynakId, hedefId: hedef.id, tur: kaynak.tur });
+    const mevcut = gorev.etkilesimler.some((x) => etkilesimAnahtari(x) === cift);
+    if (mevcut) return;
+    const kayit = {
+      id: crypto.randomUUID(),
+      zaman,
+      tur: kaynak.tur,
+      kaynakId,
+      kaynakAd: kaynak.ad || gorev.uyeler.find((u) => u.id === kaynakId)?.ad || kaynakId,
+      hedefId: hedef.id,
+      hedefAd: hedef.ad,
+      ozet: etkilesimOzeti(kaynak.ozet),
+      dosyalar: Array.isArray(kaynak.dosyalar) ? kaynak.dosyalar.slice(0, 8) : [],
+    };
+    if (!kayit.ozet) return;
+    gorev.etkilesimler.push(kayit);
+    if (gorev.etkilesimler.length > 120) gorev.etkilesimler.splice(0, gorev.etkilesimler.length - 120);
+    gorev.guncelleme = Date.now();
+    yazBekle();
+    bildir({ t: 'suru', e: 'etkilesim', id: gorev.id, kayit });
   }
 
   function uyeDosyaEkle(uye, yol) {
@@ -466,6 +548,9 @@ export function suruDefteri({
     if (denenen.size === 1) uye.turSayisi++;
     durumYay(gorev);
 
+    for (const kayit of gorev.pano.filter((p) => p && p.uyeId !== uye.id).slice(-6)) {
+      etkilesimEkle(gorev, kayit, uye);
+    }
     const prompt = turIstegi({
       gorev,
       uye,
@@ -677,6 +762,7 @@ export function suruDefteri({
       tur: 0,
       uyeler,
       pano: [],
+      etkilesimler: [],
       yonlendirmeler: [],
       akis: [],
       izinler: [],

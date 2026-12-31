@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-29",
+  "checked": "2026-12-31",
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "note": "USD per million tokens: [input, 5 minute cache write, 1 hour cache write, cache read, output]. over: prices when the prompt is longer than that many tokens. fast: multiplier in fast mode.",
   "webSearch": 0.01,
@@ -24,6 +24,18 @@
     "claude-sonnet-4-6": { "price": [3, 3.75, 6, 0.3, 15] },
     "claude-sonnet-4-5": { "price": [3, 3.75, 6, 0.3, 15] },
     "claude-haiku-5-5": { "price": [0.1, 0.125, 0.2, 0.01, 0.5], "over": 100000, "overPrice": [0.5, 0.625, 1, 0.05, 2.5] },
-    "claude-haiku-4-5": { "price": [1, 1.25, 2, 0.1, 5] }
+    "claude-haiku-4-5": { "price": [1, 1.25, 2, 0.1, 5] },
+    "gemini-2.5-pro": { "price": [1.25, 0, 0, 0.3125, 10], "over": 200000, "overPrice": [2.5, 0, 0, 0.625, 15] },
+    "gemini-2.5-flash": { "price": [0.3, 0, 0, 0.075, 2.5] },
+    "gemini-2.5-flash-lite": { "price": [0.1, 0, 0, 0.025, 0.4] },
+    "gemini-2.0-flash": { "price": [0.1, 0, 0, 0.025, 0.4] },
+    "gpt-5": { "price": [1.25, 0, 0, 0.125, 10] },
+    "gpt-5-mini": { "price": [0.25, 0, 0, 0.025, 2] },
+    "gpt-5-nano": { "price": [0.05, 0, 0, 0.005, 0.4] },
+    "gpt-4.1": { "price": [2, 0, 0, 0.5, 8] },
+    "gpt-4.1-mini": { "price": [0.4, 0, 0, 0.1, 1.6] },
+    "o3": { "price": [2, 0, 0, 0.5, 8] },
+    "o4-mini": { "price": [1.1, 0, 0, 0.275, 4.4] },
+    "codex-mini-latest": { "price": [1.5, 0, 0, 0.375, 6] }
   }
 }

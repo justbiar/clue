@@ -1,0 +1,97 @@
+name: Update Contributors
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'README.tr.md'
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-contributors
+  cancel-in-progress: false
+
+jobs:
+  contributors:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update contributor grids in READMEs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+
+            const repo = process.env.REPO;
+            const token = process.env.GH_TOKEN;
+            const headers = {
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "clue-contributors-bot",
+              ...(token ? { "Authorization": `Bearer ${token}` } : {}),
+            };
+
+            const users = [];
+            for (let page = 1; page <= 10; page++) {
+              const res = await fetch(`https://api.github.com/repos/${repo}/contributors?per_page=100&page=${page}`, { headers });
+              if (!res.ok) throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
+              const batch = await res.json();
+              if (!Array.isArray(batch) || !batch.length) break;
+              for (const u of batch) {
+                if (u.type !== "User" || !u.login || u.login.endsWith("[bot]")) continue;
+                users.push(u);
+              }
+              if (batch.length < 100) break;
+            }
+
+            if (!users.length) process.exit(0);
+
+            const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+            const COLS = 7;
+            const rows = [];
+            for (let i = 0; i < users.length; i += COLS) {
+              const cells = users.slice(i, i + COLS).map((u) => {
+                const login = esc(u.login);
+                const url = esc(u.html_url);
+                const avatar = esc(`${u.avatar_url}${u.avatar_url.includes("?") ? "&" : "?"}s=96`);
+                return `    <td align="center" width="110"><a href="${url}"><img src="${avatar}" width="48" height="48" alt="${login}" /><br /><sub><b>${login}</b></sub></a></td>`;
+              });
+              rows.push(`  <tr>\n${cells.join("\n")}\n  </tr>`);
+            }
+
+            const block = `<!-- CONTRIBUTORS:START -->\n<table>\n${rows.join("\n")}\n</table>\n<!-- CONTRIBUTORS:END -->`;
+            const pattern = /<!-- CONTRIBUTORS:START -->[\s\S]*?<!-- CONTRIBUTORS:END -->/;
+
+            for (const file of ["README.md", "README.tr.md"]) {
+              if (!fs.existsSync(file)) continue;
+              const src = fs.readFileSync(file, "utf8");
+              if (!pattern.test(src)) continue;
+              const next = src.replace(pattern, block);
+              if (next !== src) fs.writeFileSync(file, next);
+            }
+          '
+
+      - name: Commit updated READMEs
+        run: |
+          if git diff --quiet README.md README.tr.md; then
+            echo "No contributor changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md README.tr.md
+          git commit -m "docs: update contributors list [skip ci]"
+          git push

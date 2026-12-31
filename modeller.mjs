@@ -1,5 +1,7 @@
-// Model listesi: adlar, sürümler ve seviyeler Claude Code ve Antigravity'ye sorulur, burada elle yazılmaz. Modele mesaj gitmez, kullanım harcamaz.
+// Model listesi: adlar, sürümler ve seviyeler Claude Code, Antigravity ve Codex'ten okunur, burada elle yazılmaz. Modele mesaj gitmez, kullanım harcamaz.
+import fs from 'node:fs';
 import { execFile } from 'node:child_process';
+import path from './yol.mjs';
 import { baslat, altOrtam, komutCoz, EV } from './sistem.mjs';
 
 export const SEVIYELER = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -41,6 +43,22 @@ export function geminiModelSec(modeller, model, seviye) {
   const m = (modeller || []).find((x) => x.id === model || x.cozum === model || Object.values(x.harita || {}).includes(model));
   if (m) return (sv && m.harita?.[sv]) || (Object.values(m.harita || {}).includes(model) ? model : m.cozum);
   return model;
+}
+
+export function codexModelleriCoz(veri) {
+  const ham = Array.isArray(veri) ? veri : Array.isArray(veri?.models) ? veri.models : [];
+  const gecerli = ham.filter((m) => modelGecerli(m?.slug || m?.id) && m.supported_in_api !== false);
+  const gorunur = gecerli.filter((m) => !m.visibility || m.visibility === 'list');
+  const liste = (gorunur.length ? gorunur : gecerli).map((m) => {
+    const id = String(m.slug || m.id);
+    return { id, cozum: id, ad: String(m.display_name || id), seviye: [] };
+  });
+  if (!liste.length) return null;
+  return { modeller: liste, varsayilan: { model: liste[0].id, seviye: null } };
+}
+
+export function codexModelleriOku(codexDir = path.join(EV, '.codex')) {
+  try { return codexModelleriCoz(JSON.parse(fs.readFileSync(path.join(codexDir, 'models_cache.json'), 'utf8'))); } catch { return null; }
 }
 
 export function geminiModelleriSor(bin) {

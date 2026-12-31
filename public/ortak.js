@@ -165,3 +165,60 @@ export function fark(a, b) {
   if (p < x.length) out.push([' ', x.slice(p, p + 2).join('\n')]);
   return out;
 }
+
+// ---------- Sakin, net mikro-etkileşim yardımcıları (saf JS, sıfır bağımlılık) ----------
+const _azHareket = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+export const hareketAz = () => Boolean(_azHareket?.matches);
+
+// İmleç takipli parıltı (spotlight) sadeleştirildi: görsel gürültü ve pointermove yükü yok.
+export function isikBagla() {
+  return { kapat() {} };
+}
+
+// Kademeli (stagger) giriş gecikmesi sadeleştirildi: içerik anında ve net görünür.
+export function kademeVer() {}
+
+// Sayı / token değeri için doğrudan, titreşimsiz güncelleme (tabular-nums).
+export function sayiSay(el, hedef, { bicim = (n) => Math.round(n).toLocaleString() } = {}) {
+  if (!el) return;
+  const son = Number(hedef);
+  if (!Number.isFinite(son)) return;
+  el.dataset.rbDeger = String(son);
+  el.classList.add('rb-sayac');
+  el.textContent = bicim(son);
+}
+
+// .sekme konteynerine sakin kayan sekme göstergesi (.rb-hap) ekler; ARIA durumunu bozmaz.
+export function sekmeHapKur(kap) {
+  if (!kap || kap.dataset.rbHapKurulu === '1') return;
+  kap.dataset.rbHapKurulu = '1';
+  kap.classList.add('rb-sekme');
+  const hap = h('span.rb-hap', { 'aria-hidden': 'true' });
+  kap.prepend(hap);
+  let gecisRaf = 0;
+  const guncelle = (hizli = false) => {
+    const secili = kap.querySelector('button[aria-pressed="true"]');
+    if (!secili) { hap.style.opacity = '0'; return; }
+    const kr = kap.getBoundingClientRect(), sr = secili.getBoundingClientRect();
+    if (!sr.width || !sr.height) { hap.style.opacity = '0'; return; }
+    const x = sr.left - kr.left - (kap.clientLeft || 0) + (kap.scrollLeft || 0);
+    const y = sr.top - kr.top - (kap.clientTop || 0) + (kap.scrollTop || 0);
+    const anlik = hizli || hareketAz();
+    if (gecisRaf) { cancelAnimationFrame(gecisRaf); gecisRaf = 0; }
+    if (anlik) hap.style.transition = 'none';
+    hap.style.opacity = '1';
+    hap.style.width = sr.width.toFixed(1) + 'px';
+    hap.style.height = sr.height.toFixed(1) + 'px';
+    hap.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    if (anlik) gecisRaf = requestAnimationFrame(() => { gecisRaf = 0; hap.style.transition = ''; });
+  };
+  const mo = new MutationObserver(() => guncelle(false));
+  mo.observe(kap, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => guncelle(true)) : null;
+  ro?.observe(kap);
+  gecisRaf = requestAnimationFrame(() => { gecisRaf = 0; guncelle(true); });
+  return {
+    guncelle,
+    kapat() { if (gecisRaf) cancelAnimationFrame(gecisRaf); mo.disconnect(); ro?.disconnect(); hap.remove(); delete kap.dataset.rbHapKurulu; },
+  };
+}
