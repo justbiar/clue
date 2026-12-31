@@ -231,19 +231,19 @@ Thanks to [everyone who has contributed](https://github.com/justbiar/clue/graphs
 <!-- CONTRIBUTORS:START -->
 <table>
   <tr>
-    <td align="center" width="110"><a href="https://github.com/justbiar"><img src="https://avatars.githubusercontent.com/u/160464890?v=4&s=96" width="48" height="48" alt="justbiar" /><br /><sub><b>justbiar</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/ernre"><img src="https://avatars.githubusercontent.com/u/143992711?v=4&s=96" width="48" height="48" alt="ernre" /><br /><sub><b>ernre</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/clsknsamet"><img src="https://avatars.githubusercontent.com/u/75090627?v=4&s=96" width="48" height="48" alt="clsknsamet" /><br /><sub><b>clsknsamet</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/altunbaymirac"><img src="https://avatars.githubusercontent.com/u/261342478?v=4&s=96" width="48" height="48" alt="altunbaymirac" /><br /><sub><b>altunbaymirac</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/gitchw"><img src="https://avatars.githubusercontent.com/u/61961591?v=4&s=96" width="48" height="48" alt="gitchw" /><br /><sub><b>gitchw</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/Aeztrest"><img src="https://avatars.githubusercontent.com/u/157440515?v=4&s=96" width="48" height="48" alt="Aeztrest" /><br /><sub><b>Aeztrest</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/u230709007"><img src="https://avatars.githubusercontent.com/u/151500611?v=4&s=96" width="48" height="48" alt="u230709007" /><br /><sub><b>u230709007</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/justbiar"><img src="https://avatars.githubusercontent.com/u/160464890?v=4&amp;s=96" width="48" height="48" alt="justbiar" /><br /><sub><b>justbiar</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/ernre"><img src="https://avatars.githubusercontent.com/u/143992711?v=4&amp;s=96" width="48" height="48" alt="ernre" /><br /><sub><b>ernre</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/clsknsamet"><img src="https://avatars.githubusercontent.com/u/75090627?v=4&amp;s=96" width="48" height="48" alt="clsknsamet" /><br /><sub><b>clsknsamet</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/altunbaymirac"><img src="https://avatars.githubusercontent.com/u/261342478?v=4&amp;s=96" width="48" height="48" alt="altunbaymirac" /><br /><sub><b>altunbaymirac</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/gitchw"><img src="https://avatars.githubusercontent.com/u/61961591?v=4&amp;s=96" width="48" height="48" alt="gitchw" /><br /><sub><b>gitchw</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/Aeztrest"><img src="https://avatars.githubusercontent.com/u/157440515?v=4&amp;s=96" width="48" height="48" alt="Aeztrest" /><br /><sub><b>Aeztrest</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/u230709007"><img src="https://avatars.githubusercontent.com/u/151500611?v=4&amp;s=96" width="48" height="48" alt="u230709007" /><br /><sub><b>u230709007</b></sub></a></td>
   </tr>
   <tr>
-    <td align="center" width="110"><a href="https://github.com/PhysBY"><img src="https://avatars.githubusercontent.com/u/94881048?v=4&s=96" width="48" height="48" alt="PhysBY" /><br /><sub><b>PhysBY</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/yunusbuber"><img src="https://avatars.githubusercontent.com/u/303987770?v=4&s=96" width="48" height="48" alt="yunusbuber" /><br /><sub><b>yunusbuber</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/mustafagng"><img src="https://avatars.githubusercontent.com/u/347438462?v=4&s=96" width="48" height="48" alt="mustafagng" /><br /><sub><b>mustafagng</b></sub></a></td>
-    <td align="center" width="110"><a href="https://github.com/Omeraydognn"><img src="https://avatars.githubusercontent.com/u/170268287?v=4&s=96" width="48" height="48" alt="Omeraydognn" /><br /><sub><b>Omeraydognn</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/PhysBY"><img src="https://avatars.githubusercontent.com/u/94881048?v=4&amp;s=96" width="48" height="48" alt="PhysBY" /><br /><sub><b>PhysBY</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/yunusbuber"><img src="https://avatars.githubusercontent.com/u/303987770?v=4&amp;s=96" width="48" height="48" alt="yunusbuber" /><br /><sub><b>yunusbuber</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/mustafagng"><img src="https://avatars.githubusercontent.com/u/347438462?v=4&amp;s=96" width="48" height="48" alt="mustafagng" /><br /><sub><b>mustafagng</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/Omeraydognn"><img src="https://avatars.githubusercontent.com/u/170268287?v=4&amp;s=96" width="48" height="48" alt="Omeraydognn" /><br /><sub><b>Omeraydognn</b></sub></a></td>
   </tr>
 </table>
 <!-- CONTRIBUTORS:END -->
