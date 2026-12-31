@@ -171,6 +171,8 @@
   "searchingWeb": "Web'de arıyor",
   "searchingInFiles": "Dosyalarda arıyor",
   "lookingForFile": "Dosya arıyor",
+  "mapArrows": "Haritadaki öğeler arasında ok tuşlarıyla gezinin",
+  "mapVisibility": "Bu dosyayı hangi ajanların okuyacağını değiştirmek için Enter tuşuna basın",
   "dragToConnect": "Çekip bağla",
   "showContents": "İçindekileri göster",
   "working": "Çalışıyor",

@@ -173,17 +173,45 @@ export function canliHarita(tuval, ctx) {
       n.tikla = () => tost(cevir('outsideAgent', { name: motorAdi(m.motor) }));
     } else if (n.tur === 'grup') {
       n.e = h('div.dg.grup' + (n.ajanlar.size ? '' : '.bosta'), { tabIndex: 0, role: 'button', title: K.acik.has(n.k) ? cevir('close') : cevir('showContents') }, n.hafiza ? ikon('beyin') : ctx.simge(`${ctx.alan(n.l[0].alan).kok}/${n.ad}`, 'klasor'), h('span.t', n.ad), h('span.sy', n.l.length));
+      n.e.setAttribute('aria-expanded', String(K.acik.has(n.k)));
       n.tikla = () => { K.acik.has(n.k) ? K.acik.delete(n.k) : K.acik.add(n.k); sakla(); guncelle(); };
     } else {
       const b = [...K.ajan].some((a) => D().ajanlar[a][n.d.yol]?.d === 'bastan');
       n.e = h('div.dg' + (b ? '.bastan' : '') + (n.gizli ? '.gizli' : '') + (n.ajanlar.size || n.ust ? '' : '.bosta'), { tabIndex: 0, role: 'button', title: `${ctx.alan(n.d.alan).ad} / ${n.d.rel}` }, ctx.simge(n.d.yol, n.gizli ? 'kapaligoz' : b ? 'simsek' : 'dosya'), h('span.t', taban(n.d)), nokta);
+      n.e.setAttribute('aria-label', n.e.title);
       n.tikla = () => kartAc(n);
     }
     n.e.addEventListener('pointerdown', (o) => (o.target === nokta ? ipCek(o, n) : surukle(o, n)));
-    n.e.addEventListener('keydown', (o) => { if (o.key === 'Enter' && o.target === n.e) n.tikla(); });
+    const bilgi = [cevir('mapArrows')];
+    if (n.tur === 'dosya') {
+      for (const a of K.ajan) {
+        const durum = D().ajanlar[a][n.d.yol]?.d;
+        const ad = { bastan: 'alwaysReads', yol: 'onDemandTitle', klasor: 'onDemandTitle', gizli: 'hiddenTitle' }[durum];
+        bilgi.push(ctx.alan(a).ad + ': ' + cevir(ad || 'unknownTitle'));
+      }
+      if (!n.d.hafiza) bilgi.push(cevir('mapVisibility'));
+    }
+    n.e.setAttribute('aria-description', bilgi.join('. '));
+    n.e.addEventListener('keydown', (o) => {
+      if (o.target !== n.e || o.altKey || o.ctrlKey || o.metaKey || o.shiftKey) return;
+      const yon = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[o.key];
+      if (yon) {
+        o.preventDefault();
+        const liste = [...N.values()], hedef = liste[(liste.indexOf(n) + yon + liste.length) % liste.length];
+        odakla(hedef.k);
+        hedef.e.focus({ preventScroll: true });
+      } else if (o.key === 'Enter' || o.key === ' ') {
+        o.preventDefault();
+        if (n.tur === 'dosya') kartAc(n, true);
+        else n.tikla();
+      }
+    });
   }
   function guncelle() {
     if (!canliMi) return;
+    const odak = [...N.values()].find((n) => n.e === document.activeElement)?.k
+      ?? (seciliKart?.contains(document.activeElement) ? seciliKart.dataset.dugum : null);
+    const sira = odak ? [...N.keys()].indexOf(odak) : -1;
     const [d, i] = kur(); yerlestir(d);
     N = d; E = i; kes.hidden = true; kesIp = null; kartKapat();
     const parca = svg('g'), ust_ = svg('g');
@@ -198,6 +226,11 @@ export function canliHarita(tuval, ctx) {
     doldur(dunya, suslerCiz([...N.values()]), ipler, [...N.values()].map((n) => { koy(n); return n.e; }), gezinti, kes);
     for (const p of parcalar) p.nokta && ust_.append(p.nokta);
     eylemCiz(); yakCiz(); halCiz();
+    if (odak) {
+      const hedef = N.get(odak) ?? [...N.values()][Math.min(sira, N.size - 1)];
+      if (hedef && hedef.k !== odak) odakla(hedef.k);
+      (hedef?.e ?? ust.querySelector('button'))?.focus({ preventScroll: true });
+    }
   }
   function halCiz() {
     for (const m of disAjan) { const n = N.get(m.k); if (!n) continue; n.e.classList.toggle('calisiyor', m.durum === 'calisiyor'); n.ad.textContent = m.model ? modelAdi(m.model) : motorAdi(m.motor); n.yazi.textContent = cevir(m.durum === 'calisiyor' ? 'workingIn' : 'openIn', { place: (m.alan && ctx.alan(m.alan)?.ad) || m.klasor }); }
@@ -332,18 +365,26 @@ export function canliHarita(tuval, ctx) {
     kart.style.left = Math.max(8, Math.min(kok.clientWidth - kart.offsetWidth - 8, x - kart.offsetWidth / 2)) + 'px';
     kart.style.top = Math.max(8, Math.min(kok.clientHeight - kart.offsetHeight - 8, y)) + 'px';
   }
-  function kartAc(n) {
+  function kartAc(n, klavye = false) {
     kartKapat(); const p = n.d.yol;
     // Dosyanın içeriği kartta okunur, içindeki bağlantılar o dosyayı açar
     const onizle = h('div.donizle.md', { onclick: (o) => { const a = o.target.closest('.bag'); if (a) ctx.ac(a.dataset.p); } }, h('p.bos', '…'));
     const kart = seciliKart = h('div.dkart', h('b', n.d.baslik), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`), onizle,
       n.d.hafiza ? h('p.bos', cevir('memoryManaged')) : K.ajan.filter((a) => D().ajanlar[a][p] || n.d.alan !== a).map((a) => {
         const s = D().ajanlar[a][p]?.d, su = s === 'bastan' ? 'bastan' : !s || s === 'gizli' ? 'gizli' : 'gerekince', dis = n.d.alan !== a && n.d.alan !== 'genel';
-        return h('label', h('span', ctx.alan(a).ad), h('select', { onchange: (o) => (o.target.value === 'bastan' ? bagla(a, p) : ctx.durumVer(a, p, o.target.value).catch((x) => { tost(x.message); guncelle(); })) },
+        return h('label', h('span', ctx.alan(a).ad), h('select', { 'aria-label': ctx.alan(a).ad + ' – ' + cevir('visibilityOf', { file: n.d.rel }), onchange: (o) => (o.target.value === 'bastan' ? bagla(a, p) : ctx.durumVer(a, p, o.target.value).catch((x) => { tost(x.message); guncelle(); })) },
           [['bastan', cevir('alwaysReads')], (!dis || su === 'gerekince') && ['gerekince', cevir('onDemandTitle')], ['gizli', cevir('doesNotRead')]].filter(Boolean).map(([v, t]) => h('option', { value: v, selected: v === su }, t))));
       }),
       h('div.alt_', h('button.dugme', { onclick: () => ctx.ac(p) }, cevir('openAndEdit')), K.serbest.includes(p) && h('button.dugme', { onclick: () => { K.serbest = K.serbest.filter((x) => x !== p); sakla(); guncelle(); } }, cevir('removeFromMap'))));
+    kart.dataset.dugum = n.k;
+    kart.addEventListener('keydown', (o) => {
+      if (o.key !== 'Escape') return;
+      o.stopPropagation();
+      kartKapat();
+      n.e.focus({ preventScroll: true });
+    });
     kok.append(kart); kartYerlestir(n, kart);
+    if (klavye) kart.querySelector('select, button')?.focus();
     const bagBul = (ref) => n.d.baglar?.find((l) => l.ref === ref || l.ref.replace(/\\ /g, ' ') === ref);
     api('dosya?p=' + encodeURIComponent(p)).then((v) => {
       if (seciliKart !== kart) return;
