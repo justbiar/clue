@@ -125,18 +125,7 @@ Linux and Windows support is new. If something looks wrong, please [open an issu
 
 ### Mac app
 
-For a window of its own that shows the folders on your Desktop. Needs macOS 13 or later, Node.js 22+ and Claude Code.
-
-**Homebrew:**
-
-```bash
-brew tap justbiar/clue https://github.com/justbiar/clue
-brew install --cask clue
-```
-
-Or download `Clue-<version>.zip` from [Releases](https://github.com/justbiar/clue/releases) and drag `Clue.app` into `/Applications`. If macOS blocks an unsigned build on first launch, right-click `Clue.app` → **Open** (or install with `--no-quarantine`).
-
-**Build from source** (needs Xcode command line tools: `xcode-select --install`):
+For a window of its own that shows the folders on your Desktop. You need macOS 13 or later, Node.js 22+, Claude Code and the Xcode command line tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/justbiar/clue.git
@@ -144,9 +133,9 @@ cd clue
 ./mac/kur.sh
 ```
 
-This builds a self-contained `Clue.app` into `~/Applications` and puts a shortcut on your Desktop. You can move or delete the cloned folder afterward.
+This builds a self-contained `Clue.app` into `~/Applications` and puts a shortcut on your Desktop. You can move or delete the cloned folder afterward. Contributors who want code changes to take effect on restart without rebuilding can run `./mac/kur.sh --dev` instead.
 
-**Update:** run `brew upgrade --cask clue`, or if built from source, `git pull && ./mac/kur.sh`, then quit Clue and open it again.
+**Update:** run `git pull` and `./mac/kur.sh`, then quit Clue and open it again.
 
 ### Shortcuts
 

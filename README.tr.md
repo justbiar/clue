@@ -27,18 +27,7 @@ Linux ve Windows desteği yeni. Sorun görürsen [issue aç](https://github.com/
 
 ### Mac uygulaması
 
-macOS 13+, [Node.js 22+](https://nodejs.org) ve [Claude Code](https://code.claude.com/docs) gerekir.
-
-**Homebrew ile:**
-
-```bash
-brew tap justbiar/clue https://github.com/justbiar/clue
-brew install --cask clue
-```
-
-Veya [Sürümler](https://github.com/justbiar/clue/releases) sayfasından `Clue-<sürüm>.zip` indirip `Clue.app` uygulamasını `/Applications` içine taşı. İmzalanmamış bir sürümde macOS ilk açılışta uyarı verirse sağ tık → **Aç** kullan (veya `--no-quarantine` ile kur).
-
-**Kaynaktan derlemek için** (`xcode-select --install` gerekir):
+macOS 13+, [Node.js 22+](https://nodejs.org) ve [Claude Code](https://code.claude.com/docs) gerekir. Uygulamayı derlemek için `xcode-select --install`.
 
 ```bash
 git clone https://github.com/justbiar/clue.git
@@ -46,7 +35,7 @@ cd clue
 ./mac/kur.sh
 ```
 
-`Clue.app`, sunucu ve sayfa dosyalarını içinde taşıyarak `~/Applications` içine kurulur; klonladığın klasöre artık bağımlı değildir.
+`Clue.app`, sunucu ve sayfa dosyalarını içinde taşıyarak `~/Applications` içine kurulur; klonladığın klasöre artık bağımlı değildir. Klonlanan klasörden doğrudan çalıştırmak isteyen geliştiriciler `./mac/kur.sh --dev` kullanabilir.
 
 Arayüz Türkçe ve İngilizce. Sistem dilini izler, Genel bakış sayfasının sağ üstünden değişir.
 

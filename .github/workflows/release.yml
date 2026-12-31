@@ -36,15 +36,20 @@ jobs:
 
       - name: Resolve version
         id: meta
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          TAG="${RELEASE_TAG:-$INPUT_TAG}"
           if [ -n "$TAG" ]; then
             VERSION="${TAG#v}"
           else
             VERSION="$(node -p "require('./package.json').version")"
           fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+          } >> "$GITHUB_OUTPUT"
 
       # Optional: requires an Apple Developer ID Application certificate stored in repo secrets.
       - name: Import Apple signing certificate (optional)
@@ -69,15 +74,17 @@ jobs:
         run: bash mac/build.sh dist
 
       - name: Package Clue.app
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          VERSION="${{ steps.meta.outputs.version }}"
           ditto -c -k --sequesterRsrc --keepParent dist/Clue.app "dist/Clue-${VERSION}.zip"
 
       # Optional: requires Apple Developer credentials in repo secrets.
       - name: Notarize and staple (optional)
         if: env.APPLE_SIGNING_IDENTITY != '' && env.APPLE_ID != '' && env.APPLE_TEAM_ID != '' && env.APPLE_APP_PASSWORD != ''
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          VERSION="${{ steps.meta.outputs.version }}"
           ZIP="dist/Clue-${VERSION}.zip"
           xcrun notarytool submit "$ZIP" \
             --apple-id "$APPLE_ID" \
@@ -94,8 +101,9 @@ jobs:
 
       - name: Compute checksum
         id: hash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          VERSION="${{ steps.meta.outputs.version }}"
           ZIP="dist/Clue-${VERSION}.zip"
           SHA="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
           echo "$SHA  Clue-${VERSION}.zip" > "${ZIP}.sha256"
@@ -113,9 +121,9 @@ jobs:
         if: steps.meta.outputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          VERSION="${{ steps.meta.outputs.version }}"
           gh release upload "$TAG" \
             "dist/Clue-${VERSION}.zip" \
             "dist/Clue-${VERSION}.zip.sha256" \
