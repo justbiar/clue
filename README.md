@@ -11,6 +11,7 @@ One live map of every Markdown file your agents read. On macOS, Linux and Window
 ```bash
 npx github:justbiar/clue
 ```
+<sub>Requires Node.js 22+ and git.</sub>
 
 [![Tests](https://github.com/justbiar/clue/actions/workflows/test.yml/badge.svg)](https://github.com/justbiar/clue/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f0a030.svg)](LICENSE)
