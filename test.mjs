@@ -259,6 +259,24 @@ test('yeni klasör açılır, sohbet oraya taşınabilir, bozuk ad reddedilir', 
   for (const ad of ['', '../kacak', '.gizli', 'x.app', 'genel', 5]) assert.equal((await api('yeni-klasor', { ad })).kod, 400);
   for (const ad of ['yeni ajan', 'dosya']) assert.equal((await api('yeni-klasor', { ad })).kod, 409);
 });
+test('yeni klasör şablonla başlar, var olan AGENTS.md değişmez, bilinmeyen şablon reddedilir', async () => {
+  const SABLON = path.join(import.meta.dirname, 'public/sablonlar'), dosyaOku = (x) => fs.readFileSync(path.join(SABLON, x), 'utf8').replace(/\r\n/g, '\n');
+  const tr = { 'x-anahtar': K, 'x-dil': 'tr' }, govde = (x) => dosyaOku(x).split('\n').slice(1).join('\n');
+  assert.deepEqual((await api('sablonlar')).j, [{ id: 'code', ad: 'Code project' }, { id: 'research', ad: 'Research' }, { id: 'writing', ad: 'Writing' }]);
+  assert.equal((await api('sablonlar', null, tr)).j[0].ad, 'Kod projesi');
+  assert.equal((await api('yeni-klasor', { ad: 'Kod', sablon: 'code' })).kod, 200); assert.equal(oku('kok/Kod/AGENTS.md'), '# Kod\n\n' + govde('code.en.md'));
+  assert.equal((await api('yeni-klasor', { ad: 'Yazı', sablon: 'writing' }, tr)).kod, 200); assert.equal(oku('kok/Yazı/AGENTS.md'), '# Yazı\n\n' + govde('writing.tr.md'));
+  assert.equal((await api('yeni-klasor', { ad: 'Şablonsuz', sablon: '' })).kod, 200); assert.equal(oku('kok/Şablonsuz/AGENTS.md'), '# Şablonsuz\n');
+  y('kok/Kod/AGENTS.md', 'benim'); assert.equal((await api('yeni-klasor', { ad: 'Kod', sablon: 'research' })).kod, 409); assert.equal(oku('kok/Kod/AGENTS.md'), 'benim');
+  for (const sablon of ['yok', '../../package', 'code.en', 5, ['code'], {}]) assert.equal((await api('yeni-klasor', { ad: 'Olmaz', sablon })).kod, 400);
+  assert.ok(!fs.existsSync(path.join(T, 'kok/Olmaz')));
+  // Bir şablon eklemek dosya eklemektir: ad satırı, İngilizcesi ve ## başlıkları olmalı
+  const l = fs.readdirSync(SABLON);
+  for (const x of l) {
+    const [, id, k] = /^([\w-]+)\.([\w-]+)\.md$/.exec(x) || []; assert.ok(id && k in METIN, `${x}: name it <id>.<language>.md`); assert.ok(l.includes(id + '.en.md'), `${id}: needs ${id}.en.md`);
+    assert.match(dosyaOku(x), /^<!-- .+ -->\n(?!\n)/, `${x}: the first line must be <!-- name -->`); assert.ok(!/^# /m.test(dosyaOku(x)), `${x}: start headings at ##`);
+  }
+});
 test('normal sohbetler Claude\'un önbelleğinden okunur, bozuk kayıt listeyi silmez', async () => {
   const id = (n) => `${n}`.repeat(8) + '-1111-4111-8111-111111111111', sohbet = (n, ek) => ({ uuid: id(n), name: 'Sohbet ' + n, updated_at: '2026-12-01T10:00:00Z', is_starred: false, is_temporary: false, is_archived: false, project: null, ...ek });
   const ham = Buffer.concat([Buffer.from([0xff, 0x15, 0xfe]), Buffer.alloc(12), v8.serialize({ clientState: { queries: [

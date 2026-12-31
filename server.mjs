@@ -66,6 +66,13 @@ const dil = () => istekDili.getStore() || 'en';
 const cevir = (anahtar, deger) => cevirici(dil(), DILLER[dil()], DILLER.en)(anahtar, deger);
 // Metnin bütün dillerdeki hâllerini tanıyan düzenli ifade parçası: dosyalar başka dilde yazılmış olabilir.
 const herDilde = (anahtar, yer = '') => Object.values(DILLER).map((m) => m[anahtar]).filter(Boolean).map((m) => m.split(/\{\w+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(yer)).join('|');
+// Yeni ajan şablonları: public/sablonlar/<id>.<dil>.md. İlk satır listedeki addır, kopyalanmaz. İstenen dilde yoksa İngilizcesi.
+const SABLON_KLASORU = path.join(BURASI, 'public/sablonlar');
+const sablonlar = () => fs.readdirSync(SABLON_KLASORU).filter((x) => x.endsWith('.en.md')).sort().map((x) => {
+  const id = x.slice(0, -6), m = (oku(path.join(SABLON_KLASORU, `${id}.${dil()}.md`)) ?? oku(path.join(SABLON_KLASORU, x))).replace(/\r\n/g, '\n');
+  const [, ad = id, metin = m] = /^<!-- *(.+?) *-->\n([\s\S]*)$/.exec(m) || [];
+  return { id, ad, metin };
+});
 const hata = (kod, anahtar, ek, deger) => Object.assign(new Error(cevir(anahtar, deger)), { kod, ek });
 
 let alanlar = [];               // { id, ad, kok, hafiza }
@@ -941,17 +948,20 @@ const YOLLAR = {
     tara(); bildir({ t: 'degisti', yollar: [p] });
     return { yol: p };
   },
-  // Yeni ajan: masaüstünde klasör + AGENTS.md. Klasör var ama içinde MD yoksa yalnız dosya eklenir.
+  'GET /api/sablonlar': () => sablonlar().map(({ id, ad }) => ({ id, ad })),
+  // Yeni ajan: masaüstünde klasör + AGENTS.md, istenirse şablonla. Klasör var ama içinde MD yoksa yalnız dosya eklenir.
   'POST /api/yeni-klasor': (q, g) => {
     if (TEK) throw hata(400, 'errPathNotAllowed');
     const ad = typeof g.ad === 'string' ? g.ad.trim() : '', kok = path.join(TARANAN, ad);
     if (!ad || ad.length > 100 || /[\/\\:\0]/.test(ad) || ad.startsWith('.') || ad.endsWith('.app') || ad === GENEL || kok === BURASI) throw hata(400, 'errFolderName');
     if (alanlar.some((a) => a.id.toLowerCase() === ad.toLowerCase())) throw hata(409, 'errFolderExists');
+    const sablon = g.sablon ? sablonlar().find((x) => x.id === g.sablon) : null;
+    if (sablon === undefined) throw hata(400, 'errTemplate');
     const st = fs.lstatSync(kok, { throwIfNoEntry: false });
     if (st && !st.isDirectory()) throw hata(409, 'errNameTaken', null, { folder: path.basename(TARANAN) });
     fs.mkdirSync(kok, { recursive: true });
     const p = path.join(kok, 'AGENTS.md');
-    if (!fs.existsSync(p)) fs.writeFileSync(p, `# ${ad}\n`, { flag: 'wx' });
+    if (!fs.existsSync(p)) fs.writeFileSync(p, `# ${ad}\n${sablon ? '\n' + sablon.metin : ''}`, { flag: 'wx' });
     tara(); bildir({ t: 'degisti', yollar: [p] });
     return { alan: ad };
   },

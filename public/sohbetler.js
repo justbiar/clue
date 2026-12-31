@@ -55,13 +55,14 @@ const tasi = dene(async (ctx, s, alan) => {
   await api('sohbet-tasi', { id: s.id, alan }); await sohbetYenile();
   tost(alan ? cevir('movedToFolder', { title: s.baslik, folder: ctx.alan(alan).ad }) : cevir('returnedToFolder', { title: s.baslik }), cevir('undo'), () => tasi(ctx, bul(s.id), once));
 });
-function yeniKlasor(ctx, s) {
+const yeniKlasor = dene(async (ctx, s) => {
+  const sablon = h('select', [{ id: '', ad: cevir('templateEmpty') }, ...await api('sablonlar')].map((x) => h('option', { value: x.id }, x.ad)));
   const ad = h('input', { type: 'text', value: s.alan ? '' : (s.klasor || '').trim(), placeholder: cevir('folderExample') });
-  const w = ctx.pencere('', h('form.ic', { onsubmit: dene(async (e) => { e.preventDefault(); const r = await api('yeni-klasor', { ad: ad.value }); w.close(); await ctx.yenile(); await tasi(ctx, s, r.alan); }) },
-    h('h2', cevir('newFolder')), h('p', cevir('newFolderText', { folder: ctx.D().sistem.kok })), h('label', cevir('name'), ad),
+  const w = ctx.pencere('', h('form.ic', { onsubmit: dene(async (e) => { e.preventDefault(); const r = await api('yeni-klasor', { ad: ad.value, sablon: sablon.value }); w.close(); await ctx.yenile(); await tasi(ctx, s, r.alan); }) },
+    h('h2', cevir('newFolder')), h('p', cevir('newFolderText', { folder: ctx.D().sistem.kok })), h('label', cevir('name'), ad), h('label', cevir('startWith'), sablon),
     h('div.alt_', h('button.dugme', { type: 'button', onclick: () => w.close() }, cevir('cancel')), h('button.dugme.ana', cevir('createAndMove')))));
   ad.focus(); ad.select();
-}
+});
 const tasiAc = (ctx, e, s) => menuAc(e, [s.tasindi && ['gecmis', cevir('backToOwnFolder'), s.tasindi, () => tasi(ctx, s, null)],
   ...ctx.ajanlar().filter((a) => a.id !== s.alan).map((a) => ['klasor', a.ad, null, () => tasi(ctx, s, a.id)]), !ctx.D().sistem.tek && ['yeni', cevir('newFolderDots'), cevir('createsInFolder', { folder: ctx.D().sistem.kok }), () => yeniKlasor(ctx, s)]]);
 export function sohbetMenu(ctx, e, s) {
