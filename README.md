@@ -77,8 +77,9 @@ Prefer a different look? Open the map, press **Map style** at the top right and 
 - **Classic**: plain cauldrons and glowing threads
 - **Cute**: a meadow with little bots
 - **Military**: a pixel art camp with couriers
+- **Underwater**: a lagoon with small divers, and the deep sea in the dark theme
 
-In Cute and Military they walk to the file, read it and carry a page back. The light and dark theme is a separate setting, at the top right of the Overview. You can [add your own style](CONTRIBUTING.md#add-a-map-style).
+In Cute, Military and Underwater they go to the file, read it and carry a page back. The light and dark theme is a separate setting, at the top right of the Overview. You can [add your own style](CONTRIBUTING.md#add-a-map-style).
 
 <img src="docs/map-styles.webp" width="100%" alt="Two map styles side by side: cute bots around a smiling pot, and pixel art couriers around a field kitchen">
 

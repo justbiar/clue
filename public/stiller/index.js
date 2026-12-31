@@ -2,8 +2,9 @@
 // Yeni stil: bir .js ve bir .css dosyası, bir de aşağıdaki listeye bir satır. Anlatımı CONTRIBUTING.md içinde.
 import sirin from './sirin.js';
 import askeri from './askeri.js';
+import deniz from './deniz.js';
 
-export const STILLER = [{ id: '', ad: 'mapStyleClassic' }, sirin, askeri];
+export const STILLER = [{ id: '', ad: 'mapStyleClassic' }, sirin, askeri, deniz];
 
 let secili = ''; try { secili = localStorage.getItem('defter.stil') || ''; } catch {}
 export const stil = () => STILLER.find((s) => s.id === secili) || STILLER[0];

@@ -80,8 +80,9 @@ Haritayı aç, sağ üstte **Harita stili** düğmesine bas ve seç:
 - **Klasik**: sade kazanlar, ışıklı ipler
 - **Şirin**: küçük robotların gezdiği bir çayır
 - **Askeri**: kuryelerin koştuğu piksel bir kamp
+- **Deniz altı**: küçük dalgıçların yüzdüğü bir lagün, koyu temada derin deniz
 
-Şirin ve Askeri'de karakterler dosyaya yürür, okur ve elinde kâğıtla döner. Açık ve koyu tema ayrı bir ayardır, Genel bakış sayfasının sağ üstündedir. [Kendi stilini ekleyebilirsin](CONTRIBUTING.md#add-a-map-style).
+Şirin, Askeri ve Deniz altı stillerinde karakterler dosyaya gider, okur ve elinde kâğıtla döner. Açık ve koyu tema ayrı bir ayardır, Genel bakış sayfasının sağ üstündedir. [Kendi stilini ekleyebilirsin](CONTRIBUTING.md#add-a-map-style).
 
 <img src="docs/map-styles.webp" width="100%" alt="İki harita stili yan yana: gülen kazanın çevresinde şirin robotlar, sahra mutfağının çevresinde piksel kuryeler">
 
