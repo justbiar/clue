@@ -1,6 +1,6 @@
 // Ayarlar sayfası. Ayarlar bu bilgisayarda, tarayıcının deposunda kalır.
 import { cevir } from './dil.js';
-import { h, doldur, tost } from './ortak.js';
+import { h, doldur, tost, sekmeHapKur } from './ortak.js';
 import { STILLER, stil, stilSec } from './stiller/index.js';
 
 const DEPO = 'defter.ayarlar';
@@ -9,23 +9,106 @@ const oku = () => { try { return { ...VARSAYILAN, ...JSON.parse(localStorage.get
 export const ayar = (k) => oku()[k];
 export function ayarVer(k, v) { try { localStorage.setItem(DEPO, JSON.stringify({ ...oku(), [k]: v })); } catch {} }
 
-export function ayarlarSayfasi(ana, { panelSifirla, temaSecici, dilSecici, kisayolAc }) {
-  const satir = (ad, aciklama, sag) => h('div.ayar', h('div.t', h('b', ad), h('small', aciklama)), sag);
-  const anahtar = (k, ad, aciklama) => h('label.ayar', h('div.t', h('b', ad), h('small', aciklama)),
-    h('input', { type: 'checkbox', role: 'switch', checked: !!ayar(k), onchange: (e) => ayarVer(k, e.target.checked) }));
+let ayarHap = null;
+
+function temaSekmesi(temaSecici, temaDegisti, hapKaydet) {
+  if (typeof window === 'undefined' || !window.tema) return temaSecici();
+  const secenekler = [['', cevir('systemTheme')], ['light', cevir('lightTheme')], ['dark', cevir('darkTheme')]];
+  const guncelle = (yeni, odakla = false) => {
+    window.tema.sec(yeni);
+    for (const b of kutu.querySelectorAll('button[data-tema-sec]')) {
+      const aktif = b.dataset.temaSec === yeni;
+      b.setAttribute('aria-pressed', String(aktif));
+      if (aktif && odakla) b.focus({ preventScroll: true });
+    }
+    temaDegisti?.();
+  };
+  const kutu = h('div.sekme', {
+    role: 'group',
+    'aria-label': cevir('theme'),
+    onkeydown: (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const dugmeler = [...kutu.querySelectorAll('button[data-tema-sec]')];
+      const aktif = dugmeler.indexOf(document.activeElement);
+      const mevcut = aktif >= 0 ? aktif : secenekler.findIndex(([k]) => k === window.tema.secili);
+      const i = mevcut >= 0 ? mevcut : 0;
+      const hedef = e.key === 'ArrowRight' ? secenekler[(i + 1) % secenekler.length][0]
+        : e.key === 'ArrowLeft' ? secenekler[(i - 1 + secenekler.length) % secenekler.length][0]
+        : e.key === 'Home' ? secenekler[0][0]
+        : e.key === 'End' ? secenekler.at(-1)[0] : null;
+      if (hedef === null) return;
+      e.preventDefault();
+      guncelle(hedef, true);
+    },
+  }, secenekler.map(([k, ad]) => h('button', {
+    type: 'button',
+    'data-tema-sec': k,
+    'aria-pressed': String(window.tema.secili === k),
+    onclick: () => guncelle(k),
+  }, ad)));
+  ayarHap = sekmeHapKur(kutu);
+  hapKaydet?.(ayarHap);
+  return kutu;
+}
+
+export function ayarlarSayfasi(ana, { panelSifirla, temaSecici, dilSecici, kisayolAc, temaDegisti, hapKaydet }) {
+  ayarHap?.kapat();
+  ayarHap = null;
+  let sayac = 0;
+  const satir = (ad, aciklama, sag) => {
+    const no = ++sayac, adId = `ayar-ad-${no}`, notId = `ayar-not-${no}`;
+    const formMu = sag && (sag.tagName === 'SELECT' || sag.tagName === 'INPUT');
+    if (formMu) {
+      sag.id ||= `ayar-giris-${no}`;
+      sag.setAttribute('aria-describedby', notId);
+    } else if (sag?.setAttribute) {
+      sag.setAttribute('aria-describedby', notId);
+      if (sag.tagName === 'BUTTON' && !sag.getAttribute('aria-label')) {
+        sag.id ||= `ayar-eylem-${no}`;
+        sag.setAttribute('aria-labelledby', `${adId} ${sag.id}`);
+      } else if (!sag.getAttribute('aria-label')) {
+        sag.setAttribute('aria-labelledby', adId);
+      }
+    }
+    const sol = formMu
+      ? h('label.t', { for: sag.id }, h('b', { id: adId }, ad), h('small', { id: notId }, aciklama))
+      : h('div.t', h('b', { id: adId }, ad), h('small', { id: notId }, aciklama));
+    return h('div.ayar', sol, sag);
+  };
+  const anahtar = (k, ad, aciklama) => {
+    const adId = `ayar-ad-${k}`, notId = `ayar-not-${k}`, baslangic = !!ayar(k);
+    return h('label.ayar', h('div.t', h('b', { id: adId }, ad), h('small', { id: notId }, aciklama)),
+      h('input', {
+        type: 'checkbox',
+        role: 'switch',
+        checked: baslangic,
+        'aria-checked': String(baslangic),
+        'aria-labelledby': adId,
+        'aria-describedby': notId,
+        onkeydown: (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.click(); }
+        },
+        onchange: (e) => {
+          const v = e.target.checked;
+          e.target.setAttribute('aria-checked', String(v));
+          ayarVer(k, v);
+        },
+      }));
+  };
   const grup = (baslik, ...satirlar) => h('fieldset', h('legend', baslik), h('div.ayarlist', ...satirlar));
+  const aktifStil = stil()?.id ?? '';
   const stilSecim = h('select.dilsec', { 'aria-label': cevir('mapStyle'), onchange: (e) => stilSec(e.target.value) },
-    STILLER.map((s) => h('option', { value: s.id, selected: s === stil() }, cevir(s.ad))));
+    STILLER.map((s) => h('option', { value: s.id, selected: s.id === aktifStil }, cevir(s.ad))));
   doldur(ana, h('div.sayfa.ayarlar', h('h1.bas', cevir('settingsTitle')), h('p.alt', cevir('settingsIntro')),
     grup(cevir('settingsAppearance'),
-      satir(cevir('theme'), cevir('themeHint'), temaSecici()),
+      satir(cevir('theme'), cevir('themeHint'), temaSekmesi(temaSecici, temaDegisti, hapKaydet)),
       satir(cevir('language'), cevir('languageHint'), dilSecici()),
       satir(cevir('mapStyle'), cevir('mapStyleHint'), stilSecim)),
     grup(cevir('map'),
       anahtar('gezinceKucult', cevir('shrinkWhilePanning'), cevir('shrinkWhilePanningHint')),
       satir(cevir('resetPanels'), cevir('resetPanelsHint'),
-        h('button.dugme', { onclick: () => { panelSifirla(); tost(cevir('panelsReset')); } }, cevir('resetPanelsButton')))),
+        h('button.dugme', { type: 'button', onclick: () => { panelSifirla(); tost(cevir('panelsReset')); } }, cevir('resetPanelsButton')))),
     grup(cevir('shortcuts'),
       satir(cevir('shortcuts'), cevir('shortcutsHint'),
-        h('button.dugme', { onclick: kisayolAc }, cevir('showShortcuts'))))));
+        h('button.dugme', { type: 'button', onclick: kisayolAc }, cevir('showShortcuts'), h('kbd', '?'))))));
 }

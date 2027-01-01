@@ -2,6 +2,8 @@
 // Durum ve geçmiş yalnız Clue'nun veri klasöründeki suru.json dosyasında durur.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import net from 'node:net';
+import { execFile } from 'node:child_process';
 import path from './yol.mjs';
 import { HEDEFLER, gizle } from './devir.mjs';
 
@@ -87,6 +89,187 @@ function etkilesimleriTekillestir(gorev) {
 }
 
 // Bir turda ajana gönderilen yönerge: hedef, rol, takım arkadaşları, ortak pano ve kullanıcı yönlendirmeleri.
+const HTML_VARLIK = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'", nbsp: ' ' };
+const htmlCoz = (s) => String(s || '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/gi, (_, k) => HTML_VARLIK[k.toLowerCase()] || ' ')
+  .replace(/[ \t\r\n]+/g, ' ')
+  .trim();
+
+// Yalnızca herkese açık https:// adreslerine izin ver (SSRF / yerel ağ koruması).
+function urlGuvenliMi(ham) {
+  let u;
+  try { u = new URL(ham); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host || !host.includes('.')) return null;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return null;
+  if (net.isIP(host) !== 0) return null;
+  return u.href;
+}
+
+export function hedefUrlBul(metin, maks = 8) {
+  const ham = String(metin || '');
+  const gorulen = new Set();
+  const sonuc = [];
+  for (const m of ham.matchAll(/https:\/\/[^\s<>"')\]}]+/gi)) {
+    const temiz = m[0].replace(/[.,;:!?)\]}]+$/, '');
+    const guvenli = urlGuvenliMi(temiz);
+    if (!guvenli || gorulen.has(guvenli)) continue;
+    gorulen.add(guvenli);
+    sonuc.push(guvenli);
+    if (sonuc.length >= maks) break;
+  }
+  return sonuc;
+}
+
+export function htmlOzetCikar(html, url) {
+  const temizHtml = String(html || '')
+    .replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  const baslik = gizle(kisalt(htmlCoz(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(temizHtml)?.[1] || ''), 120));
+  const metaAciklama = /<meta\b[^>]*\b(?:name=["']description["']|property=["']og:description["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(temizHtml)?.[1]
+    || /<meta\b[^>]*\bcontent=["']([^"']*)["'][^>]*\b(?:name=["']description["']|property=["']og:description["'])/i.exec(temizHtml)?.[1]
+    || '';
+  const aciklama = gizle(kisalt(htmlCoz(metaAciklama), 220));
+  const baslikSet = new Set();
+  const basliklar = [];
+  for (const m of temizHtml.matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi)) {
+    const b = gizle(kisalt(htmlCoz(m[1]), 80));
+    if (!b || baslikSet.has(b)) continue;
+    baslikSet.add(b);
+    basliklar.push(b);
+    if (basliklar.length >= 8) break;
+  }
+  const govde = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(temizHtml)?.[1]
+    || /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(temizHtml)?.[1]
+    || temizHtml;
+  const ozet = gizle(kisalt(htmlCoz(govde), 260));
+  return { url, baslik, aciklama, basliklar, ozet };
+}
+
+async function urlOzetGetir(url) {
+  let simdiki = urlGuvenliMi(url);
+  if (!simdiki) return { url, hata: 'blocked URL' };
+  try {
+    let res = null;
+    for (let adim = 0; adim < 4; adim++) {
+      res = await fetch(simdiki, {
+        redirect: 'manual',
+        headers: { accept: 'text/html, text/plain;q=0.8', 'user-agent': 'Clue-Swarm/1.0' },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const konum = res.headers.get('location');
+        if (!konum) return { url, hata: `HTTP ${res.status}` };
+        const sonraki = urlGuvenliMi(new URL(konum, simdiki).href);
+        if (!sonraki) return { url, hata: 'blocked redirect' };
+        simdiki = sonraki;
+        continue;
+      }
+      break;
+    }
+    if (!res || !res.ok) return { url: simdiki, hata: `HTTP ${res?.status || 'error'}` };
+    const tur = (res.headers.get('content-type') || '').toLowerCase();
+    if (!tur.includes('text/html') && !tur.includes('text/plain')) {
+      return { url: simdiki, hata: 'non-HTML content' };
+    }
+    const enCok = 120 * 1024;
+    let govde = '';
+    if (res.body?.getReader) {
+      const okur = res.body.getReader();
+      const cozucu = new TextDecoder('utf-8');
+      let toplam = 0;
+      while (toplam < enCok) {
+        const { done, value } = await okur.read();
+        if (done) break;
+        const kalan = enCok - toplam;
+        const parca = value.byteLength > kalan ? value.subarray(0, kalan) : value;
+        govde += cozucu.decode(parca, { stream: true });
+        toplam += parca.byteLength;
+        if (value.byteLength >= kalan) break;
+      }
+      govde += cozucu.decode();
+      await okur.cancel().catch(() => {});
+    } else {
+      govde = (await res.text()).slice(0, enCok);
+    }
+    if (tur.includes('text/plain')) {
+      const metin = gizle(kisalt(govde.replace(/\s+/g, ' ').trim(), 260));
+      return { url: simdiki, baslik: '', aciklama: '', basliklar: [], ozet: metin };
+    }
+    return htmlOzetCikar(govde, simdiki);
+  } catch (e) {
+    return { url: simdiki, hata: kisalt(e?.message || 'unreachable', 120) };
+  }
+}
+
+function cssParantezDengeliMi(css) {
+  let derinlik = 0;
+  let alinti = '';
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    const son = css[i + 1];
+    if (alinti) {
+      if (c === '\\') { i++; continue; }
+      if (c === alinti) alinti = '';
+      continue;
+    }
+    if (c === '/' && son === '*') {
+      const bit = css.indexOf('*/', i + 2);
+      if (bit < 0) return 'unclosed CSS comment';
+      i = bit + 1;
+      continue;
+    }
+    if (c === '"' || c === "'") { alinti = c; continue; }
+    if (c === '{') derinlik++;
+    else if (c === '}') {
+      derinlik--;
+      if (derinlik < 0) return 'unexpected closing brace }';
+    }
+  }
+  if (derinlik > 0) return `unclosed brace { (${derinlik})`;
+  return null;
+}
+
+const nodeKontrol = (tam) => new Promise((ok) => {
+  execFile(process.execPath, ['--check', tam], { timeout: 5000, windowsHide: true }, (e, _, err) => {
+    if (!e) return ok(null);
+    const ilk = String(err || e.message || 'syntax error').split('\n').map((x) => x.trim()).find(Boolean) || 'syntax error';
+    ok(kisalt(ilk, 200));
+  });
+});
+
+export async function dosyaDogrula(yollar, kok) {
+  const gorulen = new Set();
+  const hatalar = [];
+  const base = kok ? path.resolve(kok) : null;
+  for (const ham of yollar || []) {
+    if (typeof ham !== 'string' || !ham.trim()) continue;
+    const tam = path.isAbsolute(ham) ? path.resolve(ham) : (base ? path.resolve(base, ham) : null);
+    if (!tam || gorulen.has(tam)) continue;
+    if (base && !path.isAbsolute(ham) && tam !== base && !tam.startsWith(base + path.sep)) continue;
+    if (!fs.existsSync(tam)) continue;
+    let st;
+    try { st = fs.statSync(tam); } catch { continue; }
+    if (!st.isFile()) continue;
+    gorulen.add(tam);
+    const ext = path.extname(tam).toLowerCase();
+    const ad = path.basename(tam);
+    if (ext === '.js' || ext === '.mjs') {
+      const hata = await nodeKontrol(tam);
+      if (hata) hatalar.push({ dosya: ad, hata });
+    } else if (ext === '.json') {
+      try { JSON.parse(fs.readFileSync(tam, 'utf8')); }
+      catch (e) { hatalar.push({ dosya: ad, hata: kisalt(e?.message || 'invalid JSON', 180) }); }
+    } else if (ext === '.css') {
+      const hata = cssParantezDengeliMi(fs.readFileSync(tam, 'utf8'));
+      if (hata) hatalar.push({ dosya: ad, hata });
+    }
+    if (gorulen.size >= 12) break;
+  }
+  return { tamam: hatalar.length === 0, hatalar };
+}
+
 export function turIstegi({ gorev, uye, tur, pano = [], yonlendirmeler = [], kisa = false }) {
   const sinir = gorev.ayar?.turSiniri || 0;
   const satirlar = [
@@ -121,6 +304,21 @@ export function turIstegi({ gorev, uye, tur, pano = [], yonlendirmeler = [], kis
     }
   }
 
+  const kaynaklar = Array.isArray(gorev.kaynaklar) ? gorev.kaynaklar : [];
+  if (kaynaklar.length) {
+    satirlar.push('', '## Reference pages (auto-fetched from goal)');
+    for (const k of kaynaklar.slice(0, 8)) {
+      if (k.hata) {
+        satirlar.push(`- ${k.url} — unreachable (${gizle(k.hata)})`);
+        continue;
+      }
+      const parcalar = [k.baslik, k.aciklama].filter(Boolean).map((x) => gizle(x));
+      if (Array.isArray(k.basliklar) && k.basliklar.length) parcalar.push(`Headings: ${k.basliklar.map((x) => gizle(x)).join(' / ')}`);
+      if (!parcalar.length && k.ozet) parcalar.push(gizle(k.ozet));
+      satirlar.push(`- ${k.url}${parcalar.length ? ` — ${parcalar.join(' | ')}` : ''}`);
+    }
+  }
+
   const bekleyenYon = yonlendirmeler.filter((y) => y && y.metin && (y.tur || 0) <= tur);
   if (bekleyenYon.length) {
     satirlar.push('', '## User steering notes (apply these carefully)');
@@ -135,7 +333,7 @@ export function turIstegi({ gorev, uye, tur, pano = [], yonlendirmeler = [], kis
     '1. Check the current state of the files before editing so you build on teammates\' progress and avoid undoing recent work.',
     gorev.ayar?.mod === 'oku'
       ? '2. Identify the highest-value concrete gap, risk, or next step toward the goal and report it clearly.'
-      : '2. Make one concrete, verifiable improvement toward the goal in this round.',
+      : '2. Make one concrete, verifiable improvement toward the goal in this round. Read existing DOM selectors, CSS custom properties, and exports in target files before editing; wire every UI/CSS change into the real render path and existing design tokens. Never invent unused CSS classes, undefined CSS variables, or dead DOMContentLoaded listeners. Keep compact UI labels concise.',
     '3. End with a brief summary of what you did (or found) and what remains for the next round.',
     '4. Only when the ENTIRE goal is completely satisfied and verified, add `[GOAL_REACHED]` on its own final line.',
   );
@@ -172,6 +370,7 @@ export function suruDefteri({
         degisti = true;
       }
       if (etkilesimleriTekillestir(g)) degisti = true;
+      if (!Array.isArray(g.kaynaklar)) { g.kaynaklar = []; degisti = true; }
       if (g.durum === 'calisiyor') {
         degisti = true;
         g.durum = 'duraklatildi';
@@ -588,8 +787,20 @@ export function suruDefteri({
       }
     }
 
-    const { tamam, temiz } = hedefTamamMi(res.metin);
-    const ozet = ozetCikar(res.hata || temiz, 500);
+    let { tamam, temiz } = hedefTamamMi(res.metin);
+    let ozet = ozetCikar(res.hata || temiz, 500);
+    let dogrulamaHata = null;
+
+    if (!res.hata && gorev.ayar.mod !== 'oku' && res.dosyalar.length) {
+      const dogrula = await dosyaDogrula(res.dosyalar, calismaKoku);
+      if (!dogrula.tamam) {
+        tamam = false;
+        dogrulamaHata = dogrula.hatalar;
+        const ozetHata = dogrula.hatalar.map((x) => `${x.dosya}: ${x.hata}`).join('; ');
+        ozet = kisalt(`${ozet ? ozet + ' ' : ''}[VERIFICATION FAILED: ${ozetHata}]`, 500);
+        akisEkle(gorev, { uyeId: uye.id, alan: uye.alan, ad: uye.ad, t: 'hata', metin: `Verification failed: ${ozetHata}` });
+      }
+    }
 
     const panoKaydi = {
       tur: gorev.tur,
@@ -604,6 +815,7 @@ export function suruDefteri({
       dosyalar: res.dosyalar.slice(0, 12),
       hedefTamam: !res.hata && tamam,
       hata: !!res.hata,
+      ...(dogrulamaHata ? { dogrulamaHata } : {}),
     };
     gorev.pano.push(panoKaydi);
     if (gorev.pano.length > EN_COK_PANO) gorev.pano.splice(0, gorev.pano.length - EN_COK_PANO);
@@ -626,10 +838,32 @@ export function suruDefteri({
     return { sinir: !!res.sinir };
   }
 
+  async function kaynaklariHazirla(gorev) {
+    gorev.kaynaklar ??= [];
+    const metin = [gorev.hedef, ...(gorev.yonlendirmeler || []).map((y) => y?.metin || '')].join('\n');
+    const adaylar = hedefUrlBul(metin, 8);
+    const mevcut = new Set(gorev.kaynaklar.map((k) => k?.url).filter(Boolean));
+    const yeni = adaylar.filter((u) => !mevcut.has(u));
+    if (!yeni.length) return;
+    const sonuclar = await Promise.allSettled(yeni.map(urlOzetGetir));
+    for (let i = 0; i < sonuclar.length; i++) {
+      const s = sonuclar[i];
+      const kayit = s.status === 'fulfilled' ? s.value : { url: yeni[i], hata: 'unreachable' };
+      if (!mevcut.has(kayit.url)) {
+        gorev.kaynaklar.push(kayit);
+        mevcut.add(kayit.url);
+      }
+    }
+    if (gorev.kaynaklar.length > 12) gorev.kaynaklar.splice(0, gorev.kaynaklar.length - 12);
+    yazBekle();
+    durumYay(gorev);
+  }
+
   async function dongu(gorev, calisan) {
     try {
       while (!calisan.durdu && !calisan.duraklatIstendi) {
         gorev.tur++;
+        await kaynaklariHazirla(gorev);
         akisEkle(gorev, { t: 'tur', metin: gorev.ayar.turSiniri > 0 ? cevir('swRoundOf', { n: gorev.tur, max: gorev.ayar.turSiniri }) : cevir('swRound', { n: gorev.tur }) });
         durumYay(gorev);
 
@@ -763,6 +997,7 @@ export function suruDefteri({
       uyeler,
       pano: [],
       etkilesimler: [],
+      kaynaklar: [],
       yonlendirmeler: [],
       akis: [],
       izinler: [],

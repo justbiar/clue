@@ -24,7 +24,7 @@ import { geminiModelleriCoz, geminiModelSec, codexModelleriCoz } from './modelle
 import { dagit, islemCoz, kimCalisiyor, yazilanDosyalar, baslatan, claudeMu, claudeMuWin, antigravityAcikMi, antigravityDurumu } from './calisan.mjs';
 import { ustDuzelt } from './win.mjs';
 import { sohbetKayitDefteri } from './sohbetkayit.mjs';
-import { hedefTamamMi, turIstegi, ozetCikar, etkilesimOzeti, suruDefteri } from './suru.mjs';
+import { hedefTamamMi, turIstegi, ozetCikar, etkilesimOzeti, hedefUrlBul, htmlOzetCikar, dosyaDogrula, suruDefteri } from './suru.mjs';
 
 const T = duz(fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'defter-'))));   // native: Windows'un kısa adını da açar (RUNNER~1)
 const y = (p, m) => { fs.mkdirSync(path.dirname(path.join(T, p)), { recursive: true }); fs.writeFileSync(path.join(T, p), m); return path.join(T, p); };
@@ -1679,5 +1679,210 @@ test('motor bazlı UI, canlı harita ve stil kontratları korunur', () => {
   const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
   for (const token of ['.motorrozetler', '.motorrozet', '.ajan-motorsec', '.uyumkart', '.ip.m-gemini', '.ip.m-codex']) {
     assert.ok(stil.includes(token), `stil.css ${token} stilini içermeli`);
+  }
+});
+
+test('sıfır bağımlılık, tema, prefers-reduced-motion, klavye/ARIA ve kapanır panel kontratları korunur', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'package.json'), 'utf8'));
+  assert.equal(pkg.dependencies, undefined, 'package.json dependencies içermemeli');
+  assert.equal(pkg.devDependencies, undefined, 'package.json devDependencies içermemeli');
+
+  const html = fs.readFileSync(path.join(import.meta.dirname, 'public/index.html'), 'utf8');
+  for (const token of ['id="cubuk" role="toolbar"', 'id="ana" tabindex="-1"', 'id="tost" role="status" aria-live="polite"']) {
+    assert.ok(html.includes(token), `index.html ${token} içermeli`);
+  }
+  assert.ok(!/https?:\/\/|unpkg|jsdelivr|esm\.sh/i.test(html), 'index.html dış CDN içermemeli');
+
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  assert.ok(stil.includes('[data-tema=dark]'), 'stil.css koyu tema kuralını korumalı');
+  assert.ok(stil.includes('@media (prefers-reduced-motion:reduce)') || stil.includes('@media (prefers-reduced-motion: reduce)'), 'stil.css prefers-reduced-motion kuralını korumalı');
+
+  const ortak = fs.readFileSync(path.join(import.meta.dirname, 'public/ortak.js'), 'utf8');
+  for (const token of ['hareketAz', 'sekmeHapKur', "e.setAttribute('aria-hidden', 'true')"]) {
+    assert.ok(ortak.includes(token), `ortak.js ${token} içermeli`);
+  }
+
+  const app = fs.readFileSync(path.join(import.meta.dirname, 'public/app.js'), 'utf8');
+  for (const token of ["'aria-expanded'", "'aria-controls'", "'aria-pressed'", "'aria-current'", 'yan-agents-toggle', 'yan-agents-list']) {
+    assert.ok(app.includes(token), `app.js ${token} içermeli`);
+  }
+
+  const ayarlar = fs.readFileSync(path.join(import.meta.dirname, 'public/ayarlar.js'), 'utf8');
+  for (const token of ["role: 'switch'", "h('fieldset'", "h('legend'"]) {
+    assert.ok(ayarlar.includes(token), `ayarlar.js ${token} içermeli`);
+  }
+});
+
+test('2. tur: kullanım grafikleri ARIA/etkileşim, tasarım tokenları ve aktif sürü önceliği korunur', () => {
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  for (const token of ['--r-xs', '--t-hizli', '--egri-akis', '--kenar-ince', '--golge-duz']) {
+    assert.ok(stil.includes(token), `stil.css ${token} tokenını içermeli`);
+  }
+
+  const kullanimJs = fs.readFileSync(path.join(import.meta.dirname, 'public/kullanim.js'), 'utf8');
+  for (const token of ["role: 'meter'", "'aria-valuenow'", "'aria-pressed'", "'aria-sort'", "'aria-live': 'polite'", 'kulipucu', 'kulgrafik', 'kullimit']) {
+    assert.ok(kullanimJs.includes(token), `kullanim.js ${token} içermeli`);
+  }
+
+  const suruJs = fs.readFileSync(path.join(import.meta.dirname, 'public/suru.js'), 'utf8');
+  for (const token of ['function gorevSec(', 's.aktifId', 'seciliGorevIdAyarla(s.aktifId)', 'durumNokta']) {
+    assert.ok(suruJs.includes(token), `suru.js ${token} içermeli`);
+  }
+
+  const ortakJs = fs.readFileSync(path.join(import.meta.dirname, 'public/ortak.js'), 'utf8');
+  for (const token of ['export function durumNokta(', 'export function sayiSay(', 'export function bosDurum(', 'export function grafikIpucuKonumla(', 'ui-nokta', 'rb-sayac']) {
+    assert.ok(ortakJs.includes(token), `ortak.js ${token} içermeli`);
+  }
+
+  const tur2Anahtarlar = [
+    'usageTitle', 'perDay', 'apiCost', 'totalTokens', 'chatCount', 'cacheRead',
+    'swStatusRunning', 'swStatusDone', 'swStatusPausedError', 'swStatusStopped', 'swStatusIdle',
+  ];
+  for (const k of tur2Anahtarlar) {
+    for (const [dil, sozluk] of [['en', METIN.en], ['tr', METIN.tr], ['az', METIN.az]]) {
+      assert.ok(typeof sozluk[k] === 'string' && sozluk[k].length > 0, `${dil}.json: ${k} boş olmamalı`);
+    }
+  }
+});
+
+test('3. tur: Kızıl Elma, uyumkart, kapanır tepsi/raf, turuyari, diyalog geçişi ve kısa etiketler korunur', () => {
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  for (const token of ['.kizilelma', '.uyumkart', '.tepsi', '.raf.dar,.raf.kapali', '.turuyari', 'dialog[open]', '@keyframes ac']) {
+    assert.ok(stil.includes(token), `stil.css ${token} kuralını içermeli`);
+  }
+
+  const canli = fs.readFileSync(path.join(import.meta.dirname, 'public/canli.js'), 'utf8');
+  for (const token of ['aside.tepsi', 'aside.raf', 'canli-agents-list', 'canli-handoff-body', "'aria-expanded'", "'aria-controls'"]) {
+    assert.ok(canli.includes(token), `canli.js ${token} içermeli`);
+  }
+
+  const app = fs.readFileSync(path.join(import.meta.dirname, 'public/app.js'), 'utf8');
+  for (const token of ['function uyumKarti(', "role: 'region'", "role: 'status'", "'data-kip': 'ortak'", "'data-kip': 'ayri'"]) {
+    assert.ok(app.includes(token), `app.js ${token} içermeli`);
+  }
+
+  const sohbet = fs.readFileSync(path.join(import.meta.dirname, 'public/sohbet.js'), 'utf8');
+  for (const token of ['aside.turuyari', "role: 'status'", "'aria-live': 'polite'"]) {
+    assert.ok(sohbet.includes(token), `sohbet.js ${token} içermeli`);
+  }
+
+  const tur3Anahtarlar = [
+    'dismissTurnNotice', 'close', 'expandList', 'collapseList', 'handOff',
+    'ruleSyncTitle', 'ruleSyncConnect', 'ruleSyncSeparate', 'ruleSyncAllGood', 'errRuleSync',
+  ];
+  for (const k of tur3Anahtarlar) {
+    for (const [dil, sozluk] of [['en', METIN.en], ['tr', METIN.tr], ['az', METIN.az]]) {
+      assert.ok(typeof sozluk[k] === 'string' && sozluk[k].length > 0, `${dil}.json: ${k} boş olmamalı`);
+    }
+  }
+  assert.ok(METIN.en.close.length <= 8 && METIN.tr.close.length <= 8 && METIN.az.close.length <= 8, 'close etiketi kısa kalmalı');
+  assert.ok(METIN.en.dismissTurnNotice.length <= 12 && METIN.tr.dismissTurnNotice.length <= 12 && METIN.az.dismissTurnNotice.length <= 12, 'dismissTurnNotice etiketi kısa kalmalı');
+});
+
+test('4. tur: .ui-nokta durumları, açık/koyu tema kontrastı, hareket azaltma ve sözlük tutarlılığı korunur', () => {
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  for (const token of [
+    '.ui-nokta', '.ui-nokta-calisiyor', '.ui-nokta-bekliyor', '.ui-nokta-tamam', '.ui-nokta-hata', '.ui-nokta-bosta',
+    ':root:where([data-tema=dark])', '@media (prefers-contrast:more)', '@media (prefers-reduced-motion:reduce)',
+  ]) {
+    assert.ok(stil.includes(token), `stil.css ${token} kuralını içermeli`);
+  }
+
+  const ortak = fs.readFileSync(path.join(import.meta.dirname, 'public/ortak.js'), 'utf8');
+  for (const token of ['export function durumNokta(', 'ui-nokta-${sinif}', 'export const hareketAz']) {
+    assert.ok(ortak.includes(token), `ortak.js ${token} içermeli`);
+  }
+
+  for (const [k, v] of Object.entries(METIN.en)) {
+    assert.ok(k in METIN.tr, `tr.json eksik anahtar: ${k}`);
+    assert.deepEqual(parcalar(METIN.tr[k]), parcalar(v), `tr.json yer tutucu uyumu: ${k}`);
+    if (k in METIN.az) assert.deepEqual(parcalar(METIN.az[k]), parcalar(v), `az.json yer tutucu uyumu: ${k}`);
+  }
+});
+
+test('1. tur: ayarlar erişilebilirliği, tasarım sınıfları ve en/tr/az sözlük uyumu korunur', () => {
+  const ayarlar = fs.readFileSync(path.join(import.meta.dirname, 'public/ayarlar.js'), 'utf8');
+  for (const token of ['ayarlist', 'div.ayar', 'label.ayar', 'div.sekme', 'select.dilsec', 'button.dugme', "'aria-checked'", "'aria-describedby'", "'aria-pressed'"]) {
+    assert.ok(ayarlar.includes(token), `ayarlar.js ${token} içermeli`);
+  }
+
+  const stil = fs.readFileSync(path.join(import.meta.dirname, 'public/stil.css'), 'utf8');
+  for (const token of ['.sekme', '.dugme', '.dilsec', '.kart', '.uyumkart']) {
+    assert.ok(stil.includes(token), `stil.css ${token} sınıfını içermeli`);
+  }
+
+  const yeniAzAnahtarlar = [
+    'mapStyleUnderwater', 'usageProvider', 'usageAll',
+    'swLinkTitle', 'swLinkFromTo', 'swLinkCount', 'swLinksEmpty',
+    'engineClaude', 'engineGemini', 'engineCodex', 'engineSelectLabel',
+    'engineRulesFor', 'readsFile', 'sharedViaAgents',
+    'ruleSyncTitle', 'ruleSyncDesc', 'ruleSyncMissing', 'ruleSyncUnlinked',
+    'ruleSyncConnect', 'ruleSyncSeparate', 'ruleSyncDoneShared',
+    'ruleSyncDoneSeparate', 'ruleSyncAllGood', 'errRuleSync',
+  ];
+  for (const k of yeniAzAnahtarlar) {
+    assert.ok(k in METIN.en && k in METIN.tr && k in METIN.az, `${k} en/tr/az sözlüklerinin üçünde de bulunmalı`);
+    assert.deepEqual(parcalar(METIN.az[k]), parcalar(METIN.en[k]), `az.json: ${k} yer tutucuları eşleşmeli`);
+  }
+});
+
+test('hedefUrlBul yalnızca güvenli herkese açık https adreslerini benzersiz olarak ayıklar', () => {
+  const metin = [
+    'İncele: https://reactbits.dev/, [coss](https://coss.com/ui).',
+    'Tekrar: https://reactbits.dev/ ve güvensiz http://example.com/a',
+    'Engelli: https://localhost:8791/api https://127.0.0.1/test https://192.168.1.1/x https://10.0.0.1/y https://169.254.169.254/latest https://[::1]/z https://ic.local/a https://kullanici:sifre@example.com/',
+  ].join('\n');
+  assert.deepEqual(hedefUrlBul(metin), ['https://reactbits.dev/', 'https://coss.com/ui']);
+});
+
+test('htmlOzetCikar script/style temizler ve turIstegi kaynakları + gerçek kodlama kurallarını ekler', () => {
+  const ozet = htmlOzetCikar(
+    '<html><head><title>Örnek &amp; UI</title><meta name="description" content="Temiz &quot;bileşenler&quot;"><script>alert(1)</script><style>.x{}</style></head><body><h1>Başlık 1</h1><h2>Bölüm 2</h2><p>Açıklama metni burada.</p></body></html>',
+    'https://ornek.test/ui'
+  );
+  assert.equal(ozet.baslik, 'Örnek & UI');
+  assert.equal(ozet.aciklama, 'Temiz "bileşenler"');
+  assert.deepEqual(ozet.basliklar, ['Başlık 1', 'Bölüm 2']);
+  assert.ok(!ozet.ozet.includes('alert(1)'));
+
+  const prompt = turIstegi({
+    gorev: { hedef: 'Arayüzü geliştir', ayar: { mod: 'duzenle', turSiniri: 3 }, uyeler: [], kaynaklar: [ozet] },
+    uye: { id: 'u1', ad: 'Tasarım', rol: 'CSS' },
+    tur: 1,
+  });
+  assert.ok(prompt.includes('## Reference pages (auto-fetched from goal)'));
+  assert.ok(prompt.includes('https://ornek.test/ui'));
+  assert.ok(prompt.includes('Örnek & UI'));
+  assert.ok(prompt.includes('Headings: Başlık 1 / Bölüm 2'));
+  assert.ok(prompt.includes('Never invent unused CSS classes'));
+});
+
+test('dosyaDogrula geçerli JS/JSON/CSS dosyalarını geçirir, bozuk sözdizimini yakalar', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clue-dogrula-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"module"}\n');
+    const okJs = path.join(tmp, 'ok.js');
+    const badJs = path.join(tmp, 'bad.js');
+    const okJson = path.join(tmp, 'ok.json');
+    const badJson = path.join(tmp, 'bad.json');
+    const okCss = path.join(tmp, 'ok.css');
+    const badCss = path.join(tmp, 'bad.css');
+    fs.writeFileSync(okJs, 'export const a = 1;\n');
+    fs.writeFileSync(badJs, 'export const a = ;\n');
+    fs.writeFileSync(okJson, '{"ok":true}\n');
+    fs.writeFileSync(badJson, '{"ok":}\n');
+    fs.writeFileSync(okCss, '/* } */ .a { content: "{"; }\n');
+    fs.writeFileSync(badCss, '.a { color: red;\n');
+
+    const gecerli = await dosyaDogrula([okJs, okJson, okCss], tmp);
+    assert.equal(gecerli.tamam, true);
+    assert.equal(gecerli.hatalar.length, 0);
+
+    const hatali = await dosyaDogrula([badJs, badJson, badCss], tmp);
+    assert.equal(hatali.tamam, false);
+    assert.equal(hatali.hatalar.length, 3);
+    assert.deepEqual(hatali.hatalar.map((x) => x.dosya).sort(), ['bad.css', 'bad.js', 'bad.json']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,6 @@
 // Claude sohbet kutusu. Sağ panel ve haritadaki küçük pencereler aynı kodu kullanır.
 import { cevir, DIL, LOKAL } from './dil.js';
-import { h, doldur, api, md, ikon, motorIkon, tost, ANAHTAR } from './ortak.js';
+import { h, doldur, api, md, ikon, motorIkon, tost, ANAHTAR, durumNokta, hareketAz } from './ortak.js';
 import { devirAc, motorAdi, kisa } from './devir.js';
 // Kayıtlı sohbet dizini ve bekleyen kayıtları topluca diske yazma (Güncelle / yenileme öncesi)
 let KAYITLAR = null, kayitSoz = null;
@@ -59,12 +59,24 @@ export function turUyarisi(x, secilen) {
   const kaynak = { secim: 'modelSelected', oturum: 'modelSession', yanit: 'modelReply', onceki: 'modelPreviousReply' };
   const bilgi = (k, ad) => h('div', h('span', cevir(kaynak[k])), h('code', ad));
   const model = x.neden === 'model';
-  const kutu = h('aside.turuyari', { role: 'status' },
-    h('strong', cevir(model ? modelBasligi : 'possibleRetryLoop')),
+  let kapaniyor = false;
+  const kapat = () => {
+    if (kapaniyor) return;
+    kapaniyor = true;
+    if (hareketAz() || !kutu.animate) { kutu.remove(); return; }
+    kutu.animate([
+      { opacity: 1, transform: 'translateY(0)' },
+      { opacity: 0, transform: 'translateY(-4px)' },
+    ], { duration: 150, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }).finished.then(() => kutu.remove(), () => kutu.remove());
+  };
+  const kutu = h('aside.turuyari', { role: 'status', 'aria-live': 'polite' },
+    h('strong', { style: 'display:inline-flex;align-items:center;gap:6px' },
+      durumNokta(model ? 'hata' : 'bekliyor'),
+      cevir(model ? modelBasligi : 'possibleRetryLoop')),
     model && bilgi(x.kaynak === 'yanit' ? 'onceki' : x.kaynak, x.once),
     model && bilgi(x.yeniKaynak, x.sonra),
     h('p', cevir(model ? 'modelEvidence' : 'retryEvidence')),
-    h('button', { type: 'button', onclick: () => kutu.remove() }, cevir('dismissTurnNotice')));
+    h('button', { type: 'button', onclick: kapat }, cevir('dismissTurnNotice')));
   return kutu;
 }
 
@@ -134,6 +146,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
   function motorSecCiz() {
     const gemYok = MODELLER && !MODELLER.gemini?.var;
     doldur(motorSec, [['claude', 'Claude'], ['gemini', 'Gemini']].map(([m, isim]) => h('button', {
+      type: 'button',
       'aria-pressed': String(S.motor === m),
       disabled: S.calisiyor || (m === 'gemini' && gemYok),
       title: m === 'gemini' && gemYok ? cevir('errHandoffMissing', { name: 'Gemini' }) : isim,
@@ -142,10 +155,10 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     }, motorIkon(m), !sabit && h('span', isim))));
   }
   // Kutunun içi: ekle, model, mikrofon, gönder. Altındaki satır: nerede çalışıyor, ne yapabilir, hangi dal.
-  const kutuD = (sinif, ciz) => h('button.' + sinif, { 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menuAc(e.currentTarget, ciz) });
+  const kutuD = (sinif, ciz) => h('button.' + sinif, { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => menuAc(e.currentTarget, ciz) });
   const ekleD = kutuD('ikd', ekleMenu), modelD = kutuD('modeld', modelMenu), yerD = kutuD('altd', yerMenu), modD = kutuD('altd', modMenu), dalYazi = h('span.daly');
   ekleD.append(ikon('arti')); ekleD.title = cevir('attachFile'); ekleD.setAttribute('aria-label', cevir('attachFile'));
-  const kisaD = h('button.altd', { title: cevir('shortModeHint'), onclick: () => { S.kisa = !S.kisa; sakla(); modelCiz(); } }, ikon('simsek'), h('span', cevir('shortMode')));
+  const kisaD = h('button.altd', { type: 'button', title: cevir('shortModeHint'), onclick: () => { S.kisa = !S.kisa; sakla(); modelCiz(); } }, ikon('simsek'), h('span', cevir('shortMode')));
   // Ekranda ne yazıyorsa o çalışır: seçilmemişse motorun kendi varsayılan modeli ve seviyesi
   function etkin() {
     if (S.motor === 'gemini') {
@@ -172,21 +185,21 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     sesD.hidden = !MODELLER?.ses;
     motorSecCiz();
   }
-  const oge = ([ik, t, alt], secili, is) => h('button', { role: 'menuitemradio', 'aria-checked': String(secili), onclick: is }, ik && ikon(ik), h('span', t, alt && h('small', alt)), secili && ikon('tik', 'tikli'));
+  const oge = ([ik, t, alt], secili, is) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(secili), onclick: is }, ik && ikon(ik), h('span', t, alt && h('small', alt)), secili && ikon('tik', 'tikli'));
   function secMenu(l, secili, sec) { return Object.entries(l).map(([k, x]) => oge(x, k === secili, () => { menuKapat(true); sec(k); ust(); })); }
   function modMenu(kap_) { doldur(kap_, secMenu(MODLAR, S.mod, (k) => { S.mod = k; })); }
   function yerMenu(kap_) { doldur(kap_, secMenu(YERLER(), S.yer, (k) => { if (k !== S.yer && S.dalKopya) { S.oturum = null; S.dalKopya = null; } S.yer = k; })); }
   function modelMenu(kap_, hepsi = false) {
     const e = etkin(), kisaL = hepsi ? e.l : e.l.filter((m, i) => i < 6 || m === e.m);
     doldur(kap_, kisaL.map((m) => oge([null, m.ad], m === e.m, () => { if (S.motor === 'gemini') S.geminiModel = m.id; else S.model = m.id; sakla(); modelCiz(); modelMenu(kap_, hepsi); kap_.querySelector('[aria-checked=true]')?.focus(); })),
-      kisaL.length < e.l.length && h('button', { role: 'menuitem', onclick: () => { modelMenu(kap_, true); menuYer(); kap_.children[kisaL.length]?.focus(); } }, h('span', cevir('moreModels')), ikon('ok', 'asagi')),
-      e.sv.length > 0 && h('div.seviyeler', { role: 'group', 'aria-label': cevir('effort') }, h('small', cevir('effort')), h('div', e.sv.map((x) => h('button', { role: 'menuitemradio', 'aria-checked': String(x === e.seviye), onclick: () => { if (S.motor === 'gemini') S.geminiSeviye = x; else S.seviye = x; sakla(); modelCiz(); modelMenu(kap_, hepsi); kap_.querySelector('.seviyeler [aria-checked=true]')?.focus(); } }, seviyeAdi(x))))));
+      kisaL.length < e.l.length && h('button', { type: 'button', role: 'menuitem', onclick: () => { modelMenu(kap_, true); menuYer(); kap_.children[kisaL.length]?.focus(); } }, h('span', cevir('moreModels')), ikon('ok', 'asagi')),
+      e.sv.length > 0 && h('div.seviyeler', { role: 'group', 'aria-label': cevir('effort') }, h('small', cevir('effort')), h('div', e.sv.map((x) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(x === e.seviye), onclick: () => { if (S.motor === 'gemini') S.geminiSeviye = x; else S.seviye = x; sakla(); modelCiz(); modelMenu(kap_, hepsi); kap_.querySelector('.seviyeler [aria-checked=true]')?.focus(); } }, seviyeAdi(x))))));
   }
   function ekleMenu(kap_) {
     const l = ctx.D().dosyalar.filter((d) => d.alan === S.alan && !d.hafiza && ctx.D().ajanlar[S.alan]?.[d.yol]?.d !== 'gizli'), liste = h('div.eklel');
     const ciz = (q = '') => { doldur(liste, l.filter((d) => d.rel.toLocaleLowerCase().includes(q.toLocaleLowerCase())).slice(0, 60).map((d) => oge(['dosya', d.rel], S.ekler.has(d.yol), () => { S.ekler.has(d.yol) ? S.ekler.delete(d.yol) : S.ekler.add(d.yol); ust(); ciz(q); }))); };
     const ara = h('input', { type: 'search', placeholder: cevir('findFile'), 'aria-label': cevir('findFile'), oninput: (e) => ciz(e.target.value) });
-    ciz(); doldur(kap_, h('button', { role: 'menuitem', onclick: () => { menuKapat(); secici.click(); } }, ikon('resim'), h('span', cevir('addImage'))), ara, liste);
+    ciz(); doldur(kap_, h('button', { type: 'button', role: 'menuitem', onclick: () => { menuKapat(); secici.click(); } }, ikon('resim'), h('span', cevir('addImage'))), ara, liste);
   }
   // ---------- görsel: bırakılır, yapıştırılır veya + menüsünden seçilir ----------
   let yukleme = Promise.resolve();
@@ -205,8 +218,8 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
   kap.addEventListener('drop', (e) => { kap.classList.remove('birak'); if (!dosyaMi(e)) return; e.preventDefault(); gorselEkle([...e.dataTransfer.files]); });
   // Mesajla birlikte gidecek dosyalar
   function ekCiz() {
-    const d = !sabit && S.dosyaEkle && ctx.acikDosya(), cip = (yol, ad__, ekranda, is) => h('span.cip', { title: ekranda ? cevir('openNow') + ': ' + ad__ : ad__ }, ikon(ekranda ? 'goz' : 'dosya'), h('span', ad__.split('/').at(-1)), h('button', { title: cevir('removeFile', { file: ad__ }), 'aria-label': cevir('removeFile', { file: ad__ }), onclick: is }, ikon('carpi')));
-    const gorsel = S.gorseller.map((g) => h('span.cip.gorselcip', { title: g.ad }, h('img', { src: g.veri, alt: '' }), h('span', g.ad), h('button', { title: cevir('removeFile', { file: g.ad }), 'aria-label': cevir('removeFile', { file: g.ad }), onclick: () => { S.gorseller = S.gorseller.filter((x) => x !== g); ekCiz(); kaydetBekle(400); } }, ikon('carpi'))));
+    const d = !sabit && S.dosyaEkle && ctx.acikDosya(), cip = (yol, ad__, ekranda, is) => h('span.cip', { title: ekranda ? cevir('openNow') + ': ' + ad__ : ad__ }, ikon(ekranda ? 'goz' : 'dosya'), h('span', ad__.split('/').at(-1)), h('button', { type: 'button', title: cevir('removeFile', { file: ad__ }), 'aria-label': cevir('removeFile', { file: ad__ }), onclick: is }, ikon('carpi')));
+    const gorsel = S.gorseller.map((g) => h('span.cip.gorselcip', { title: g.ad }, h('img', { src: g.veri, alt: '' }), h('span', g.ad), h('button', { type: 'button', title: cevir('removeFile', { file: g.ad }), 'aria-label': cevir('removeFile', { file: g.ad }), onclick: () => { S.gorseller = S.gorseller.filter((x) => x !== g); ekCiz(); kaydetBekle(400); } }, ikon('carpi'))));
     if (bulutta()) return doldur(dosyaSat, gorsel, h('span.bulutnot', cevir('cloudNote')));
     doldur(dosyaSat, gorsel, d && !S.ekler.has(d.yol) && cip(d.yol, d.rel, true, () => { S.dosyaEkle = false; ust(); }), [...S.ekler].map((p) => ctx.dosya(p)).filter(Boolean).map((x) => cip(x.yol, x.rel, false, () => { S.ekler.delete(x.yol); ust(); })));
   }
@@ -228,7 +241,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     }).catch(() => {});
   }
   // ---------- sesle yazma: Claude Code'un /voice özelliği yazıya çevirir ----------
-  const sesD = h('button.ikd.sesd', { onclick: () => (ses.hal === 'dinliyor' ? sesBitir() : ses.hal ? sesIptal() : sesBasla()) }), sesSat = h('p.sessat', { role: 'status' });
+  const sesD = h('button.ikd.sesd', { type: 'button', onclick: () => (ses.hal === 'dinliyor' ? sesBitir() : ses.hal ? sesIptal() : sesBasla()) }), sesSat = h('p.sessat', { role: 'status' });
   const ses = { hal: null, id: null, no: 0, zaman: null, is: null };   // is: yazıya çevirme sözü, başarılıysa true
   function sesCiz(hal, metin = '') {
     ses.hal = hal; clearInterval(ses.zaman); sesD.dataset.hal = hal || ''; const ad_ = cevir(hal === 'dinliyor' ? 'voiceStop' : hal ? 'cancel' : 'voiceStart');
@@ -257,7 +270,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
   addEventListener('pagehide', sayfaKapan);
   const bagBul = (ref) => { const l = ctx.D().dosyalar.filter((d) => d.yol === ref || d.yol.endsWith('/' + ref.replace(/^~\/|^\.\//, ''))); const x = l.find((d) => d.alan === S.oturumAlan) || l[0]; return x ? { hedef: x.yol } : null; };
   const asagi = (zor) => { if (zor || akis.scrollHeight - akis.scrollTop - akis.clientHeight < 120) akis.scrollTop = akis.scrollHeight; };
-  const aracSatiri = (x) => { const f = x.yol && ctx.dosya(x.yol); return h('p.arac.eylemli', f ? h('button', { onclick: () => ctx.ac(x.yol) }, f.rel) : x.yol ? x.yol.split('/').at(-1) : x.ne ? `"${x.ne}"` : x.ad, ' ' + (x.ey?.ne === 'sil' ? cevir('toolErase') : ARAC[x.ad] || ''), x.ey?.arti > 0 && h('b.arti', '+' + x.ey.arti), x.ey?.eksi > 0 && h('b.eksi', '-' + x.ey.eksi)); };
+  const aracSatiri = (x) => { const f = x.yol && ctx.dosya(x.yol); return h('p.arac.eylemli', f ? h('button', { type: 'button', onclick: () => ctx.ac(x.yol) }, f.rel) : x.yol ? x.yol.split('/').at(-1) : x.ne ? `"${x.ne}"` : x.ad, ' ' + (x.ey?.ne === 'sil' ? cevir('toolErase') : ARAC[x.ad] || ''), x.ey?.arti > 0 && h('b.arti', '+' + x.ey.arti), x.ey?.eksi > 0 && h('b.eksi', '-' + x.ey.eksi)); };
   const devirSatiri = (x) => h('p.devirsat', ikon('devret'), cevir(x.oto ? 'handedOffAuto' : x.sohbetsiz ? 'handedOffNoChat' : 'handedOff', { name: x.ad, files: x.adet, n: kisa(x.token) }));
   function izinKutusu(x, canliId = null, no = null, bekle = null) {
     const dugmeler = h('p.izindugme');
@@ -269,7 +282,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
         kaydetSimdi();
         fetch('/api/izin', { method: 'POST', headers: { 'x-anahtar': ANAHTAR, 'content-type': 'application/json' }, body: JSON.stringify({ id: canliId, no, evet }) }).catch(() => {});
       };
-      dugmeler.append(h('button.evet', { onclick: () => yanit(true) }, cevir('allowCommand')), h('button', { onclick: () => yanit(false) }, cevir('denyCommand')));
+      dugmeler.append(h('button.evet', { type: 'button', onclick: () => yanit(true) }, cevir('allowCommand')), h('button', { type: 'button', onclick: () => yanit(false) }, cevir('denyCommand')));
     } else if (x.yanit !== null) {
       dugmeler.textContent = cevir(x.yanit ? 'commandAllowed' : 'commandDenied');
     }
@@ -361,12 +374,14 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
       if (!l.length) return doldur(kap_, h('p.bos.sgecbos', cevir('noSavedChats')));
       doldur(kap_, l.map((x) => h('div.sgecsat',
         h('button.sgecsec', {
+          type: 'button',
           role: 'menuitemradio',
           'aria-checked': String(x.id === sohbetId),
           disabled: S.calisiyor,
           onclick: () => { menuKapat(); if (x.id !== sohbetId) sohbetYukle(x.id).catch((e) => tost(e.message)); },
         }, motorIkon(x.motor), h('span', x.baslik || cevir('untitledChat'), h('small', [!sabit && x.alan && (ctx.alan(x.alan)?.ad || x.alan), zamanYaz(x.guncelleme)].filter(Boolean).join(' · '))), x.id === sohbetId && ikon('tik', 'tikli')),
         h('button.sgecsil', {
+          type: 'button',
           title: cevir('deleteChat'),
           'aria-label': cevir('deleteChat'),
           disabled: S.calisiyor && x.id === sohbetId,
@@ -376,8 +391,8 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     ciz();
     kayitAl(true).then(() => { if (menu?.kap === kap_) { ciz(); menuYer(); } });
   }
-  const gonderD = h('button.gonder', { onclick: () => (S.calisiyor ? dur() : gonder()) });
-  const devirD = h('button.ikd', { title: cevir('handOff'), 'aria-label': cevir('handOff'), onclick: () => devirAc(ctx, { alan: S.alan, oturum: S.motor === 'claude' ? S.oturum : S.claude, mod: S.mod, taslak, basla: devret }) }, ikon('devret'));
+  const gonderD = h('button.gonder', { type: 'button', onclick: () => (S.calisiyor ? dur() : gonder()) });
+  const devirD = h('button.ikd', { type: 'button', title: cevir('handOff'), 'aria-label': cevir('handOff'), onclick: () => devirAc(ctx, { alan: S.alan, oturum: S.motor === 'claude' ? S.oturum : S.claude, mod: S.mod, taslak, basla: devret }) }, ikon('devret'));
   const motorSat = h('p.motorsat');
   const gonderCiz = () => { const ne = S.calisiyor ? cevir('stop') : cevir('send'); gonderD.replaceChildren(ikon(S.calisiyor ? 'dur' : 'gonder')); gonderD.title = ne; gonderD.setAttribute('aria-label', ne); motorSecCiz(); };
   gonderCiz();
@@ -387,13 +402,13 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     oninput: (e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 2 + 'px'; kaydetBekle(400); } });
   const ad = h('h2', motorIkon('claude'), sabit ? ctx.alan(sabit).ad : 'Claude');
   kap.classList.add('sohbet');
-  doldur(kap, h('header', sabit ? ad : motorSec, sabit ? motorSec : ajanSec, gecmisD, h('button.ikd', { title: cevir('newChat'), 'aria-label': cevir('newChat'), onclick: () => yeniSohbet() }, ikon('yeni')), devirD, sabit && h('button.ikd', { title: cevir('dtOpen'), 'aria-label': cevir('dtOpen'), onclick: () => ctx.detay(sabit) }, ikon('dagit')), sabit && h('button.ikd', { title: cevir('rcCheck'), 'aria-label': cevir('rcCheck'), onclick: () => ctx.kurallar(sabit) }, ikon('kalkan')), h('button.ikd', { title: cevir('close'), 'aria-label': cevir('closeChat'), onclick: kapat }, ikon('carpi'))),
+  doldur(kap, h('header', sabit ? ad : motorSec, sabit ? motorSec : ajanSec, gecmisD, h('button.ikd', { type: 'button', title: cevir('newChat'), 'aria-label': cevir('newChat'), onclick: () => yeniSohbet() }, ikon('yeni')), devirD, sabit && h('button.ikd', { type: 'button', title: cevir('dtOpen'), 'aria-label': cevir('dtOpen'), onclick: () => ctx.detay(sabit) }, ikon('dagit')), sabit && h('button.ikd', { type: 'button', title: cevir('rcCheck'), 'aria-label': cevir('rcCheck'), onclick: () => ctx.kurallar(sabit) }, ikon('kalkan')), h('button.ikd', { type: 'button', title: cevir('close'), 'aria-label': cevir('closeChat'), onclick: kapat }, ikon('carpi'))),
     akis, h('div.kutu', { 'data-birak': cevir('dropImage') }, motorSat, dosyaSat, yazi, sesSat, h('div.alt_', ekleD, h('i.bosl'), modelD, sesD, gonderD)), h('div.nerede', yerD, modD, kisaD, dalYazi));
 
   function bos() {
     if (kaynakBaslik) return doldur(akis, h('p.bos', cevir('copyIntro', { title: kaynakBaslik })));
     doldur(akis, h('p.bos', cevir(S.motor === 'gemini' ? 'chatIntroGemini' : 'chatIntro')),
-      [cevir('ask1'), cevir('ask2'), cevir('ask3')].map((m) => h('button.kalem', { onclick: () => { yazi.value = m; yazi.focus(); } }, m)));
+      [cevir('ask1'), cevir('ask2'), cevir('ask3')].map((m) => h('button.kalem', { type: 'button', onclick: () => { yazi.value = m; yazi.focus(); yazi.dispatchEvent(new Event('input')); } }, m)));
   }
   function ust() {
     if (!sabit) {
@@ -404,7 +419,7 @@ export function sohbetYap(kap, ctx, { sabit = null, oturum = null, baslik = '', 
     doldur(ad, motorIkon(S.motor), sabit ? ctx.alan(sabit).ad : motorAdi(S.motor)); dalSor();
     devirD.disabled = !S.alan;
     kap.dataset.motor = S.motor; yazi.placeholder = bulutta() ? cevir('writeToCloud') : cevir('writeTo', { name: motorAdi(S.motor) }); modelCiz();
-    doldur(motorSat, (S.motor === 'codex' || (S.motor === 'gemini' && S.claude)) && [h('span', cevir('nowWith', { name: motorAdi(S.motor) })), h('button', { onclick: () => { if (S.calisiyor) return; S.oturum = S.claude; S.catalla = false; claudeOl(); sakla(); if (sohbetId) kaydetBekle(400); ust(); } }, cevir('backToClaude'))]);
+    doldur(motorSat, (S.motor === 'codex' || (S.motor === 'gemini' && S.claude)) && [h('span', cevir('nowWith', { name: motorAdi(S.motor) })), h('button', { type: 'button', onclick: () => { if (S.calisiyor) return; S.oturum = S.claude; S.catalla = false; claudeOl(); sakla(); if (sohbetId) kaydetBekle(400); ust(); } }, cevir('backToClaude'))]);
     ekCiz();
   }
   function claudeOl() { S.motor = 'claude'; S.claude = null; if (S.alan) ctx.motorVer?.(S.alan, 'claude'); }

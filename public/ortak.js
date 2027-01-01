@@ -178,17 +178,61 @@ export function isikBagla() {
 // Kademeli (stagger) giriş gecikmesi sadeleştirildi: içerik anında ve net görünür.
 export function kademeVer() {}
 
-// Sayı / token değeri için doğrudan, titreşimsiz güncelleme (tabular-nums).
-export function sayiSay(el, hedef, { bicim = (n) => Math.round(n).toLocaleString() } = {}) {
+// Sayı / token değeri güncelleme (tabular-nums). Varsayılan anlık; animasyon:true ile akıcı sayaç.
+const _sayacRaf = new WeakMap();
+export function sayiSay(el, hedef, { baslangic, sure = 360, animasyon = false, bicim = (n) => Math.round(n).toLocaleString() } = {}) {
   if (!el) return;
   const son = Number(hedef);
   if (!Number.isFinite(son)) return;
+  const oncekiRaf = _sayacRaf.get(el);
+  if (oncekiRaf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(oncekiRaf); _sayacRaf.delete(el); }
+  const ilk = baslangic !== undefined ? Number(baslangic) : Number(el.dataset.rbDeger);
   el.dataset.rbDeger = String(son);
   el.classList.add('rb-sayac');
-  el.textContent = bicim(son);
+  if (!animasyon || hareketAz() || sure <= 0 || !Number.isFinite(ilk) || ilk === son || typeof requestAnimationFrame !== 'function') {
+    el.textContent = bicim(son);
+    return;
+  }
+  const bas = performance.now();
+  const adim = (t) => {
+    if (!el.isConnected) { _sayacRaf.delete(el); return; }
+    const p = Math.min(1, (t - bas) / sure);
+    const e = 1 - Math.pow(1 - p, 4);
+    el.textContent = bicim(ilk + (son - ilk) * e);
+    if (p < 1) _sayacRaf.set(el, requestAnimationFrame(adim));
+    else { _sayacRaf.delete(el); el.textContent = bicim(son); }
+  };
+  _sayacRaf.set(el, requestAnimationFrame(adim));
 }
 
-// .sekme konteynerine sakin kayan sekme göstergesi (.rb-hap) ekler; ARIA durumunu bozmaz.
+// Dokunsal durum noktası primitif (calisiyor | bekliyor | tamam | hata | bosta).
+export function durumNokta(hal = 'bosta', etiket = '') {
+  const sinif = ['calisiyor', 'bekliyor', 'tamam', 'hata', 'bosta'].includes(hal) ? hal : 'bosta';
+  return h(`span.ui-nokta.ui-nokta-${sinif}`, etiket ? { role: 'img', 'aria-label': etiket, title: etiket } : { 'aria-hidden': 'true' });
+}
+
+// Sade, odaklanmış boş durum kartı primitif.
+export function bosDurum({ ik = 'dosya', baslik = '', acikla = '', islem = null } = {}) {
+  return h('div.ui-bos',
+    ik && h('span.ui-bos-ik', { 'aria-hidden': 'true' }, typeof ik === 'string' ? ikon(ik) : ik),
+    baslik && h('strong.ui-bos-bas', baslik),
+    acikla && h('p.ui-bos-acikla', acikla),
+    islem && h('div.ui-bos-islem', islem));
+}
+
+// Grafik ipucu (tooltip) konumlama yardımcısı: kap sınırlarında yumuşak hizalama ve ok izleme.
+export function grafikIpucuKonumla(ipucu, hedef, kap, bosluk = 4) {
+  if (!ipucu || !hedef || !kap) return;
+  const kr = kap.getBoundingClientRect(), hr = hedef.getBoundingClientRect();
+  const merkez = hr.left + hr.width / 2 - kr.left;
+  const en = ipucu.offsetWidth || 162;
+  const sol = Math.max(bosluk, Math.min(Math.max(bosluk, kr.width - en - bosluk), merkez - en / 2));
+  const ok = Math.max(12, Math.min(en - 12, merkez - sol));
+  ipucu.style.left = sol.toFixed(1) + 'px';
+  ipucu.style.setProperty('--ipucu-ok', ok.toFixed(1) + 'px');
+}
+
+// .sekme veya .motorsec konteynerine sakin kayan sekme göstergesi (.rb-hap) ekler; ARIA durumunu bozmaz.
 export function sekmeHapKur(kap) {
   if (!kap || kap.dataset.rbHapKurulu === '1') return;
   kap.dataset.rbHapKurulu = '1';
@@ -197,7 +241,8 @@ export function sekmeHapKur(kap) {
   kap.prepend(hap);
   let gecisRaf = 0;
   const guncelle = (hizli = false) => {
-    const secili = kap.querySelector('button[aria-pressed="true"]');
+    if (!kap.isConnected) return;
+    const secili = kap.querySelector('button[aria-pressed="true"],button[aria-selected="true"]');
     if (!secili) { hap.style.opacity = '0'; return; }
     const kr = kap.getBoundingClientRect(), sr = secili.getBoundingClientRect();
     if (!sr.width || !sr.height) { hap.style.opacity = '0'; return; }
@@ -213,9 +258,10 @@ export function sekmeHapKur(kap) {
     if (anlik) gecisRaf = requestAnimationFrame(() => { gecisRaf = 0; hap.style.transition = ''; });
   };
   const mo = new MutationObserver(() => guncelle(false));
-  mo.observe(kap, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  mo.observe(kap, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-selected'] });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => guncelle(true)) : null;
   ro?.observe(kap);
+  document.fonts?.ready?.then(() => { if (kap.isConnected) guncelle(true); });
   gecisRaf = requestAnimationFrame(() => { gecisRaf = 0; guncelle(true); });
   return {
     guncelle,
