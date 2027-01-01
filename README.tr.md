@@ -6,7 +6,10 @@
 
 **Claude ajanlarının ne bildiğini gör. Sonra değiştir.**
 
-[English](README.md) · [Katkı](CONTRIBUTING.md) · [Lisans: MIT](LICENSE)
+[![npm](https://img.shields.io/npm/v/@justbiar/clue.svg)](https://www.npmjs.com/package/@justbiar/clue)
+[![Sponsor](https://img.shields.io/badge/Sponsor-❤-ea4aaa.svg)](https://github.com/sponsors/justbiar)
+
+[English](README.md) · [Katkı](CONTRIBUTING.md) · [Sponsor](https://github.com/sponsors/justbiar) · [Lisans: MIT](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.webp">

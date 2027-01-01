@@ -19,8 +19,9 @@ npx @justbiar/clue
 ![macOS, Linux, Windows](https://img.shields.io/badge/macOS%20%7C%20Linux%20%7C%20Windows-23273a.svg)
 ![Zero dependencies](https://img.shields.io/badge/npm_dependencies-0-23273a.svg)
 [![Contributions welcome](https://img.shields.io/badge/contributions-welcome-4caf7d.svg)](CONTRIBUTING.md)
+[![Sponsor](https://img.shields.io/badge/Sponsor-❤-ea4aaa.svg)](https://github.com/sponsors/justbiar)
 
-[Install](#install) · [Features](#what-you-can-do) · [Privacy](#privacy) · [Contribute](#contribute) · [Türkçe](README.tr.md)
+[Install](#install) · [Features](#what-you-can-do) · [Privacy](#privacy) · [Contribute](#contribute) · [Sponsor](https://github.com/sponsors/justbiar) · [Türkçe](README.tr.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.webp">
