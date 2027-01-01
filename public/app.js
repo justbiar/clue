@@ -418,7 +418,8 @@ function genelSayfasi() {
     const olcuMetni = `${cevir('fileCount', { n: l.length })}${bastanToken > 0 ? ' · ' + cevir('tokenCount', { n: bastanToken, count: sayi(bastanToken) }) : ''}`;
     const uyum = uyumBilgisi(a.id);
     const durumHal = !b.length ? 'bosta' : uyum.uyari ? 'bekliyor' : 'tamam';
-    return h('article.ajan.rb-spot', { 'aria-label': a.ad },
+    const aRenk = RENK[ajanlar().findIndex((x) => x.id === a.id) % RENK.length];
+    return h('article.ajan.rb-spot', { 'aria-label': a.ad, style: `--r:${aRenk}` },
       h('div.kimlik', { oncontextmenu: sagTik(a.kok, a.ad) },
         simgeDugme(a.kok, a.ad, rozet(a.id, '.buyuk')),
         h('div', { style: 'min-width:0;flex:1' },
@@ -444,10 +445,33 @@ function genelSayfasi() {
   };
   ajanlariCiz();
   const odakli = document.activeElement?.classList.contains('ajansuz') && $('#ana').contains(document.activeElement) ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  const toplamAjan = ajanlar().length;
+  let toplamBastan = 0, toplamToken = 0;
+  for (const a of ajanlar()) {
+    const sm = motorDurumu(a.id, seciliMotor);
+    for (const d of D.dosyalar) {
+      if (d.alan === a.id && !d.hafiza && sm[d.yol]?.d === 'bastan') {
+        toplamBastan++;
+        toplamToken += d.token || 0;
+      }
+    }
+  }
+  const toplamSorun = kirik.length + kuralsiz.length + D.sinirlar.length + D.oksuz.length;
+  const ozetAjanEl = h('b.rb-sayac', toplamAjan);
+  const ozetBastanEl = h('b.rb-sayac', toplamBastan);
+  const ozetTokenEl = h('b.rb-sayac', sayi(toplamToken));
+  const ozetSorunEl = h('b.rb-sayac', toplamSorun);
+  const ozetKutu = h('div.genelozet',
+    h('div.ozetkart', h('span.et', durumNokta(toplamAjan ? 'tamam' : 'bosta'), cevir('agents')), ozetAjanEl),
+    h('div.ozetkart', h('span.et', durumNokta('bekliyor'), cevir('alwaysTitle')), ozetBastanEl),
+    h('div.ozetkart', h('span.et', durumNokta('calisiyor'), cevir('totalTokens')), ozetTokenEl),
+    h('div.ozetkart' + (toplamSorun ? '.uyari' : '.saglam'), h('span.et', durumNokta(toplamSorun ? 'hata' : 'tamam'), cevir(kirik.length ? 'brokenTitle' : 'noRulesTitle')), ozetSorunEl));
+  sorunSayaclar.push(['ozet:ajan', ozetAjanEl, toplamAjan], ['ozet:bastan', ozetBastanEl, toplamBastan], ['ozet:token', ozetTokenEl, toplamToken], ['ozet:sorun', ozetSorunEl, toplamSorun]);
   const suz = ajanlar().length > 4 && h('input.ajansuz', { type: 'search', value: genelSuz, placeholder: cevir('filterAgents'), 'aria-label': cevir('filterAgents'), style: 'margin:0 0 0 auto;width:min(260px,100%)', oninput: (e) => { genelSuz = e.target.value; ajanlariCiz(); }, onkeydown: (e) => { if (e.key === 'Escape' && genelSuz) { e.stopPropagation(); genelSuz = ''; e.target.value = ''; ajanlariCiz(); } } });
   const sayfaKutu = h('div.sayfa.genis',
     h('div.genelbas', h('h1.bas', cevir('overviewTitle')), h('div.genelsec', temaSecici(), dilSecici())),
     h('p.alt', cevir('overviewIntroStart'), h('span.bastan-ad', cevir('overviewIntroMark')), cevir('overviewIntroEnd')),
+    ozetKutu,
     h('div.ajan-motorsec', motorSecici(), h('span.kayit', cevir('engineRulesFor', { engine: motorEtiket(seciliMotor) })), suz),
     listeKutu,
     sorun('kuralsiz', cevir('noRulesTitle'), cevir('noRulesText'), kuralsiz.map((a) => h('button.kalem', { type: 'button', onclick: () => git({ sayfa: 'ajan', a: a.id }) }, rozet(a.id), h('div.ic_', h('span', a.ad)), ikon('ok')))),
@@ -514,6 +538,13 @@ function aracCiz(kutu, r, id) {
     sayiSay(el, n, { baslangic: eski, sure: 420, animasyon: true, bicim: (v) => sayi(Math.round(v)) });
   });
 }
+const dosyaKisaAd = (rel) => {
+  const p = rel.split('/');
+  return p.at(-1) === 'SKILL.md' && p.length > 1 ? p.at(-2) : p.at(-1).replace(/\.md$/, '');
+};
+const eklentiSkilliMi = (d) => d.alan === 'genel' && d.rel.startsWith('.gemini/plugins/');
+const standaloneSkillMi = (d) => !eklentiSkilliMi(d) && d.rel.endsWith('/SKILL.md') && (d.rel.startsWith('skills/') || /(?:^|\/)(?:\.claude|\.agents|\.agent|_agents|_agent|\.gemini|\.codex)\/skills\/[^/]+\/SKILL\.md$/.test(d.rel));
+const dosyaSilinebilir = (d) => Boolean(d && !d.hafiza && !eklentiSkilliMi(d));
 function ajanSayfasi(id) {
   const aracKutu = h('div.araclar.sorun'); if (aracBellek.has(id)) aracCiz(aracKutu, aracBellek.get(id), id);
   api('araclar?a=' + encodeURIComponent(id)).then((r) => { aracBellek.set(id, r); aracCiz(aracKutu, r, id); }).catch((e) => doldur(aracKutu, h('p.bos', e.message)));
@@ -536,7 +567,7 @@ function ajanSayfasi(id) {
       else { if (s[p]?.d !== durum) st.classList.add('ustunde'); yeri = { durum }; }
     };
     const oyna = (q) => {
-      son = q; if (!g) { if (Math.hypot(q.clientX - o.clientX, q.clientY - o.clientY) < 6) return; g = h('div.hayalet', dosya(p).rel.split('/').at(-1).replace(/\.md$/, '')); document.body.append(g); document.body.classList.add('suruyor'); kay = setInterval(() => { const r = ana.getBoundingClientRect(), y = son.clientY; const d = y < r.top + 50 ? -14 : y > r.bottom - 50 ? 14 : 0; if (d) { ana.scrollTop += d; bak(); } }, 16); }
+      son = q; if (!g) { if (Math.hypot(q.clientX - o.clientX, q.clientY - o.clientY) < 6) return; g = h('div.hayalet', dosyaKisaAd(dosya(p).rel)); document.body.append(g); document.body.classList.add('suruyor'); kay = setInterval(() => { const r = ana.getBoundingClientRect(), y = son.clientY; const d = y < r.top + 50 ? -14 : y > r.bottom - 50 ? 14 : 0; if (d) { ana.scrollTop += d; bak(); } }, 16); }
       g.style.transform = `translate(${q.clientX + 12}px,${q.clientY + 10}px)`; bak();
     };
     const bitir = dene(async (q) => {
@@ -557,7 +588,7 @@ function ajanSayfasi(id) {
     const b = Number.isInteger(no), suruklenir = claudeMu && (ayarlanir || b);
     const olcu = b && `${cevir('tokenCount', { n: d.token, count: sayi(d.token) })} · ${cevir('lineCount', { n: d.satir })} · ${d.alan === 'genel' ? cevir('inAllAgents') : d.alan !== id ? alan(d.alan).ad : d.hafiza ? cevir('memory') : cevir('thisFolder')}`;
     const k = h('div.kart.rb-spot' + (suruklenir ? '.tutulur' : ''), { onpointerdown: (e) => suruklenir && tut(e, d.yol) }, b && sirali && h('b.no', no + 1), simge(d.yol, 'dosya'),
-      h('button.g', { type: 'button', onclick: () => ac(d.yol), title: d.rel }, h('span', d.rel.split('/').at(-1).replace(/\.md$/, '')), h('small.kisa', b && { title: olcu }, x.d === 'yol' && kim ? cevir('mentionedIn', { file: kim.rel.split('/').at(-1) }) : b ? olcu : d.baslik), motorRozetleri(id, d.yol)),
+      h('button.g', { type: 'button', onclick: () => ac(d.yol), title: d.rel }, h('span', dosyaKisaAd(d.rel)), h('small.kisa', b && { title: olcu }, x.d === 'yol' && kim ? cevir('mentionedIn', { file: kim.rel.split('/').at(-1) }) : b ? olcu : d.baslik), motorRozetleri(id, d.yol)),
       claudeMu && b && (no > 0 || !sirali) && h('button.one', { type: 'button', title: cevir('setFirst'), 'aria-label': cevir('readFirstLabel', { file: d.rel }), onclick: dene(() => oneAl(id, d.yol)) }, ikon('gonder')), ayarlanir && durumSec(id, d));
     k.dataset.p = d.yol;
     return k;
@@ -712,7 +743,9 @@ async function dosyaSayfasi(p, zorla) {
       h('button.dugme', { type: 'button', onclick: () => ara({ yer: cevir('linkWhich'), sec: dene((y) => bagla(p, y.yol)), haric: p }) }, ikon('bag'), cevir('link')),
       h('button.dugme', { type: 'button', onclick: () => gecmis(p) }, ikon('gecmis'), cevir('history')),
       h('button.dugme', { type: 'button', 'aria-pressed': String(bu.ham), onclick: () => { bu.ham = !bu.ham; goster(); bu.ustCiz(); } }, ikon('kod'), cevir('rawText')),
-      !d.hafiza && h('button.dugme', { type: 'button', onclick: () => dosyaIslem(p) }, ikon('tasi'), cevir('moveOrDelete'))].filter(Boolean));
+      dosyaSilinebilir(d) && (standaloneSkillMi(d)
+        ? h('button.dugme', { type: 'button', style: 'color:var(--kirmizi)', onclick: () => sil(p, D.dosyalar.filter((x) => x.yol !== p && x.baglar.some((l) => l.hedef === p)).length) }, ikon('cop'), cevir('delete'))
+        : h('button.dugme', { type: 'button', onclick: () => dosyaIslem(p) }, ikon('tasi'), cevir('moveOrDelete')))].filter(Boolean));
   };
   doldur($('#ana'), govde);
   bu.ustCiz(); goster(); altCiz();
@@ -862,9 +895,12 @@ function dosyaIslem(p) {
     h('h2', cevir('moveOrRename')), h('p', gelen ? cevir('willUpdatePaths', { n: gelen }) : cevir('noIncomingPaths')), h('label', cevir('newPath'), ad),
     h('div.alt_', h('button.dugme', { type: 'button', style: 'margin-right:auto;color:var(--kirmizi)', onclick: () => { w.close(); sil(p, gelen); } }, cevir('delete')), h('button.dugme', { type: 'button', onclick: () => w.close() }, cevir('cancel')), h('button.dugme.ana', { type: 'submit' }, cevir('move')))));
 }
-function sil(p, gelen) {
-  const w = pencere('', h('div.ic', h('h2', cevir('deleteQuestion', { file: dosya(p).rel })), h('p', cevir('deleteText') + (gelen ? ' ' + cevir('deleteBreaks', { n: gelen }) : '')),
-    h('div.alt_', h('button.dugme', { type: 'button', onclick: () => w.close() }, cevir('cancel')), h('button.dugme.ana', { type: 'button', onclick: dene(async () => { await api('cop', { p }); w.close(); git({ sayfa: 'genel' }); await yenile(); tost(cevir('trashed')); }) }, cevir('toTrash')))));
+function sil(p, gelen, secenek = {}) {
+  const d = dosya(p);
+  if (!dosyaSilinebilir(d)) return;
+  const etiket = standaloneSkillMi(d) ? dosyaKisaAd(d.rel) : d.rel;
+  const w = pencere('', h('div.ic', h('h2', cevir('deleteQuestion', { file: etiket })), h('p', cevir('deleteText') + (gelen ? ' ' + cevir('deleteBreaks', { n: gelen }) : '')),
+    h('div.alt_', h('button.dugme', { type: 'button', onclick: () => w.close() }, cevir('cancel')), h('button.dugme.ana', { type: 'button', onclick: dene(async () => { await api('cop', { p }); w.close(); secenek.sonra?.(); if (!secenek.kal) git({ sayfa: 'genel' }); await yenile(); tost(cevir('trashed')); }) }, cevir('toTrash')))));
 }
 const gecmis = dene(async (p) => {
   await acik?.sira;
@@ -901,7 +937,7 @@ const gecmis = dene(async (p) => {
 });
 
 // ---------- Claude sohbeti ----------
-const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, taslak: () => panel?.taslak(), basla: (g) => { sohbetAc(true); panel.devret(g); } }), motorVer, sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
+const ctx = { devret: (alan_, oturum) => devirAc(ctx, { alan: alan_, oturum, taslak: () => panel?.taslak(), basla: (g) => { sohbetAc(true); panel.devret(g); } }), motorVer, sohbetMenu: (...a) => sohbetMenu(ctx, ...a), devamEt: (s) => { sohbetAc(); panel.devam(s); }, D: () => D, rozet, simge, dosya, alan, ajanlar, ac, sil: (p, secenek) => sil(p, D.dosyalar.filter((x) => x.yol !== p && x.baglar.some((l) => l.hedef === p)).length, secenek), suankiAjan: () => suankiAjan(), acikDosya: () => (yer.sayfa === 'dosya' ? dosya(yer.p) : null), kayitBekle: async () => acik?.sira,
   bagla: (a, b) => dene(bagla)(a, b), durumVer: (...a) => durumVer(...a), ara: (...a) => ara(...a), yeniDosya: (...a) => yeniDosya(...a), pencere, yenile: () => yenile(), kurallar: (a) => git({ sayfa: 'kurallar', a }), detay: (a, secenek = {}) => {
     // Detaydan geri dönüş, özellikle Swarm içindeki seçili görevi koruyacak
     // şekilde mevcut bağlamı saklar.

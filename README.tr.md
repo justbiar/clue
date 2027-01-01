@@ -19,11 +19,11 @@ MD dosyalarını tek yerden gösterir, düzenletir, birbirine bağlar ve Claude'
 
 ## Kur
 
-Tek komutla, tarayıcıda (macOS, Linux ve Windows). [Node.js 22+](https://nodejs.org) ve git gerekir:
+Tek komutla, tarayıcıda (macOS, Linux ve Windows). [Node.js 22+](https://nodejs.org) gerekir:
 
 ```bash
-npx github:justbiar/clue           # bulunduğun klasör
-npx github:justbiar/clue ~/code    # bir klasördeki bütün projeler
+npx @justbiar/clue           # bulunduğun klasör
+npx @justbiar/clue ~/code    # bir klasördeki bütün projeler
 ```
 
 Linux ve Windows desteği yeni. Sorun görürsen [issue aç](https://github.com/justbiar/clue/issues).

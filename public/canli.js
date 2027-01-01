@@ -10,7 +10,10 @@ import { ayar } from './ayarlar.js';
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (t, o = {}) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); return e; };
 const GEN = 168, BOY = 36, HUB = 92;
-const taban = (d) => d.rel.split('/').at(-1).replace(/\.md$/, '');
+const taban = (d) => {
+  const p = d.rel.split('/');
+  return p.at(-1) === 'SKILL.md' && p.length > 1 ? p.at(-2) : p.at(-1).replace(/\.md$/, '');
+};
 
 // tuvalin hafızası: sayfalar arasında gezince ve uygulama kapanınca kalır
 const kayit = (() => { try { return JSON.parse(localStorage.getItem('defter.canli')) || {}; } catch { return {}; } })();
@@ -596,9 +599,11 @@ export function canliHarita(tuval, ctx) {
     // Dosyanın hangi motorlarca okunduğunu gösteren rozetler (D.motorAjanlar mevcutsa)
     const okuyanRozetler = (() => {
       if (!D().motorAjanlar) return null;
+      const kaynak = D().motorAjanlar[n.d.alan] || Object.values(D().motorAjanlar)[0];
+      if (!kaynak) return null;
       const rozetler = [];
       for (const m of ['claude', 'gemini', 'codex']) {
-        const durum = D().motorAjanlar[n.d.alan]?.[m]?.[p]?.d;
+        const durum = kaynak[m]?.[p]?.d;
         if (durum !== 'bastan' && durum !== 'yol' && durum !== 'klasor') continue;
         const ad = motorEtiket(m);
         const acikla = durum === 'bastan' ? cevir('readsFile', { engine: ad }) : `${ad} · ${cevir('onDemandTitle')}`;
@@ -608,13 +613,19 @@ export function canliHarita(tuval, ctx) {
       }
       return rozetler.length ? h('div.motorrozetler', rozetler) : null;
     })();
-    const kart = seciliKart = h('div.dkart', { role: 'dialog', 'aria-label': n.d.baslik }, h('b', n.d.baslik), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`), okuyanRozetler, onizle,
-      n.d.hafiza ? h('p.bos', cevir('memoryManaged')) : K.ajan.filter((a) => D().ajanlar[a][p] || n.d.alan !== a).map((a) => {
+    const baslikAd = n.d.baslik === 'SKILL' ? taban(n.d) : n.d.baslik;
+    const yabanciGenel = n.d.alan === 'genel' && /^(?:\.gemini|\.codex|\.agents)\//.test(n.d.rel);
+    const silinebilir = !n.d.hafiza && !(n.d.alan === 'genel' && n.d.rel.startsWith('.gemini/plugins/'));
+    const kart = seciliKart = h('div.dkart', { role: 'dialog', 'aria-label': baslikAd }, h('b', baslikAd), h('small.kisa', `${ctx.alan(n.d.alan).ad} / ${n.d.rel}`), okuyanRozetler, onizle,
+      n.d.hafiza ? h('p.bos', cevir('memoryManaged')) : yabanciGenel ? null : K.ajan.filter((a) => D().ajanlar[a][p] || n.d.alan !== a).map((a) => {
         const s = D().ajanlar[a][p]?.d, su = s === 'bastan' ? 'bastan' : !s || s === 'gizli' ? 'gizli' : 'gerekince', dis = n.d.alan !== a && n.d.alan !== 'genel';
         return h('label', h('span', ctx.alan(a).ad), h('select', { 'aria-label': ctx.alan(a).ad + ' – ' + cevir('visibilityOf', { file: n.d.rel }), onchange: (o) => (o.target.value === 'bastan' ? bagla(a, p) : ctx.durumVer(a, p, o.target.value).catch((x) => { tost(x.message); guncelle(); })) },
           [['bastan', cevir('alwaysReads')], (!dis || su === 'gerekince') && ['gerekince', cevir('onDemandTitle')], ['gizli', cevir('doesNotRead')]].filter(Boolean).map(([v, t]) => h('option', { value: v, selected: v === su }, t))));
       }),
-      h('div.alt_', h('button.dugme', { type: 'button', onclick: () => ctx.ac(p) }, cevir('openAndEdit')), K.serbest.includes(p) && h('button.dugme', { type: 'button', onclick: () => { K.serbest = K.serbest.filter((x) => x !== p); sakla(); guncelle(); } }, cevir('removeFromMap'))));
+      h('div.alt_',
+        h('button.dugme', { type: 'button', onclick: () => ctx.ac(p) }, cevir('openAndEdit')),
+        silinebilir && ctx.sil && h('button.dugme', { type: 'button', style: 'color:var(--kirmizi)', onclick: () => ctx.sil(p, { kal: true, sonra: () => kartKapat() }) }, ikon('cop'), cevir('delete')),
+        K.serbest.includes(p) && h('button.dugme', { type: 'button', onclick: () => { K.serbest = K.serbest.filter((x) => x !== p); sakla(); guncelle(); } }, cevir('removeFromMap'))));
     kart.dataset.dugum = n.k;
     kart.addEventListener('keydown', (o) => {
       if (o.key !== 'Escape') return;

@@ -10,6 +10,19 @@ function skiller(dir, yer) {
   let l; try { l = fs.readdirSync(dir); } catch { return []; }
   return l.filter((x) => !x.startsWith('.') && fs.existsSync(path.join(dir, x, 'SKILL.md'))).sort().map((ad) => ({ ad, yer }));
 }
+function pluginSkilleri(pluginsDir, yer) {
+  let l; try { l = fs.readdirSync(pluginsDir, { withFileTypes: true }); } catch { return []; }
+  return l.filter((g) => !g.name.startsWith('.') && g.isDirectory()).flatMap((g) => skiller(path.join(pluginsDir, g.name, 'skills'), yer));
+}
+function tomlSunucular(p, yer) {
+  let m; try { m = fs.readFileSync(p, 'utf8'); } catch { return []; }
+  const out = [];
+  for (const satir of m.split(/\r?\n/)) {
+    const x = /^\s*\[mcp_servers\.([^\].\s]+)\]\s*(?:#.*)?$/.exec(satir);
+    if (x) out.push({ ad: x[1].replace(/^["']|["']$/g, ''), ek: 'stdio', yer });
+  }
+  return out;
+}
 function hooklar(ayar, yer) {
   const say = new Map();
   for (const [olay, l] of Object.entries(nesne(nesne(ayar).hooks))) for (const g of Array.isArray(l) ? l : []) {
@@ -20,17 +33,50 @@ function hooklar(ayar, yer) {
 }
 const TURLER = ['stdio', 'http', 'sse', 'ws'];
 const sunucular = (l, yer) => Object.entries(nesne(l)).map(([ad, s]) => {
-  const tur = s?.type === 'streamable-http' ? 'http' : s?.type || (s?.url ? 'http' : 'stdio');
+  const tur = s?.type === 'streamable-http' ? 'http' : s?.type || (s?.url || s?.serverUrl ? 'http' : 'stdio');
   return { ad, ek: TURLER.includes(tur) ? tur : '', yer };
 });
+const tekil = (liste, anahtar) => {
+  const m = new Map();
+  for (const x of liste) { const k = anahtar(x); if (!m.has(k)) m.set(k, x); }
+  return [...m.values()];
+};
 
-// yer: 'proje' (klasörde, paylaşılır), 'yerel' (bu klasör, yalnız sen), 'genel' (her klasörde)
-export function araclar({ kok, claude, claudeJson }) {
+function claudeAraclari({ kok, claude, claudeJson }) {
   const kayit = json(claudeJson);
   return {
     skill: [...skiller(path.join(kok, '.claude/skills'), 'proje'), ...skiller(path.join(claude, 'skills'), 'genel')],
     hook: [...hooklar(json(path.join(kok, '.claude/settings.json')), 'proje'), ...hooklar(json(path.join(kok, '.claude/settings.local.json')), 'yerel'), ...hooklar(json(path.join(claude, 'settings.json')), 'genel')],
     mcp: [...sunucular(json(path.join(kok, '.mcp.json')).mcpServers, 'proje'), ...sunucular(nesne(nesne(kayit.projects)[kok] || nesne(kayit.projects)[kok.replace(/\//g, '\\')]).mcpServers, 'yerel'), ...sunucular(kayit.mcpServers, 'genel')],
+  };
+}
+
+// yer: 'proje' (klasörde, paylaşılır), 'yerel' (bu klasör, yalnız sen), 'genel' (her klasörde)
+export function araclar({ kok, claude, claudeJson, gemini, codex, agents } = {}) {
+  const temel = claudeAraclari({ kok, claude, claudeJson });
+  const ekProjeSkill = ['.agents/skills', '.agent/skills', '_agents/skills', '_agent/skills', '.gemini/skills', '.codex/skills']
+    .flatMap((rel) => skiller(path.join(kok, rel), 'proje'));
+  const ekGenelSkill = [
+    agents && path.join(agents, 'skills'),
+    gemini && path.join(gemini, 'config/skills'),
+    gemini && path.join(gemini, 'skills'),
+    codex && path.join(codex, 'skills'),
+  ].filter(Boolean).flatMap((dir) => skiller(dir, 'genel'))
+    .concat(gemini ? pluginSkilleri(path.join(gemini, 'config/plugins'), 'genel') : []);
+  const ekGenelHook = codex ? hooklar(json(path.join(codex, 'hooks.json')), 'genel') : [];
+  const ekProjeMcp = ['.agents/mcp_config.json', '.gemini/mcp_config.json', '.gemini/settings.json']
+    .flatMap((rel) => sunucular(json(path.join(kok, rel)).mcpServers, 'proje'));
+  const ekGenelMcp = [
+    gemini && path.join(gemini, 'config/mcp_config.json'),
+    gemini && path.join(gemini, 'antigravity/mcp_config.json'),
+    gemini && path.join(gemini, 'settings.json'),
+    agents && path.join(agents, 'mcp_config.json'),
+  ].filter(Boolean).flatMap((p) => sunucular(json(p).mcpServers, 'genel'))
+    .concat(codex ? tomlSunucular(path.join(codex, 'config.toml'), 'genel') : []);
+  return {
+    skill: tekil([...temel.skill, ...ekProjeSkill, ...ekGenelSkill], (x) => x.ad + '\0' + x.yer),
+    hook: tekil([...temel.hook, ...ekGenelHook], (x) => x.ad + '\0' + x.ek + '\0' + x.yer),
+    mcp: tekil([...temel.mcp, ...ekProjeMcp, ...ekGenelMcp], (x) => x.ad + '\0' + x.yer),
   };
 }
 
@@ -40,7 +86,7 @@ export function kuruluYerler({ koklar, claude, claudeJson, tur, ad }) {
     .flatMap(([id, l]) => (Array.isArray(l) ? l : []).map((x) => ({ yer: { user: 'genel', project: 'proje', local: 'yerel' }[x?.scope], id, kok: typeof x?.projectPath === 'string' ? x.projectPath : null }))).filter((x) => x.yer && (x.yer === 'genel' || x.kok));
   if (tur !== 'skill' && tur !== 'mcp') return [];
   const out = new Map();
-  for (const kok of koklar) for (const x of araclar({ kok, claude, claudeJson })[tur]) if (x.ad === ad) {
+  for (const kok of koklar) for (const x of claudeAraclari({ kok, claude, claudeJson })[tur]) if (x.ad === ad) {
     const genel = x.yer === 'genel', k = { yer: x.yer, id: ad, kok: genel ? null : kok };
     if (tur === 'skill') k.yol = path.join(genel ? claude : path.join(kok, '.claude'), 'skills', ad);
     out.set(k.yer + '\0' + (k.kok || ''), k);
@@ -70,7 +116,7 @@ export function calisanlar({ koklar, claude, claudeJson, sayim, hookAdi }) {
     for (const a of [...kalan.keys()]) if (a.startsWith(`s:${e.ad}:`) || a.startsWith(`k:${e.ad}:`) || (a.startsWith('k:') && e.skill.includes(a.slice(2)))) say(s, 'skill', a); else if (a.startsWith(`m:plugin_${e.ad}_`)) say(s, 'arac', a);
     for (const a of new Set([e.ad, ...e.hook.map(hookAdi)])) if (a && !ORTAK.has(a)) say(s, 'hook', 'h:' + a);
   }
-  const l = koklar.map((kok) => araclar({ kok, claude, claudeJson }));
+  const l = koklar.map((kok) => claudeAraclari({ kok, claude, claudeJson }));
   for (const ad of new Set(l.flatMap((x) => x.skill.map((y) => y.ad)))) { const s = satir('skill', ad); say(s, 'skill', 's:' + ad); say(s, 'skill', 'k:' + ad); out.push(s); }
   for (const ad of new Set(l.flatMap((x) => x.mcp.map((y) => y.ad)))) { const s = satir('mcp', ad); say(s, 'arac', 'm:' + ad.replace(/[^\w-]/g, '_')); out.push(s); }
   // Kurulu listesinde olmayanlar: Claude uygulamasının kendi verdikleri veya sonradan kaldırılanlar

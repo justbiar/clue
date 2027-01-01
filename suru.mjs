@@ -125,8 +125,10 @@ export function hedefUrlBul(metin, maks = 8) {
 
 export function htmlOzetCikar(html, url) {
   const temizHtml = String(html || '')
-    .replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
-  const baslik = gizle(kisalt(htmlCoz(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(temizHtml)?.[1] || ''), 120));
+    .replace(/<(script|style|noscript|svg|link)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<link\b[^>]*>/gi, ' ');
+  const hamBaslik = htmlCoz(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(temizHtml)?.[1] || '');
+  const baslik = /^(?:@font-face|\/\*!|:root\{)/i.test(hamBaslik) ? '' : gizle(kisalt(hamBaslik, 120));
   const metaAciklama = /<meta\b[^>]*\b(?:name=["']description["']|property=["']og:description["'])[^>]*\bcontent=["']([^"']*)["']/i.exec(temizHtml)?.[1]
     || /<meta\b[^>]*\bcontent=["']([^"']*)["'][^>]*\b(?:name=["']description["']|property=["']og:description["'])/i.exec(temizHtml)?.[1]
     || '';
@@ -143,7 +145,8 @@ export function htmlOzetCikar(html, url) {
   const govde = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(temizHtml)?.[1]
     || /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(temizHtml)?.[1]
     || temizHtml;
-  const ozet = gizle(kisalt(htmlCoz(govde), 260));
+  const hamOzet = htmlCoz(govde);
+  const ozet = /^(?:@font-face|\/\*!|:root\{)/i.test(hamOzet) ? '' : gizle(kisalt(hamOzet, 260));
   return { url, baslik, aciklama, basliklar, ozet };
 }
 

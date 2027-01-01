@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Tek komutla açılış: npx github:justbiar/clue [klasör]
+// Tek komutla açılış: npx @justbiar/clue [klasör]
 import fs from 'node:fs';
 import net from 'node:net';
 import { parseArgs } from 'node:util';

@@ -11,6 +11,10 @@
     "type": "git",
     "url": "git+https://github.com/justbiar/clue.git"
   },
+  "funding": "https://github.com/sponsors/justbiar",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test.mjs"

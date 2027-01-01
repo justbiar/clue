@@ -18,7 +18,7 @@ import { arkaplanDefteri } from './arkaplan.mjs';
 import { kutular, dosyaGrubu, aciklama } from './detay.mjs';
 import { kurallaraBol, kuralListesi, tekrarlar, altKapsam, cevapCoz, soru } from './kurallar.mjs';
 import { kullanimDefteri, ozetle, maliyet, aile, hookAdi, etki } from './kullanim.mjs';
-import { calisanlar } from './araclar.mjs';
+import { calisanlar, kuruluYerler } from './araclar.mjs';
 import { ARACLAR, gizle, kullanim, pencere, sinirOku, sinirDolu } from './devir.mjs';
 import { geminiModelleriCoz, geminiModelSec, codexModelleriCoz } from './modeller.mjs';
 import { dagit, islemCoz, kimCalisiyor, yazilanDosyalar, baslatan, claudeMu, claudeMuWin, antigravityAcikMi, antigravityDurumu } from './calisan.mjs';
@@ -1884,5 +1884,188 @@ test('dosyaDogrula geçerli JS/JSON/CSS dosyalarını geçirir, bozuk sözdizimi
     assert.deepEqual(hatali.hatalar.map((x) => x.dosya).sort(), ['bad.css', 'bad.js', 'bad.json']);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('çok motorlu kural keşfi: gizli/global klasörler ve trigger alanları doğru sınıflanır', async () => {
+  const ad = 'CokMotorKural';
+  const projeKok = path.join(T, 'kok', ad);
+  const olusturulan = [
+    y(`kok/${ad}/.agents/rules/always.md`, '---\ntrigger: always_on\n---\n# Always\n'),
+    y(`kok/${ad}/.agents/rules/ondemand.md`, '---\ntrigger: model_decision\ndescription: On demand\n---\n# OnDemand\n'),
+    y(`kok/${ad}/.agent/rules/legacy.md`, '# Legacy\n'),
+    y(`kok/${ad}/_agents/rules/alt.md`, '# Alt\n'),
+    y(`kok/${ad}/.gemini/rules/gem.md`, '# Gem\n'),
+    y(`kok/${ad}/.codex/rules/cdx.md`, '# Cdx\n'),
+    y(`kok/${ad}/.codex/AGENTS.md`, '# Codex Agents\n'),
+    y('gemini/config/rules/g-always.md', '---\ntrigger: always_on\n---\n# G Always\n'),
+    y('gemini/config/rules/g-glob.md', '---\ntrigger: glob\nglobs: "*.js"\n---\n# G Glob\n'),
+    y('agents/AGENTS.md', '# Global Agents\n'),
+    y('agents/rules/a-rule.md', '# Global A Rule\n'),
+    y('codex/AGENTS.override.md', '# Codex Override\n'),
+    y('codex/rules/c-rule.md', '# Codex Rule\n'),
+    y('agents/skills/g-ag/SKILL.md', '# Global AG Skill\n'),
+    y('gemini/config/plugins/notion/skills/n-skill/SKILL.md', '# Notion Plugin Skill\n'),
+    y('codex/skills/g-cdx/SKILL.md', '# Global Codex Skill\n'),
+  ];
+  const [pAlways, pOnDemand, pLegacy, pAlt, pGem, pCdx, pCdxAgents, gAlways, gGlob, gAgents, gARule, gOverride, gCRule, gAgSkill, gPluginSkill, gCdxSkill] = olusturulan;
+  try {
+    const bekle = async () => {
+      for (let i = 0; i < 60; i++) {
+        const d = (await api('durum')).j;
+        const yollar = new Set(d.dosyalar.map((x) => x.yol));
+        if (olusturulan.every((p) => yollar.has(p)) && d.motorAjanlar?.[ad]) return d;
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+      assert.fail('yeni kural dosyaları taranmadı');
+    };
+    const d = await bekle();
+    const yollar = new Set(d.dosyalar.map((x) => x.yol));
+    for (const p of olusturulan) assert.ok(yollar.has(p), `eksik dosya: ${p}`);
+
+    const gm = d.motorAjanlar[ad].gemini;
+    for (const p of [pAlways, pLegacy, pAlt, pGem, gAlways, gAgents, gARule]) {
+      assert.equal(gm[p]?.d, 'bastan', `gemini bastan olmalı: ${p}`);
+    }
+    for (const p of [pOnDemand, gGlob, gAgSkill, gPluginSkill]) {
+      assert.equal(gm[p]?.d, 'klasor', `gemini koşullu/klasor olmalı: ${p}`);
+    }
+    assert.equal(gm[gCdxSkill], undefined, 'gemini codex skillini görmemeli');
+
+    const cm = d.motorAjanlar[ad].codex;
+    for (const p of [pCdxAgents, pCdx, pAlways, pLegacy, gOverride, gCRule, gAgents, gARule]) {
+      assert.equal(cm[p]?.d, 'bastan', `codex bastan olmalı: ${p}`);
+    }
+    for (const p of [pOnDemand, gAgSkill, gCdxSkill]) {
+      assert.equal(cm[p]?.d, 'klasor', `codex koşullu/klasor olmalı: ${p}`);
+    }
+    assert.equal(cm[gPluginSkill], undefined, 'codex gemini plugin skillini görmemeli');
+
+    const cl = d.motorAjanlar[ad].claude;
+    assert.notEqual(cl[pAlways]?.d, 'bastan', 'claude .agents/rules/always.md dosyasını bastan okumamalı');
+    assert.notEqual(cl[pCdxAgents]?.d, 'bastan', 'claude .codex/AGENTS.md dosyasını bastan okumamalı');
+    for (const p of [gAlways, gGlob, gAgents, gARule, gOverride, gCRule, gAgSkill, gPluginSkill, gCdxSkill]) {
+      assert.equal(cl[p], undefined, `claude başka motorun global dosyasını görmemeli: ${p}`);
+    }
+  } finally {
+    fs.rmSync(projeKok, { recursive: true, force: true });
+    for (const dir of ['gemini', 'agents', 'codex']) fs.rmSync(path.join(T, dir), { recursive: true, force: true });
+    await new Promise((ok) => setTimeout(ok, 350));
+  }
+});
+
+test('çok motorlu skill ve MCP keşfi: tekrarlar birleşir, gizli değer sızmaz ve kuruluYerler Claude ile sınırlı kalır', async () => {
+  const ad = 'CokMotorArac';
+  const projeKok = path.join(T, 'kok', ad);
+  const SECRET = 'GIZLI-MCP-TOKEN';
+  try {
+    y(`kok/${ad}/AGENTS.md`, '# Araçlar\n');
+    y(`kok/${ad}/.agents/skills/ag-skill/SKILL.md`, '# AG Skill\n');
+    y(`kok/${ad}/.agent/skills/ag-skill/SKILL.md`, '# Dup AG Skill\n');
+    y(`kok/${ad}/.gemini/skills/gem-skill/SKILL.md`, '# Gem Skill\n');
+    y(`kok/${ad}/.codex/skills/cdx-skill/SKILL.md`, '# Cdx Skill\n');
+    y('agents/skills/global-ag/SKILL.md', '# Global AG\n');
+    y('codex/skills/global-cdx/SKILL.md', '# Global Cdx\n');
+    y('gemini/config/skills/global-gem/SKILL.md', '# Global Gem\n');
+    y('gemini/config/skills/global-ag/SKILL.md', '# Dup Global AG\n');
+    y('gemini/config/plugins/notion/skills/notion-demo/SKILL.md', '# Notion Demo\n');
+    y('codex/hooks.json', JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: SECRET }] }] } }));
+    y('codex/config.toml', `[mcp_servers.pixellab]\ncommand = "node"\n[mcp_servers.pixellab.env]\nAPI_KEY = "${SECRET}"\n`);
+    y('gemini/config/mcp_config.json', JSON.stringify({
+      mcpServers: {
+        bulut: { serverUrl: `https://example.test/mcp?token=${SECRET}`, headers: { Authorization: SECRET } },
+        yerelStd: { command: 'node', args: [SECRET], env: { KEY: SECRET } },
+      },
+    }));
+    y(`kok/${ad}/.agents/mcp_config.json`, JSON.stringify({
+      mcpServers: {
+        projeMcp: { serverUrl: `https://proje.test/mcp?k=${SECRET}` },
+      },
+    }));
+    y(`kok/${ad}/.gemini/mcp_config.json`, JSON.stringify({
+      mcpServers: {
+        projeMcp: { serverUrl: `https://dup.test/mcp?k=${SECRET}` },
+      },
+    }));
+
+    let r;
+    for (let i = 0; i < 60; i++) {
+      r = await api('araclar?a=' + encodeURIComponent(ad));
+      if (r.kod === 200) break;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    assert.equal(r.kod, 200, JSON.stringify(r.j));
+    assert.ok(!JSON.stringify(r.j).includes(SECRET), 'gizli token yanıta sızmamalı');
+
+    const skillKey = (s) => `${s.ad}:${s.yer}`;
+    const sk = r.j.skill.map(skillKey);
+    assert.equal(new Set(sk).size, sk.length, 'skill listesinde tekrar olmamalı');
+    for (const beklenen of ['ag-skill:proje', 'gem-skill:proje', 'cdx-skill:proje', 'global-ag:genel', 'global-cdx:genel', 'global-gem:genel', 'notion-demo:genel']) {
+      assert.ok(sk.includes(beklenen), `eksik skill: ${beklenen}`);
+    }
+
+    const hk = r.j.hook.map((h) => `${h.ad}:${h.yer}`);
+    assert.ok(hk.includes('SessionStart:genel'), 'codex SessionStart hook listelenmeli');
+
+    const mcpKey = (m) => `${m.ad}:${m.ek}:${m.yer}`;
+    const mk = r.j.mcp.map(mcpKey);
+    assert.equal(new Set(r.j.mcp.map((m) => `${m.ad}:${m.yer}`)).size, mk.length, 'mcp listesinde tekrar olmamalı');
+    for (const beklenen of ['bulut:http:genel', 'yerelStd:stdio:genel', 'projeMcp:http:proje', 'pixellab:stdio:genel']) {
+      assert.ok(mk.includes(beklenen), `eksik mcp: ${beklenen}`);
+    }
+
+    const yerler = kuruluYerler({ koklar: [projeKok], claude: path.join(T, 'claude'), claudeJson: path.join(T, 'claude/.claude.json'), tur: 'skill', ad: 'ag-skill' });
+    assert.deepEqual(yerler, [], 'kuruluYerler Claude dışındaki skillleri hedeflememeli');
+  } finally {
+    fs.rmSync(projeKok, { recursive: true, force: true });
+    for (const dir of ['gemini', 'agents', 'codex']) fs.rmSync(path.join(T, dir), { recursive: true, force: true });
+    await new Promise((ok) => setTimeout(ok, 350));
+  }
+});
+
+test('skill silme: eklenti skilli korunur, bağımsız skill klasörü bütünüyle çöpe taşınır ve arayüz bağlıdır', async () => {
+  const canli = fs.readFileSync(path.join(import.meta.dirname, 'public/canli.js'), 'utf8');
+  const app = fs.readFileSync(path.join(import.meta.dirname, 'public/app.js'), 'utf8');
+  assert.ok(canli.includes("ctx.sil(p, { kal: true, sonra: () => kartKapat() })") && canli.includes("ikon('cop')"), 'canli.js silme düğmesini içermeli');
+  assert.ok(app.includes('sil: (p, secenek) => sil(p,'), 'app.js ctx.sil sağlamalı');
+
+  const pluginSkill = y('gemini/config/plugins/notion/skills/n-skill/SKILL.md', '# Protected\n');
+  const skillAd = `clue-skill-cop-${process.pid}`;
+  const standaloneSkill = y(`agents/skills/${skillAd}/SKILL.md`, '# Disposable\n');
+  const siblingFile = y(`agents/skills/${skillAd}/extra.txt`, 'extra');
+  const skillDir = path.dirname(standaloneSkill);
+  const tetik = y(`kok/SkillSilTetik/AGENTS.md`, '# Tetik\n');
+  const copYolu = path.join(os.homedir(), '.Trash', skillAd);
+
+  try {
+    const bekle = async () => {
+      for (let i = 0; i < 60; i++) {
+        const d = (await api('durum')).j;
+        const yollar = new Set(d.dosyalar.map((x) => x.yol));
+        if (yollar.has(pluginSkill) && yollar.has(standaloneSkill)) return;
+        await new Promise((ok) => setTimeout(ok, 100));
+      }
+      assert.fail('skill dosyaları taranmadı');
+    };
+    await bekle();
+
+    const engelli = await api('cop', { p: pluginSkill });
+    assert.equal(engelli.kod, 400, JSON.stringify(engelli.j));
+    assert.ok(fs.existsSync(pluginSkill), 'eklenti skilli diskte kalmalı');
+
+    if (MAC) {
+      const silSonuc = await api('cop', { p: standaloneSkill });
+      assert.equal(silSonuc.kod, 200, JSON.stringify(silSonuc.j));
+      assert.ok(!fs.existsSync(skillDir) && !fs.existsSync(siblingFile), 'tüm skill klasörü taşınmalı');
+      const durumSonra = (await api('durum')).j;
+      assert.ok(!durumSonra.dosyalar.some((x) => x.yol === standaloneSkill), 'silinen skill durumdan kalkmalı');
+    }
+  } finally {
+    if (MAC && fs.existsSync(copYolu)) {
+      spawnSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', 'ObjC.import("Foundation"); $.NSFileManager.defaultManager.removeItemAtPathError($.NSProcessInfo.processInfo.environment.objectForKey("CLUE_COP").js, null)'], { env: { ...process.env, CLUE_COP: copYolu } });
+    }
+    fs.rmSync(path.dirname(tetik), { recursive: true, force: true });
+    for (const dir of ['gemini', 'agents']) fs.rmSync(path.join(T, dir), { recursive: true, force: true });
+    await new Promise((ok) => setTimeout(ok, 350));
   }
 });

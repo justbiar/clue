@@ -961,6 +961,7 @@ export function suruHaritasi(tuval, ctx) {
       }
       const kart = h('div.suruajan.hub' + (u.durum === 'calisiyor' ? '.calisiyor' : u.durum === 'tamam' ? '.tamam' : u.durum === 'hata' ? '.hata' : '') + (sec ? '.secili' : '') + (bagHedef ? '.hedef' : ''),
         {
+          'data-motor': u.motor,
           onpointerenter: () => g && uyeVurgula(u.id),
           onpointerleave: vurguTemizle,
           onfocusin: () => g && uyeVurgula(u.id),

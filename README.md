@@ -9,10 +9,11 @@
 One live map of every Markdown file your agents read. On macOS, Linux and Windows.
 
 ```bash
-npx github:justbiar/clue
+npx @justbiar/clue
 ```
-<sub>Requires Node.js 22+ and git.</sub>
+<sub>Requires Node.js 22+.</sub>
 
+[![npm](https://img.shields.io/npm/v/@justbiar/clue.svg)](https://www.npmjs.com/package/@justbiar/clue)
 [![Tests](https://github.com/justbiar/clue/actions/workflows/test.yml/badge.svg)](https://github.com/justbiar/clue/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f0a030.svg)](LICENSE)
 ![macOS, Linux, Windows](https://img.shields.io/badge/macOS%20%7C%20Linux%20%7C%20Windows-23273a.svg)
@@ -145,11 +146,11 @@ Everything is counted on your computer from the records Claude Code and Codex ke
 
 ### Try it in the browser
 
-Works on macOS, Linux and Windows. You need [Node.js 22+](https://nodejs.org) and git.
+Works on macOS, Linux and Windows. You need [Node.js 22+](https://nodejs.org).
 
 ```bash
-npx github:justbiar/clue           # the folder you are in
-npx github:justbiar/clue ~/code    # every project in a folder
+npx @justbiar/clue           # the folder you are in
+npx @justbiar/clue ~/code    # every project in a folder
 ```
 
 Your browser opens with the map. Stop it with <kbd>Ctrl</kbd> <kbd>C</kbd>. Add `--help` to see the options. Chatting with Claude inside Clue also needs [Claude Code](https://code.claude.com/docs).

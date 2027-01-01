@@ -36,6 +36,60 @@ const TEK = !!process.env.DEFTER_TEK;   // taranan klasörün kendisi bir projed
 const CLAUDE = duz(process.env.DEFTER_CLAUDE_DIR) || path.join(EV, '.claude');
 const GEMINI_DIR = duz(process.env.DEFTER_GEMINI_DIR) || (process.env.DEFTER_CLAUDE_DIR ? path.join(path.dirname(CLAUDE), 'gemini') : path.join(EV, '.gemini'));
 const CODEX_DIR = duz(process.env.DEFTER_CODEX_DIR) || (process.env.DEFTER_CLAUDE_DIR ? path.join(path.dirname(CLAUDE), 'codex') : path.join(EV, '.codex'));
+const AGENTS_DIR = duz(process.env.DEFTER_AGENTS_DIR) || (process.env.DEFTER_CLAUDE_DIR ? path.join(path.dirname(CLAUDE), 'agents') : path.join(EV, '.agents'));
+const GORUNUR_NOKTA = new Set(['.claude', '.gemini', '.agents', '.agent', '.codex']);
+const GENEL_DOSYALAR = [
+  [path.join(GEMINI_DIR, 'GEMINI.md'), '.gemini/GEMINI.md'],
+  [path.join(AGENTS_DIR, 'AGENTS.md'), '.agents/AGENTS.md'],
+  [path.join(CODEX_DIR, 'AGENTS.md'), '.codex/AGENTS.md'],
+  [path.join(CODEX_DIR, 'AGENTS.override.md'), '.codex/AGENTS.override.md'],
+];
+const GENEL_KLASORLER = [
+  [path.join(GEMINI_DIR, 'config', 'rules'), '.gemini/config/rules'],
+  [path.join(GEMINI_DIR, 'rules'), '.gemini/rules'],
+  [path.join(AGENTS_DIR, 'rules'), '.agents/rules'],
+  [path.join(CODEX_DIR, 'rules'), '.codex/rules'],
+];
+const GEMINI_PLUGINS_DIR = path.join(GEMINI_DIR, 'config', 'plugins');
+const GENEL_SKILL_KLASORLER = [
+  [path.join(CLAUDE, 'skills'), 'skills'],
+  [path.join(AGENTS_DIR, 'skills'), '.agents/skills'],
+  [path.join(GEMINI_DIR, 'config', 'skills'), '.gemini/config/skills'],
+  [path.join(GEMINI_DIR, 'skills'), '.gemini/skills'],
+  [path.join(CODEX_DIR, 'skills'), '.codex/skills'],
+];
+function skillDosyalari(dir, on, fn) {
+  let l; try { l = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const g of l) {
+    if (g.name.startsWith('.') || g.isSymbolicLink() || !g.isDirectory()) continue;
+    const p = path.join(dir, g.name, 'SKILL.md');
+    if (normalDosya(p)) fn(p, `${on}/${g.name}/SKILL.md`);
+  }
+}
+function pluginSkillDosyalari(dir, on, fn) {
+  let l; try { l = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const g of l) {
+    if (g.name.startsWith('.') || g.isSymbolicLink() || !g.isDirectory()) continue;
+    skillDosyalari(path.join(dir, g.name, 'skills'), `${on}/${g.name}/skills`, fn);
+  }
+}
+function genelRel(p) {
+  for (const [yol, rel] of GENEL_DOSYALAR) if (p === yol) return rel;
+  for (const [dir, on] of GENEL_KLASORLER) if (yolIci(p, dir) && p !== dir) return on + '/' + path.relative(dir, p);
+  for (const [dir, on] of GENEL_SKILL_KLASORLER) {
+    if (yolIci(p, dir) && p !== dir) {
+      const parca = path.relative(dir, p).split('/');
+      if (parca.length === 2 && !parca[0].startsWith('.') && parca[1] === 'SKILL.md') return `${on}/${parca[0]}/SKILL.md`;
+    }
+  }
+  if (yolIci(p, GEMINI_PLUGINS_DIR) && p !== GEMINI_PLUGINS_DIR) {
+    const parca = path.relative(GEMINI_PLUGINS_DIR, p).split('/');
+    if (parca.length === 4 && !parca[0].startsWith('.') && parca[1] === 'skills' && !parca[2].startsWith('.') && parca[3] === 'SKILL.md') {
+      return `.gemini/plugins/${parca[0]}/skills/${parca[2]}/SKILL.md`;
+    }
+  }
+  return null;
+}
 const CLAUDE_JSON = process.env.DEFTER_CLAUDE_DIR ? path.join(CLAUDE, '.claude.json') : path.join(EV, '.claude.json');
 const PROJELER = process.env.DEFTER_PROJELER || path.join(CLAUDE, 'projects');
 const MASAUSTU = process.env.DEFTER_MASAUSTU || path.join(CLAUDE_UYGULAMASI, 'claude-code-sessions');
@@ -94,7 +148,7 @@ function gez(kok, fn, derinlik = 0) {
     if (g.isSymbolicLink()) continue;
     const p = path.join(kok, g.name);
     if (g.isDirectory()) {
-      if (ATLA.has(g.name) || (g.name === 'worktrees' && kok.endsWith('/.claude')) || g.name.endsWith('.app') || (g.name.startsWith('.') && g.name !== '.claude' && g.name !== '.gemini') || derinlik > 9) continue;
+      if (ATLA.has(g.name) || (g.name === 'worktrees' && kok.endsWith('/.claude')) || g.name.endsWith('.app') || (g.name.startsWith('.') && !GORUNUR_NOKTA.has(g.name)) || derinlik > 9) continue;
       gez(p, fn, derinlik + 1);
     } else if (g.name.endsWith('.md')) fn(p);
   }
@@ -129,10 +183,10 @@ function tara() {
     if (a.id === GENEL) {
       for (const ad of fs.existsSync(a.kok) ? fs.readdirSync(a.kok) : []) if (ad.endsWith('.md')) ekle(path.join(a.kok, ad), ad);
       for (const alt of ['rules', 'agents', 'commands']) gez(path.join(a.kok, alt), (p) => ekle(p, path.relative(a.kok, p)));
-      const geminiGenel = path.join(GEMINI_DIR, 'GEMINI.md');
-      if (normalDosya(geminiGenel)) ekle(geminiGenel, '.gemini/GEMINI.md');
-      const codexGenel = path.join(CODEX_DIR, 'AGENTS.md');
-      if (normalDosya(codexGenel)) ekle(codexGenel, '.codex/AGENTS.md');
+      for (const [p, rel] of GENEL_DOSYALAR) if (normalDosya(p)) ekle(p, rel);
+      for (const [dir, on] of GENEL_KLASORLER) gez(dir, (p) => ekle(p, on + '/' + path.relative(dir, p)));
+      for (const [dir, on] of GENEL_SKILL_KLASORLER) skillDosyalari(dir, on, (p, rel) => ekle(p, rel));
+      pluginSkillDosyalari(GEMINI_PLUGINS_DIR, '.gemini/plugins', (p, rel) => ekle(p, rel));
     } else {
       gez(a.kok, (p) => { const rel = path.relative(a.kok, p); if (rel !== UYGULAMA_DOSYASI && !rel.startsWith(ORTAK_KLASOR + '/')) ekle(p, rel); });
       if (dosyalar.size === once) return false;
@@ -187,12 +241,12 @@ function yaz(p, metin, kim = 'sen') {
 function dosyaTazele(p) {
   const e = dosyalar.get(p);
   if (!fs.existsSync(p)) { dosyalar.delete(p); return; }
-  const geminiGenel = path.join(GEMINI_DIR, 'GEMINI.md'), codexGenel = path.join(CODEX_DIR, 'AGENTS.md');
+  const gRel = genelRel(p);
   const a = e ? alanBul(e.alan) : alanlar.find((x) => p.startsWith(x.kok + '/') || (x.hafiza && p.startsWith(x.hafiza + '/')))
-    || ((p === geminiGenel || p === codexGenel) ? alanBul(GENEL) : null);
+    || (gRel ? alanBul(GENEL) : null);
   if (!a) return;
   const hafiza = !!(a.hafiza && p.startsWith(a.hafiza + '/'));
-  const rel = p === geminiGenel ? '.gemini/GEMINI.md' : p === codexGenel ? '.codex/AGENTS.md' : path.relative(hafiza ? a.hafiza : a.kok, p);
+  const rel = gRel || path.relative(hafiza ? a.hafiza : a.kok, p);
   const d = dosyaOku(p, a, rel, hafiza);
   if (d) dosyalar.set(p, d);
 }
@@ -212,7 +266,17 @@ function ayarlar(a) {
   }
   return { gizliMi: (p) => yasak.some((r) => r.test(p)), haricMi: (p) => haric.some((r) => r.test(p)) };
 }
-const kosullu = (d) => /^---\r?\n[\s\S]*?^paths:/m.test(d.metin.split('\n---')[0] + '\n');
+const onYazi = (d) => {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(d.metin);
+  return m ? m[1] : '';
+};
+const kosullu = (d) => {
+  const fm = onYazi(d);
+  if (!fm) return false;
+  if (/^paths:/m.test(fm)) return true;
+  const tr = /^trigger:\s*["']?([^\r\n"'#]+)/m.exec(fm);
+  return !!(tr && tr[1].trim() && tr[1].trim() !== 'always_on');
+};
 const rehberYolu = (a) => path.join(a.kok, UYGULAMA_DOSYASI);
 function icRehber(a) {
   const m = oku(rehberYolu(a));
@@ -258,17 +322,75 @@ function rehberYaz(a, hepsi, sira = siraOku(a)) {
   const satirlar = sirala(new Set(liste), sira).map((y) => '@' + path.relative(path.dirname(p), y).replace(/ /g, '\\ '));
   fs.writeFileSync(p, `# Clue\n\n${cevir('ruleListNote')}\n\n${sira.length ? `${cevir('ruleOrderNote')}\n\n${sira.map((y, i) => `${i + 1}. \`${ic(y) ? path.relative(a.kok, y) : evli(y)}\``).join('\n')}\n` : ''}${sira.length && satirlar.length ? '\n' : ''}${satirlar.length ? satirlar.join('\n') + '\n' : ''}`);
 }
+const KURAL_ONEK = {
+  claude: { genel: ['rules/'], proje: ['.claude/rules/'] },
+  gemini: {
+    genel: ['.gemini/config/rules/', '.gemini/rules/', '.agents/rules/'],
+    proje: ['.agents/rules/', '.agent/rules/', '_agents/rules/', '_agent/rules/', '.gemini/rules/'],
+  },
+  codex: {
+    genel: ['.codex/rules/', '.agents/rules/'],
+    proje: ['.codex/rules/', '.agents/rules/', '.agent/rules/'],
+  },
+};
+function kuralKlasorunde(d, a, motor) {
+  const k = KURAL_ONEK[motor || 'claude'];
+  if (!k) return false;
+  if (d.alan === GENEL) return k.genel.some((on) => d.rel.startsWith(on));
+  return a.id !== GENEL && d.alan === a.id && !d.hafiza && k.proje.some((on) => d.rel.startsWith(on));
+}
+const SKILL_ONEK = {
+  claude: { genel: ['skills/'], proje: ['.claude/skills/'] },
+  gemini: {
+    genel: ['.agents/skills/', '.gemini/config/skills/', '.gemini/skills/', '.gemini/plugins/'],
+    proje: ['.agents/skills/', '.agent/skills/', '_agents/skills/', '_agent/skills/', '.gemini/skills/'],
+  },
+  codex: {
+    genel: ['.codex/skills/', '.agents/skills/'],
+    proje: ['.codex/skills/', '.agents/skills/', '.agent/skills/'],
+  },
+};
+function skillKlasorunde(d, a, motor) {
+  if (path.basename(d.yol) !== 'SKILL.md') return false;
+  const k = SKILL_ONEK[motor || 'claude'];
+  if (!k) return false;
+  if (d.alan === GENEL) return k.genel.some((on) => d.rel.startsWith(on));
+  return a.id !== GENEL && d.alan === a.id && !d.hafiza && k.proje.some((on) => d.rel.startsWith(on));
+}
+const PROJE_SKILL_RE = /^(?:\.claude|\.agents|\.agent|_agents|_agent|\.gemini|\.codex)\/skills\/[^/]+\/SKILL\.md$/;
+const eklentiSkilliMi = (d) => d.alan === GENEL && d.rel.startsWith('.gemini/plugins/');
+function silinebilirSkillKlasoru(d) {
+  if (path.basename(d.yol) !== 'SKILL.md' || eklentiSkilliMi(d)) return null;
+  if (d.alan === GENEL) {
+    for (const [dir] of GENEL_SKILL_KLASORLER) {
+      if (yolIci(d.yol, dir) && path.relative(dir, d.yol).split('/').length === 2) return path.dirname(d.yol);
+    }
+    return null;
+  }
+  return !d.hafiza && PROJE_SKILL_RE.test(d.rel) ? path.dirname(d.yol) : null;
+}
+function genelMotoruUygun(d, motor) {
+  const m = motor || 'claude';
+  if (m === 'gemini') return d.rel.startsWith('.gemini/') || d.rel.startsWith('.agents/');
+  if (m === 'codex') return d.rel.startsWith('.codex/') || d.rel.startsWith('.agents/');
+  return !d.rel.startsWith('.gemini/') && !d.rel.startsWith('.codex/') && !d.rel.startsWith('.agents/');
+}
 function dogalBaslangic(a, motor = null) {
   const l = [];
   const varsa = (p) => { if (dosyalar.has(p)) { l.push(p); return true; } return false; };
   if (motor === 'gemini') {
     varsa(path.join(GEMINI_DIR, 'GEMINI.md'));
+    varsa(path.join(AGENTS_DIR, 'AGENTS.md'));
     if (a.id !== GENEL) ['GEMINI.md', '.gemini/GEMINI.md', 'AGENTS.md'].forEach((x) => varsa(path.join(a.kok, x)));
+    for (const d of dosyalar.values()) if (kuralKlasorunde(d, a, 'gemini') && !kosullu(d)) l.push(d.yol);
     return l;
   }
   if (motor === 'codex') {
     varsa(path.join(CODEX_DIR, 'AGENTS.md'));
-    if (a.id !== GENEL) ['AGENTS.md', 'AGENTS.override.md'].forEach((x) => varsa(path.join(a.kok, x)));
+    varsa(path.join(CODEX_DIR, 'AGENTS.override.md'));
+    varsa(path.join(AGENTS_DIR, 'AGENTS.md'));
+    if (a.id !== GENEL) ['AGENTS.md', 'AGENTS.override.md', '.codex/AGENTS.md'].forEach((x) => varsa(path.join(a.kok, x)));
+    for (const d of dosyalar.values()) if (kuralKlasorunde(d, a, 'codex') && !kosullu(d)) l.push(d.yol);
     return l;
   }
   varsa(path.join(CLAUDE, 'CLAUDE.md'));
@@ -288,10 +410,11 @@ function motorAjan(a, motor = null) {
   const r = ajanDurumu({ baslangic, dosyalar, ...ay });
   for (const d of dosyalar.values()) {
     if (r.durum[d.yol] || (d.alan !== a.id && d.alan !== GENEL)) continue;
+    if (d.alan === GENEL && !genelMotoruUygun(d, motor)) continue;
     r.durum[d.yol] = {
       d: ay.gizliMi(d.yol)
         ? 'gizli'
-        : (claudeMu && d.hafiza) || [...r.klasorler].some((k) => d.yol.startsWith(k + '/'))
+        : (claudeMu && d.hafiza) || (kuralKlasorunde(d, a, motor) && kosullu(d)) || skillKlasorunde(d, a, motor) || [...r.klasorler].some((k) => d.yol.startsWith(k + '/'))
           ? 'klasor'
           : 'habersiz',
     };
@@ -854,7 +977,11 @@ function izle() {
   kur(TARANAN, true);
   kur(CLAUDE, false, (f) => /\.(md|json)$/.test(f));
   kur(GEMINI_DIR, false, (f) => f === 'GEMINI.md');
-  kur(CODEX_DIR, false, (f) => f === 'AGENTS.md');
+  kur(AGENTS_DIR, false, (f) => f === 'AGENTS.md');
+  kur(CODEX_DIR, false, (f) => f === 'AGENTS.md' || f === 'AGENTS.override.md');
+  for (const [dir] of GENEL_KLASORLER) kur(dir, true);
+  for (const [dir] of GENEL_SKILL_KLASORLER) kur(dir, true);
+  kur(GEMINI_PLUGINS_DIR, true);
   for (const alt of ['rules', 'agents', 'commands']) kur(path.join(CLAUDE, alt), true);
   for (const a of alanlar) if (a.hafiza) kur(a.hafiza, true);
 }
@@ -1049,7 +1176,7 @@ const suruUyeGirdi = (g) => {
 };
 const YOLLAR = {
   'GET /api/durum': () => durum(),
-  'GET /api/araclar': (q) => { const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound'); return araclar({ kok: a.kok, claude: CLAUDE, claudeJson: CLAUDE_JSON }); },
+  'GET /api/araclar': (q) => { const a = alanBul(q.get('a')); if (!a || a.id === GENEL) throw hata(400, 'errAgentNotFound'); return araclar({ kok: a.kok, claude: CLAUDE, claudeJson: CLAUDE_JSON, gemini: GEMINI_DIR, codex: CODEX_DIR, agents: AGENTS_DIR }); },
   'GET /api/kurallar': (q) => kuralDurumu(ajanSart(q.get('a'))),
   'POST /api/kural-celiski': async (q, g) => { const a = ajanSart(g.alan); await celiskiAra(a); return kuralDurumu(a); },
   'POST /api/kural-dur': (q, g) => { sohbetler.get(kuralKosan.get(ajanSart(g.alan).kok))?.kill(); return {}; },
@@ -1102,8 +1229,11 @@ const YOLLAR = {
   'POST /api/tasi': (q, g) => { const r = tasi(g.p, g.rel); bildir({ t: 'degisti', yollar: [r.yol] }); return r; },
   'POST /api/bagla': (q, g) => { bagla(g.kimden, g.kime); bildir({ t: 'degisti', yollar: [g.kimden] }); return {}; },
   'POST /api/cop': async (q, g) => {
-    const d = dosyaSart(g.p); surumSakla(d.yol, d.metin, 'sen');
-    try { await copeAt(d.yol); } catch { throw hata(500, 'errTrash'); }
+    const d = dosyaSart(g.p);
+    if (eklentiSkilliMi(d)) throw hata(400, 'errPathNotAllowed');
+    surumSakla(d.yol, d.metin, 'sen');
+    const hedef = silinebilirSkillKlasoru(d) || d.yol;
+    try { await copeAt(hedef); } catch { throw hata(500, 'errTrash'); }
     for (const x of alanlar) if (x.id !== GENEL) { const l = rehberOku(x), s = siraOku(x), f = (q) => q !== d.yol; if (l.includes(d.yol) || s.includes(d.yol)) rehberYaz(x, l.filter(f), s.filter(f)); }
     tara(); bildir({ t: 'degisti', yollar: [d.yol] }); return {};
   },
