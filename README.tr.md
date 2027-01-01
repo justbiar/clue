@@ -171,6 +171,7 @@ Claude'daki gibi iki bölüm: "Sohbet" normal sohbetler, "Code" klasörlü sohbe
     <td align="center" width="110"><a href="https://github.com/HardtekkX"><img src="https://avatars.githubusercontent.com/u/127385178?v=4&amp;s=96" width="48" height="48" alt="HardtekkX" /><br /><sub><b>HardtekkX</b></sub></a></td>
     <td align="center" width="110"><a href="https://github.com/mustafagng"><img src="https://avatars.githubusercontent.com/u/347438462?v=4&amp;s=96" width="48" height="48" alt="mustafagng" /><br /><sub><b>mustafagng</b></sub></a></td>
     <td align="center" width="110"><a href="https://github.com/Omeraydognn"><img src="https://avatars.githubusercontent.com/u/170268287?v=4&amp;s=96" width="48" height="48" alt="Omeraydognn" /><br /><sub><b>Omeraydognn</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/shiwng"><img src="https://avatars.githubusercontent.com/u/134282951?v=4&amp;s=96" width="48" height="48" alt="shiwng" /><br /><sub><b>shiwng</b></sub></a></td>
   </tr>
 </table>
 <!-- CONTRIBUTORS:END -->
