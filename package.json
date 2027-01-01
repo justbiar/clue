@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "description": "See, edit and wire the Markdown files your Claude agents read. Local, zero dependencies.",
   "license": "MIT",
-  "private": true,
+  "name": "@justbiar/clue",
   "type": "module",
   "engines": { "node": ">=22" },
   "repository": { "type": "git", "url": "git+https://github.com/justbiar/clue.git" },
