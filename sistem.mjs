@@ -14,8 +14,12 @@ export const CLAUDE_UYGULAMASI = path.join(ayarKoku, 'Claude');
 const calistir = (bin, arg, ortam) => new Promise((ok, no) => execFile(bin, arg, { env: { ...process.env, ...ortam }, windowsHide: true }, (e) => (e ? no(e) : ok())));
 
 // Hiçbir sistemde kalıcı silmez. Çöp kutusu yoksa hata verir, dosya yerinde kalır.
-export async function copeAt(p) {
-  if (MAC) return calistir('/usr/bin/trash', [p]);
+export async function copeAt(p, macTrash = '/usr/bin/trash') {
+  if (MAC) return calistir(macTrash, [p]).catch((e) => {
+    if (e.code !== 'ENOENT') throw e;
+    // macOS 13 ve 14'te /usr/bin/trash yok; NSFileManager aynı çöp kutusuna taşır.
+    return calistir('/usr/bin/osascript', ['-l', 'JavaScript', '-e', 'ObjC.import("Foundation"); const u = $.NSURL.fileURLWithPath($.NSProcessInfo.processInfo.environment.objectForKey("CLUE_COP").js); if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(u, null, null)) throw new Error("trash failed")'], { CLUE_COP: p });
+  });
   // Yol komutun içine yazılmaz, ortam değişkeniyle gider: dosya adındaki işaretler komut sayılmaz
   if (WINDOWS) return calistir('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference='Stop'; Add-Type -AssemblyName Microsoft.VisualBasic; $a = $env:CLUE_COP, 'OnlyErrorDialogs', 'SendToRecycleBin'; if (Test-Path -LiteralPath $a[0] -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($a[0], $a[1], $a[2]) } else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($a[0], $a[1], $a[2]) }"], { CLUE_COP: p.replace(/\//g, '\\') });
   try { await calistir('gio', ['trash', '--', p]); } catch (e) { if (e.code !== 'ENOENT') throw e; await calistir('trash-put', ['--', p]); }
