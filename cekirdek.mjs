@@ -58,7 +58,7 @@ export function baglantilariBul(text) {
   return bulunan.sort((a, b) => a.bas - b.bas);
 }
 
-// ctx: { kok, ev, var: yol => bool, klasorVar: yol => bool, adla: ad => [yol] }
+// ctx: { kok, ev, var: yol => bool, diskteVar?: yol => bool, klasorVar: yol => bool, adla: ad => [yol] }
 export function coz(ref, tur, dosya, ctx) {
   const ham = ref.replace(/\\ /g, ' ');
   if (tur === 'wiki') {
@@ -80,15 +80,17 @@ export function coz(ref, tur, dosya, ctx) {
   if (path.isAbsolute(ham)) return sonuc(path.normalize(ham), 'mutlak');
   const goreli = path.resolve(path.dirname(dosya), ham);
   if (ctx.var(goreli)) return { hedef: goreli, bicim: 'goreli' };
-  if (tur === 'ice') return { hedef: null, kirik: true };
-  let d = path.dirname(dosya);
+  if (tur === 'ice') return { hedef: null, kirik: !ctx.diskteVar?.(goreli) };
+  let d = path.dirname(dosya), diskte = !!ctx.diskteVar?.(goreli);
   while (yolIci(d, ctx.kok) && (WINDOWS ? d.toLowerCase() !== ctx.kok.toLowerCase() : d !== ctx.kok)) {
     d = path.dirname(d);
     const y = path.resolve(d, ham);
     if (ctx.var(y)) return { hedef: y, bicim: 'kok' };
+    diskte ||= !!ctx.diskteVar?.(y);
   }
   const kokte = path.resolve(ctx.kok, ham);
   if (ctx.var(kokte)) return { hedef: kokte, bicim: 'kok' };
+  if (diskte || ctx.diskteVar?.(kokte)) return { hedef: null, kirik: false };
   if (!ham.includes('/')) {
     const a = ctx.adla(ham.replace(/\.md$/, ''));
     return a.length === 1 ? { hedef: a[0], bicim: 'ad' } : { hedef: null, kirik: false };
@@ -97,7 +99,7 @@ export function coz(ref, tur, dosya, ctx) {
   // düz yazıdaki yol, ilk klasörü burada yoksa başka bir yeri anlatıyordur
   if (tur === 'duz' && !ctx.klasorVar(path.resolve(path.dirname(dosya), ham.split('/')[0])) && !ctx.klasorVar(path.join(ctx.kok, ham.split('/')[0]))) return { hedef: null, kirik: false };
   return { hedef: null, kirik: !/\s/.test(ham) };
-  function sonuc(y, bicim) { return ctx.var(y) ? { hedef: y, bicim } : { hedef: null, kirik: !/\s/.test(ham) && yolIci(y, ctx.kok) }; }
+  function sonuc(y, bicim) { return ctx.var(y) ? { hedef: y, bicim } : { hedef: null, kirik: !/\s/.test(ham) && yolIci(y, ctx.kok) && !ctx.diskteVar?.(y) }; }
 }
 
 // Bir dosya taşınınca göndermenin yeni yazılışı, eski biçimi koruyarak.

@@ -214,7 +214,7 @@ function baglariKur() {
 const alanBul = (id) => alanlar.find((a) => a.id === id);
 function baglam(d) {
   const a = alanBul(d.alan) || alanlariBul().find((x) => x.id === d.alan);
-  return { kok: d.hafiza ? a.hafiza : a.kok, ev: EV, var: (p) => dosyalar.has(p), klasorVar: (p) => klasorSeti.has(p), sonek: (s) => [...dosyalar.values()].some((x) => x.alan === d.alan && x.rel.endsWith('/' + s)), adla: (ad) => adDizini.get(d.alan + '\0' + ad) || [] };
+  return { kok: d.hafiza ? a.hafiza : a.kok, ev: EV, var: (p) => dosyalar.has(p), diskteVar: normalDosya, klasorVar: (p) => klasorSeti.has(p), sonek: (s) => [...dosyalar.values()].some((x) => x.alan === d.alan && x.rel.endsWith('/' + s)), adla: (ad) => adDizini.get(d.alan + '\0' + ad) || [] };
 }
 
 // ---------- geçmiş ----------
