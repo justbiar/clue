@@ -249,6 +249,7 @@ Thanks to [everyone who has contributed](https://github.com/justbiar/clue/graphs
     <td align="center" width="110"><a href="https://github.com/mustafagng"><img src="https://avatars.githubusercontent.com/u/347438462?v=4&amp;s=96" width="48" height="48" alt="mustafagng" /><br /><sub><b>mustafagng</b></sub></a></td>
     <td align="center" width="110"><a href="https://github.com/Omeraydognn"><img src="https://avatars.githubusercontent.com/u/170268287?v=4&amp;s=96" width="48" height="48" alt="Omeraydognn" /><br /><sub><b>Omeraydognn</b></sub></a></td>
     <td align="center" width="110"><a href="https://github.com/shiwng"><img src="https://avatars.githubusercontent.com/u/134282951?v=4&amp;s=96" width="48" height="48" alt="shiwng" /><br /><sub><b>shiwng</b></sub></a></td>
+    <td align="center" width="110"><a href="https://github.com/taha39238"><img src="https://avatars.githubusercontent.com/u/359472247?v=4&amp;s=96" width="48" height="48" alt="taha39238" /><br /><sub><b>taha39238</b></sub></a></td>
   </tr>
 </table>
 <!-- CONTRIBUTORS:END -->

@@ -2070,6 +2070,49 @@ test('skill silme: eklenti skilli korunur, bağımsız skill klasörü bütünü
   }
 });
 
+test('taranmayan nokta ve derleme klasörlerindeki var olan bağlantılar kırık sayılmaz', async () => {
+  const ad = 'TaranmayanBag';
+  const projeKok = path.join(T, 'kok', ad);
+  try {
+    const skill = y(`kok/${ad}/.agents/skills/review/SKILL.md`, '# Review\n');
+    y(`kok/${ad}/.github/CONTRIBUTING.md`, '# Contributing\n');
+    y(`kok/${ad}/dist/notes.md`, '# Notes\n');
+    const docs = y(`kok/${ad}/docs/review.md`, '# Review\n\nÜstten: `.github/CONTRIBUTING.md`\n');
+    const agents = y(
+      `kok/${ad}/AGENTS.md`,
+      [
+        '# Rules',
+        '',
+        '- Review: `.agents/skills/review/SKILL.md`',
+        '- [Contributing](.github/CONTRIBUTING.md)',
+        '- Import: @.github/CONTRIBUTING.md',
+        '- Build: `dist/notes.md`',
+        '- Docs: `docs/review.md`',
+        '- Missing: `docs/missing.md`',
+        '- Missing dot: `.github/missing.md`',
+        '- Missing import: @.github/missing-import.md',
+      ].join('\n') + '\n',
+    );
+
+    let d;
+    for (let i = 0; i < 60; i++) {
+      d = (await api('durum')).j;
+      if (d.dosyalar.some((x) => x.yol === agents) && d.dosyalar.some((x) => x.yol === docs) && d.dosyalar.some((x) => x.yol === skill)) break;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    const ag = d.dosyalar.find((x) => x.yol === agents);
+    const dc = d.dosyalar.find((x) => x.yol === docs);
+    assert.ok(ag && dc);
+    assert.ok(!d.dosyalar.some((x) => x.alan === ad && (x.rel.startsWith('.github/') || x.rel.startsWith('dist/'))), 'taranmayan dosyalar haritaya girmemeli');
+    assert.deepEqual(ag.baglar.filter((l) => l.hedef).map((l) => l.hedef).sort(), [docs, skill].sort());
+    assert.deepEqual(ag.baglar.filter((l) => l.kirik).map((l) => l.ref).sort(), ['.github/missing-import.md', '.github/missing.md', 'docs/missing.md']);
+    assert.deepEqual(dc.baglar.filter((l) => l.kirik), []);
+  } finally {
+    fs.rmSync(projeKok, { recursive: true, force: true });
+    await new Promise((ok) => setTimeout(ok, 350));
+  }
+});
+
 test('dar pencere: kenar çubuğu çekmece olur, sayfa bütün genişliği alır; 0 değeri yazılır', async () => {
   const oku = (ad) => fs.readFileSync(new URL(`./public/${ad}`, import.meta.url), 'utf8');
   const css = oku('stil.css'), app = oku('app.js');
