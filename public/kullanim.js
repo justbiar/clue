@@ -64,7 +64,7 @@ function grafik(r, git, aktifAile = null) {
   const gunDegeri = (g) => (aktifAile ? gunAileleri(g).reduce((t, [, x]) => t + x[o], 0) : g[o]);
   const enCok = Math.max(0, ...l.map(gunDegeri)), ust = enCok > 0 ? yuvarla(enCok) : 1;
   const kademe = (i) => (l.length <= 14 ? i : Number((i * 13 / Math.max(1, l.length - 1)).toFixed(2)));
-  const ipucu = h('div.kulipucu', { hidden: true }), hafta = l.length <= 8;
+  const ipucu = h('div.kulipucu', { id: 'kul-grafik-ipucu', hidden: true, role: 'tooltip' }), hafta = l.length <= 8;
   const goster = (g) => (e) => {
     const b = e.currentTarget, kap = b.closest('.kulgrafik'), deger = gunDegeri(g);
     const tumAileler = aileler(g).filter(([, x]) => x[o] > 0);
@@ -76,7 +76,7 @@ function grafik(r, git, aktifAile = null) {
     grafikIpucuKonumla(ipucu, b, kap);
   };
   const sakla = () => { ipucu.hidden = true; };
-  const etiket = (g, i) => (hafta ? tarih(g.gun, { weekday: 'short', day: 'numeric' }) : l.length <= 31 ? new Date(g.gun + 'T12:00:00').getDay() === 1 && tarih(g.gun, { weekday: 'short', day: 'numeric' }) : (g.gun.endsWith('-01') || !i) && tarih(g.gun, { month: 'short' }));
+  const etiket = (g, i) => (hafta ? tarih(g.gun, { weekday: 'short', day: 'numeric' }) : l.length <= 31 ? new Date(g.gun + 'T12:00:00').getDay() === 1 && tarih(g.gun, { month: 'short', day: 'numeric' }) : (g.gun.endsWith('-01') || !i) && tarih(g.gun, { month: 'short' }));
   return h('div.kulgrafik', ipucu,
     h('div.kuleksen', { 'aria-hidden': 'true' }, [1, .5, 0].map((x) => h('span', { style: `bottom:${x * 100}%` }, yaz(ust * x)))),
     h('div.kulgunler' + (l.length > 62 ? '.sik' : ''), {
@@ -100,6 +100,7 @@ function grafik(r, git, aktifAile = null) {
         type: 'button',
         'data-gun': g.gun,
         'aria-pressed': String(secim.gun === g.gun),
+        'aria-describedby': 'kul-grafik-ipucu',
         'aria-label': `${uzunGun(g.gun)}: ${yaz(deger)}`,
         disabled: !(g.token > 0 && (deger > 0 || !aktifAile)),
         onclick: () => git({ gun: secim.gun === g.gun ? null : g.gun }, false, { gun: g.gun }),
