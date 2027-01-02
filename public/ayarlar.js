@@ -9,7 +9,15 @@ const oku = () => { try { return { ...VARSAYILAN, ...JSON.parse(localStorage.get
 export const ayar = (k) => oku()[k];
 export function ayarVer(k, v) { try { localStorage.setItem(DEPO, JSON.stringify({ ...oku(), [k]: v })); } catch {} }
 
-let ayarHap = null;
+let ayarHaplar = [];
+function hapBagla(kutu, hapKaydet) {
+  const hp = sekmeHapKur(kutu);
+  if (hp) {
+    ayarHaplar.push(hp);
+    hapKaydet?.(hp);
+  }
+  return kutu;
+}
 
 function temaSekmesi(temaSecici, temaDegisti, hapKaydet) {
   if (typeof window === 'undefined' || !window.tema) return temaSecici();
@@ -18,6 +26,7 @@ function temaSekmesi(temaSecici, temaDegisti, hapKaydet) {
     window.tema.sec(yeni);
     for (const b of kutu.querySelectorAll('button[data-tema-sec]')) {
       const aktif = b.dataset.temaSec === yeni;
+      b.tabIndex = aktif ? 0 : -1;
       b.setAttribute('aria-pressed', String(aktif));
       if (aktif && odakla) b.focus({ preventScroll: true });
     }
@@ -43,17 +52,59 @@ function temaSekmesi(temaSecici, temaDegisti, hapKaydet) {
   }, secenekler.map(([k, ad]) => h('button', {
     type: 'button',
     'data-tema-sec': k,
+    tabIndex: window.tema.secili === k ? 0 : -1,
     'aria-pressed': String(window.tema.secili === k),
     onclick: () => guncelle(k),
   }, ad)));
-  ayarHap = sekmeHapKur(kutu);
-  hapKaydet?.(ayarHap);
-  return kutu;
+  return hapBagla(kutu, hapKaydet);
+}
+
+function stilSekmesi(hapKaydet) {
+  const aktifStil = stil()?.id ?? '';
+  if (typeof document === 'undefined' || STILLER.length > 4) {
+    return h('select.dilsec', { 'aria-label': cevir('mapStyle'), onchange: (e) => stilSec(e.target.value) },
+      STILLER.map((s) => h('option', { value: s.id, selected: s.id === aktifStil }, cevir(s.ad))));
+  }
+  const guncelle = (yeni, odakla = false) => {
+    stilSec(yeni);
+    for (const b of kutu.querySelectorAll('button[data-stil-sec]')) {
+      const aktif = b.dataset.stilSec === yeni;
+      b.tabIndex = aktif ? 0 : -1;
+      b.setAttribute('aria-pressed', String(aktif));
+      if (aktif && odakla) b.focus({ preventScroll: true });
+    }
+  };
+  const kutu = h('div.sekme', {
+    role: 'group',
+    'aria-label': cevir('mapStyle'),
+    onkeydown: (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !STILLER.length) return;
+      const dugmeler = [...kutu.querySelectorAll('button[data-stil-sec]')];
+      const aktif = dugmeler.indexOf(document.activeElement);
+      const su = stil()?.id ?? '';
+      const mevcut = aktif >= 0 ? aktif : STILLER.findIndex((s) => s.id === su);
+      const i = mevcut >= 0 ? mevcut : 0;
+      const hedef = e.key === 'ArrowRight' ? STILLER[(i + 1) % STILLER.length].id
+        : e.key === 'ArrowLeft' ? STILLER[(i - 1 + STILLER.length) % STILLER.length].id
+        : e.key === 'Home' ? STILLER[0].id
+        : e.key === 'End' ? STILLER.at(-1).id : null;
+      if (hedef === null) return;
+      e.preventDefault();
+      guncelle(hedef, true);
+    },
+  }, STILLER.map((s) => h('button', {
+    type: 'button',
+    'data-stil-sec': s.id,
+    tabIndex: s.id === aktifStil ? 0 : -1,
+    'aria-pressed': String(s.id === aktifStil),
+    onclick: () => guncelle(s.id),
+  }, cevir(s.ad))));
+  return hapBagla(kutu, hapKaydet);
 }
 
 export function ayarlarSayfasi(ana, { panelSifirla, temaSecici, dilSecici, kisayolAc, temaDegisti, hapKaydet }) {
-  ayarHap?.kapat();
-  ayarHap = null;
+  ayarHaplar.forEach((hp) => hp?.kapat());
+  ayarHaplar = [];
   let sayac = 0;
   const satir = (ad, aciklama, sag) => {
     const no = ++sayac, adId = `ayar-ad-${no}`, notId = `ayar-not-${no}`;
@@ -70,9 +121,13 @@ export function ayarlarSayfasi(ana, { panelSifirla, temaSecici, dilSecici, kisay
         sag.setAttribute('aria-labelledby', adId);
       }
     }
+    const odakHedef = () => sag?.querySelector?.('button[aria-pressed="true"]:not(:disabled), button:not(:disabled)') || (sag?.focus ? sag : null);
     const sol = formMu
       ? h('label.t', { for: sag.id }, h('b', { id: adId }, ad), h('small', { id: notId }, aciklama))
-      : h('div.t', h('b', { id: adId }, ad), h('small', { id: notId }, aciklama));
+      : h('div.t', {
+        style: sag ? 'cursor:pointer' : null,
+        onclick: () => odakHedef()?.focus({ preventScroll: true }),
+      }, h('b', { id: adId }, ad), h('small', { id: notId }, aciklama));
     return h('div.ayar', sol, sag);
   };
   const anahtar = (k, ad, aciklama) => {
@@ -96,9 +151,7 @@ export function ayarlarSayfasi(ana, { panelSifirla, temaSecici, dilSecici, kisay
       }));
   };
   const grup = (baslik, ...satirlar) => h('fieldset', h('legend', baslik), h('div.ayarlist', ...satirlar));
-  const aktifStil = stil()?.id ?? '';
-  const stilSecim = h('select.dilsec', { 'aria-label': cevir('mapStyle'), onchange: (e) => stilSec(e.target.value) },
-    STILLER.map((s) => h('option', { value: s.id, selected: s.id === aktifStil }, cevir(s.ad))));
+  const stilSecim = stilSekmesi(hapKaydet);
   doldur(ana, h('div.sayfa.ayarlar', h('h1.bas', cevir('settingsTitle')), h('p.alt', cevir('settingsIntro')),
     grup(cevir('settingsAppearance'),
       satir(cevir('theme'), cevir('themeHint'), temaSekmesi(temaSecici, temaDegisti, hapKaydet)),

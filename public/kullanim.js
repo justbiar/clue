@@ -1,6 +1,6 @@
 // Kullanım sayfası: plan limitleri, gün gün token, modele ve sohbete göre dağılım, gerçekten çalışan skill ve araçlar.
 import { cevir, LOKAL } from './dil.js';
-import { h, doldur, api, ikon, tost, modelAdi, sekmeHapKur, bosDurum, sayiSay, grafikIpucuKonumla, durumNokta } from './ortak.js';
+import { h, doldur, api, ikon, tost, modelAdi, sekmeHapKur, bosDurum, sayiSay, grafikIpucuKonumla } from './ortak.js';
 
 const AILE = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku', fable: 'Fable', gemini: 'Gemini', codex: 'ChatGPT', diger: null };
 const KAYNAK_AD = { claude: 'Claude', gemini: 'Gemini', codex: 'ChatGPT' };
@@ -41,11 +41,10 @@ function limitler(kutu, r) {
   if (!r.limitler.length) return doldur(kutu, h('p.bos', cevir('limitNone')));
   doldur(kutu, h('div.kullimit', r.limitler.map((l) => {
     const n = Math.round(l.yuzde), doluluk = Math.max(0, Math.min(100, n));
-    const hal = n >= 90 ? 'hata' : n >= 75 ? 'bekliyor' : 'tamam';
     const ad = cevir(l.tur === 'oturum' ? 'limitSession' : 'limitWeek') + (l.model ? `, ${l.model}` : '');
     const biter = l.biter && new Date(l.biter).toLocaleString(LOKAL, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
     const metin = sayacBagla(`limit:${l.tur}:${l.model || ''}`, h('span', cevir('limitUsed', { n })), n, (v) => cevir('limitUsed', { n: Math.round(v) }));
-    return h('div.kulkart', h('span.et', { style: 'display:flex;align-items:center;gap:6px' }, durumNokta(hal), h('span', ad)), h('b', n >= 75 && ikon('simsek'), metin), h('div.kulcubuk' + (n >= 90 ? '.cok' : n >= 75 ? '.az' : ''), { role: 'meter', 'aria-label': ad, 'aria-valuenow': n, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: `width:${doluluk}%` })), biter && h('small', cevir('limitResets', { time: biter })));
+    return h('div.kulkart', h('span.et', ad), h('b', n >= 75 && ikon('simsek'), metin), h('div.kulcubuk' + (n >= 90 ? '.cok' : n >= 75 ? '.az' : ''), { role: 'meter', 'aria-label': ad, 'aria-valuenow': n, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: `width:${doluluk}%` })), biter && h('small', cevir('limitResets', { time: biter })));
   })));
 }
 
@@ -64,7 +63,7 @@ function grafik(r, git, aktifAile = null) {
   const gunDegeri = (g) => (aktifAile ? gunAileleri(g).reduce((t, [, x]) => t + x[o], 0) : g[o]);
   const enCok = Math.max(0, ...l.map(gunDegeri)), ust = enCok > 0 ? yuvarla(enCok) : 1;
   const kademe = (i) => (l.length <= 14 ? i : Number((i * 13 / Math.max(1, l.length - 1)).toFixed(2)));
-  const ipucu = h('div.kulipucu', { hidden: true }), hafta = l.length <= 8;
+  const ipucu = h('div.kulipucu', { id: 'kul-grafik-ipucu', hidden: true, role: 'tooltip' }), hafta = l.length <= 8;
   const goster = (g) => (e) => {
     const b = e.currentTarget, kap = b.closest('.kulgrafik'), deger = gunDegeri(g);
     const tumAileler = aileler(g).filter(([, x]) => x[o] > 0);
@@ -76,7 +75,7 @@ function grafik(r, git, aktifAile = null) {
     grafikIpucuKonumla(ipucu, b, kap);
   };
   const sakla = () => { ipucu.hidden = true; };
-  const etiket = (g, i) => (hafta ? tarih(g.gun, { weekday: 'short', day: 'numeric' }) : l.length <= 31 ? new Date(g.gun + 'T12:00:00').getDay() === 1 && tarih(g.gun, { weekday: 'short', day: 'numeric' }) : (g.gun.endsWith('-01') || !i) && tarih(g.gun, { month: 'short' }));
+  const etiket = (g, i) => (hafta ? tarih(g.gun, { weekday: 'short', day: 'numeric' }) : l.length <= 31 ? new Date(g.gun + 'T12:00:00').getDay() === 1 && tarih(g.gun, { month: 'short', day: 'numeric' }) : (g.gun.endsWith('-01') || !i) && tarih(g.gun, { month: 'short' }));
   return h('div.kulgrafik', ipucu,
     h('div.kuleksen', { 'aria-hidden': 'true' }, [1, .5, 0].map((x) => h('span', { style: `bottom:${x * 100}%` }, yaz(ust * x)))),
     h('div.kulgunler' + (l.length > 62 ? '.sik' : ''), {
@@ -100,6 +99,7 @@ function grafik(r, git, aktifAile = null) {
         type: 'button',
         'data-gun': g.gun,
         'aria-pressed': String(secim.gun === g.gun),
+        'aria-describedby': 'kul-grafik-ipucu',
         'aria-label': `${uzunGun(g.gun)}: ${yaz(deger)}`,
         disabled: !(g.token > 0 && (deger > 0 || !aktifAile)),
         onclick: () => git({ gun: secim.gun === g.gun ? null : g.gun }, false, { gun: g.gun }),
@@ -161,15 +161,23 @@ async function kaldirSor(x, tur, pencere, bitince) {
 function araclar(l, pencere, bitince) {
   const TUR = { eklenti: cevir('toolKind_eklenti'), skill: cevir('toolKind_skill'), mcp: cevir('toolKind_mcp'), hook: cevir('toolKind_hook') };
   const ad = (x) => (/^[0-9a-f]{8}-[0-9a-f-]{27}/.test(x.ad) ? cevir('connectorName', { id: x.ad.slice(0, 8) }) : x.ad), calisan = l.filter((x) => x.skill + x.arac + x.hook), bos = l.filter((x) => !(x.skill + x.arac + x.hook));
-  const satir = (x) => h('div.kalem', durumNokta('tamam'), h('span.kultur', TUR[x.tur]), h('div.ic_', h('span', { title: x.ad }, ad(x)), h('small', [x.skill && cevir('toolSkill', { n: sayi(x.skill) }), x.arac && cevir('toolCalls', { n: sayi(x.arac) }), x.hook && cevir('toolHook', { n: sayi(x.hook) }), cevir('inChats', { n: x.sohbet })].filter(Boolean).join(', ')), h('small', cevir('toolFirst', { day: new Date(x.ilk * 1000).toLocaleDateString(LOKAL, { day: 'numeric', month: 'short' }) }), ' ', x.etki ? cevir('toolEffect', { a: sayi(x.etki.once.cikti), b: sayi(x.etki.sonra.cikti), c: sayi(x.etki.once.token), d: sayi(x.etki.sonra.token) }) : cevir('toolNoEffect'))), h('span.sag', { title: cevir('lastUsed') }, new Date(x.son * 1000).toLocaleDateString(LOKAL, { day: 'numeric', month: 'short' })));
+  const satir = (x) => h('div.kalem', h('span.kultur', TUR[x.tur]), h('div.ic_', h('span', { title: x.ad }, ad(x)), h('small', [x.skill && cevir('toolSkill', { n: sayi(x.skill) }), x.arac && cevir('toolCalls', { n: sayi(x.arac) }), x.hook && cevir('toolHook', { n: sayi(x.hook) }), cevir('inChats', { n: x.sohbet })].filter(Boolean).join(', ')), h('small', cevir('toolFirst', { day: new Date(x.ilk * 1000).toLocaleDateString(LOKAL, { day: 'numeric', month: 'short' }) }), ' ', x.etki ? cevir('toolEffect', { a: sayi(x.etki.once.cikti), b: sayi(x.etki.sonra.cikti), c: sayi(x.etki.once.token), d: sayi(x.etki.sonra.token) }) : cevir('toolNoEffect'))), h('span.sag', { title: cevir('lastUsed') }, new Date(x.son * 1000).toLocaleDateString(LOKAL, { day: 'numeric', month: 'short' })));
   return h('section.sorun', h('h2', cevir('toolsTitle')), h('p', cevir('toolsText')),
     calisan.length > 0 && h('div.grupk', calisan.slice(0, 12).map(satir)), calisan.length > 12 && h('details', h('summary', cevir('moreItems', { n: calisan.length - 12 })), h('div.grupk', calisan.slice(12).map(satir))),
-    bos.length > 0 && [h('h3.kulalt', cevir('toolsUnused')), h('div.kulbos', bos.map((x) => h('span', { title: TUR[x.tur] }, durumNokta('bosta'), x.ad, h('button', { type: 'button', title: cevir('toolRemove'), 'aria-label': cevir('toolRemoveQuestion', { name: x.ad }), onclick: () => kaldirSor(x, TUR[x.tur], pencere, bitince) }, ikon('carpi')))))], h('p.kulnot', cevir('toolsNote')));
+    bos.length > 0 && [h('h3.kulalt', cevir('toolsUnused')), h('div.kulbos', bos.map((x) => h('span', { title: TUR[x.tur] }, x.ad, h('button', { type: 'button', title: cevir('toolRemove'), 'aria-label': cevir('toolRemoveQuestion', { name: x.ad }), onclick: () => kaldirSor(x, TUR[x.tur], pencere, bitince) }, ikon('carpi')))))], h('p.kulnot', cevir('toolsNote')));
 }
 
 function icerik(r, git, pencere) {
   const t = r.toplam, sirali = [...r.sohbetler].sort((a, b) => b[secim.sira] - a[secim.sira]);
-  if (!r.gunler.length) return bosDurum({ ik: 'grafik', baslik: cevir('usageEmpty'), acikla: cevir('usageEmptyHint') });
+  if (!r.gunler.length) {
+    const suzulu = secim.aralik !== 'hepsi' || Boolean(secim.kaynak || secim.gun);
+    return bosDurum({
+      ik: 'grafik',
+      baslik: cevir('usageEmpty'),
+      acikla: cevir('usageEmptyHint'),
+      islem: suzulu && h('button.dugme.ana', { type: 'button', onclick: () => git({ aralik: 'hepsi', kaynak: '', gun: null, aile: null }) }, cevir('rangeAll')),
+    });
+  }
   const o = olcuSec(r), yaz = o === 'maliyet' ? dolar : sayi;
   const kart = (anahtar, et, ham, bicim, not) => h('div.kulkart', h('span.et', et), sayacBagla(anahtar, h('b', bicim(ham)), ham, bicim), h('small', not));
   const gorunen = [...new Set(r.gunler.flatMap((g) => aileler(g).map(([a]) => a)))];
@@ -197,9 +205,10 @@ function icerik(r, git, pencere) {
       e.preventDefault();
       hedef.focus({ preventScroll: true });
     },
-  }, siraliAileler.map((a) => h('button', {
+  }, siraliAileler.map((a, idx) => h('button', {
     type: 'button',
     'data-aile': a,
+    tabIndex: (aktifAile ? aktifAile === a : idx === 0) ? 0 : -1,
     'aria-pressed': String(aktifAile === a),
     style: aktifAile && aktifAile !== a ? 'opacity:.45' : aktifAile === a ? 'background:var(--secili);color:var(--murekkep);font-weight:600;box-shadow:inset 0 0 0 .5px var(--kenar-orta)' : null,
     onmouseenter: () => !aktifAile && aileVurgula(a),
@@ -209,6 +218,14 @@ function icerik(r, git, pencere) {
     onclick: () => git({ aile: aktifAile === a ? null : a }, true, { aile: a }),
   }, h('i.r-' + a), aileAdi(a))));
   const okumaOran = t.token ? t.okuma / t.token : 0;
+  const adsizEtiket = cevir('untitledChat');
+  const gorunenSohbetler = sirali.slice(0, 25);
+  const adsizToplam = gorunenSohbetler.filter((x) => !x.baslik || x.baslik === adsizEtiket).length;
+  let adsizNo = 0;
+  const sohbetAd = (x) => {
+    if (x.baslik && x.baslik !== adsizEtiket) return x.baslik;
+    return adsizToplam > 1 ? `${adsizEtiket} #${++adsizNo}` : adsizEtiket;
+  };
   return [
     h('div.kulkartlar',
       kart('kart:maliyet', cevir('apiCost'), t.maliyet, dolar, cevir('apiCostHint', { date: tarih(r.fiyatTarihi, { day: 'numeric', month: 'long', year: 'numeric' }) })),
@@ -222,7 +239,7 @@ function icerik(r, git, pencere) {
     secim.gun && h('h2.kulgunbas', cevir('dayOnly', { day: uzunGun(secim.gun) })),
     h('section.sorun', h('h2', cevir('usageModels')), modelDagilimi(r, o, yaz), tablo([[cevir('modelName'), (x) => modelAdi(x.model)], [cevir('replies'), (x) => sayi(x.mesaj), 1], ...tokenSutunlari()], r.modeller)),
     h('section.sorun', h('h2', cevir('usageAgents')), tablo([[cevir('agents'), (x) => x.klasor], [cevir('replies'), (x) => sayi(x.mesaj), 1], ...tokenSutunlari()], r.alanlar.slice(0, 20))),
-    h('section.sorun', h('h2', cevir('usageChats')), tablo([[cevir('chats'), (x) => h('span.kulsohbet', { title: x.baslik || x.id }, x.baslik || x.id.slice(0, 8), h('small', `${x.klasor}, ${modelAdi(x.model)}`))], [cevir('lastUsed'), (x) => new Date(x.son * 1000).toLocaleDateString(LOKAL, { day: 'numeric', month: 'short' }), 1, 'son'], [cevir('totalTokens'), (x) => sayi(x.token), 1, 'token'], [cevir('outputShort'), (x) => sayi(x.cikti), 1, 'cikti'], [cevir('cost'), tutar, 1, 'maliyet']], sirali.slice(0, 25), (k) => { secim.sira = k; git({}, true); })),
+    h('section.sorun', h('h2', cevir('usageChats')), tablo([[cevir('chats'), (x) => { const ad = sohbetAd(x); return h('span.kulsohbet', { title: x.baslik || x.id }, ad, h('small', `${x.klasor}, ${modelAdi(x.model)}`)); }], [cevir('lastUsed'), (x) => new Date(x.son * 1000).toLocaleDateString(LOKAL, { day: 'numeric', month: 'short' }), 1, 'son'], [cevir('totalTokens'), (x) => sayi(x.token), 1, 'token'], [cevir('outputShort'), (x) => sayi(x.cikti), 1, 'cikti'], [cevir('cost'), tutar, 1, 'maliyet']], gorunenSohbetler, (k) => { secim.sira = k; git({}, true); })),
     araclar(r.araclar, pencere, () => git({})),
   ];
 }
@@ -251,7 +268,7 @@ export function kullanimSayfasi(ana, pencere, { hapKaydet } = {}) {
         e.preventDefault();
         sec(hedef, grupAd);
       },
-    }, liste.map(([v, t]) => h('button', { type: 'button', 'data-deger': v, 'aria-pressed': String(simdi === v), onclick: () => sec(v) }, t)));
+    }, liste.map(([v, t]) => h('button', { type: 'button', 'data-deger': v, tabIndex: simdi === v ? 0 : -1, 'aria-pressed': String(simdi === v), onclick: () => sec(v) }, t)));
     const hp = sekmeHapKur(kutu);
     if (hp) { kulHaplar.push(hp); hapKaydet?.(hp); }
     return kutu;

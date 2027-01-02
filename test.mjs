@@ -2112,3 +2112,13 @@ test('taranmayan nokta ve derleme klasörlerindeki var olan bağlantılar kırı
     await new Promise((ok) => setTimeout(ok, 350));
   }
 });
+
+test('dar pencere: kenar çubuğu çekmece olur, sayfa bütün genişliği alır; 0 değeri yazılır', async () => {
+  const oku = (ad) => fs.readFileSync(new URL(`./public/${ad}`, import.meta.url), 'utf8');
+  const css = oku('stil.css'), app = oku('app.js');
+  assert.match(css, /@media \(max-width:720px\)\{\s*body,body\.yansiz\{grid-template-columns:0 minmax\(0,1fr\) 0\}/);
+  assert.ok(css.includes('body.yanac #yan{visibility:visible'), 'açık çekmece görünür');
+  assert.ok(app.includes("matchMedia('(max-width:720px)')"), 'kod ve CSS aynı genişliği kullanır');
+  assert.ok(app.includes("classList.contains('yanac') && !modalAcik()"), 'Escape çekmeceyi kapatır');
+  assert.ok(oku('ortak.js').includes('if (oz != null &&'), 'h() ikinci argüman olarak 0 alınca yazar');
+});
