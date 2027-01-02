@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { execFile } from 'node:child_process';
-import path from './yol.mjs';
+import path, { duz, yolIci } from './yol.mjs';
 import { HEDEFLER, gizle } from './devir.mjs';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -246,15 +246,21 @@ export async function dosyaDogrula(yollar, kok) {
   const gorulen = new Set();
   const hatalar = [];
   const base = kok ? path.resolve(kok) : null;
+  let gercekBase = base;
+  if (base) { try { gercekBase = duz(fs.realpathSync(base)); } catch {} }
   for (const ham of yollar || []) {
     if (typeof ham !== 'string' || !ham.trim()) continue;
     const tam = path.isAbsolute(ham) ? path.resolve(ham) : (base ? path.resolve(base, ham) : null);
     if (!tam || gorulen.has(tam)) continue;
-    if (base && !path.isAbsolute(ham) && tam !== base && !tam.startsWith(base + path.sep)) continue;
+    if (base && (!yolIci(tam, base) || tam === base)) continue;
     if (!fs.existsSync(tam)) continue;
-    let st;
-    try { st = fs.statSync(tam); } catch { continue; }
+    let st, gercekTam;
+    try {
+      st = fs.statSync(tam);
+      gercekTam = duz(fs.realpathSync(tam));
+    } catch { continue; }
     if (!st.isFile()) continue;
+    if (gercekBase && (!yolIci(gercekTam, gercekBase) || gercekTam === gercekBase)) continue;
     gorulen.add(tam);
     const ext = path.extname(tam).toLowerCase();
     const ad = path.basename(tam);
@@ -553,10 +559,12 @@ export function suruDefteri({
       bildir({ t: 'suru', e: 'metin', id: gorev.id, uyeId: uye.id, metin: uye.sonMetin, sonIslem: uye.sonIslem });
     };
 
+    const calismaAlani = calismaKoku === a.kok ? a : { ...a, kok: calismaKoku };
+
     canli({ e: 'istek', ilk: gorev.tur === 1 });
 
     return new Promise((ok) => {
-      surecKos(is, claudeBin(), arg, { ...a, kok: calismaKoku }, girdi, (o) => {
+      surecKos(is, claudeBin(), arg, calismaAlani, girdi, (o) => {
         if (o.type === 'control_request') {
           const r = o.request || {};
           if (r.subtype !== 'can_use_tool' || calisan.durdu) {
@@ -597,7 +605,7 @@ export function suruDefteri({
             if (b.type === 'tool_use') {
               const yol = b.input?.file_path || b.input?.path || null;
               const ey = eylem(b.name, b.input);
-              const yoll = dokunulan(a, b.name, b.input);
+              const yoll = dokunulan(calismaAlani, b.name, b.input);
               for (const p of yoll) {
                 uyeDosyaEkle(uye, p);
                 if (!turDosyalar.includes(p)) turDosyalar.push(p);
@@ -605,7 +613,7 @@ export function suruDefteri({
               const ne = yol ? dosyaAdi(yol) : String(b.input?.description || b.input?.pattern || b.input?.command || '').slice(0, 80);
               uye.sonIslem = ne ? `${b.name}: ${ne}` : b.name;
               akisEkle(gorev, { uyeId: uye.id, alan: uye.alan, ad: uye.ad, t: 'arac', arac: b.name, yol, ne, ey });
-              canli({ e: 'basla', id: `${runId}-${b.id || Math.random()}`, ad: b.name, ey, yaz: ey.ne !== 'oku', yollar: yoll, d: kutuAl(a, b.name, b.input, yerler(b.name, b.input)), ne });
+              canli({ e: 'basla', id: `${runId}-${b.id || Math.random()}`, ad: b.name, ey, yaz: ey.ne !== 'oku', yollar: yoll, d: kutuAl(calismaAlani, b.name, b.input, yerler(b.name, b.input)), ne });
             } else if (b.type === 'text' && b.text && !biriken) {
               biriken = b.text;
               metinYay(false);
@@ -661,6 +669,8 @@ export function suruDefteri({
       bildir({ t: 'suru', e: 'metin', id: gorev.id, uyeId: uye.id, metin: uye.sonMetin, sonIslem: uye.sonIslem });
     };
 
+    const calismaAlani = calismaKoku === a.kok ? a : { ...a, kok: calismaKoku };
+
     const e = {
       adim: null,
       oturum: (o) => { if (o) uye.oturum = o; },
@@ -670,7 +680,7 @@ export function suruDefteri({
         if (acikIs.has(id)) return;
         acikIs.add(id);
         const ey = sil ? { ne: 'sil', arti: 0, eksi: 0 } : eylem(tur, { command: ne });
-        const yoll = dokunulan(a, tur, { file_path: yol, command: ne });
+        const yoll = dokunulan(calismaAlani, tur, { file_path: yol, command: ne });
         for (const p of yoll) {
           uyeDosyaEkle(uye, p);
           if (!turDosyalar.includes(p)) turDosyalar.push(p);
@@ -678,7 +688,7 @@ export function suruDefteri({
         const kisaNe = yol ? dosyaAdi(yol) : String(ne || '').slice(0, 60);
         uye.sonIslem = kisaNe ? `${tur}: ${kisaNe}` : tur;
         akisEkle(gorev, { uyeId: uye.id, alan: uye.alan, ad: uye.ad, t: 'arac', arac: tur, yol, ne: kisaNe, ey });
-        canli({ e: 'basla', id: runId + id, ad: tur, ey, yaz: ey.ne !== 'oku', yollar: yoll, d: kutuAl(a, tur, { file_path: yol, command: ne }, yerler(tur, { file_path: yol, command: ne })), ne: kisaNe });
+        canli({ e: 'basla', id: runId + id, ad: tur, ey, yaz: ey.ne !== 'oku', yollar: yoll, d: kutuAl(calismaAlani, tur, { file_path: yol, command: ne }, yerler(tur, { file_path: yol, command: ne })), ne: kisaNe });
       },
       bitir(id) { if (acikIs.delete(id)) canli({ e: 'bitir', id: runId + id }); },
       son(h) { sonuc = { hata: h }; },
@@ -692,7 +702,7 @@ export function suruDefteri({
         is,
         x.bin,
         x.arg({ mod, oturum: uye.oturum, model }),
-        { ...a, kok: calismaKoku },
+        calismaAlani,
         x.girdi(prompt + (uye.oturum ? '' : x.not || '')),
         (o) => x.isle(o, e),
         (kod, err) => {
