@@ -2069,3 +2069,26 @@ test('skill silme: eklenti skilli korunur, bağımsız skill klasörü bütünü
     await new Promise((ok) => setTimeout(ok, 350));
   }
 });
+
+test('dosyaDogrula çalışma kökü dışındaki mutlak ve göreli yolları yoksayar', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clue-dogrula-ic-'));
+  const dis = fs.mkdtempSync(path.join(os.tmpdir(), 'clue-dogrula-dis-'));
+  try {
+    const disBozuk = path.join(dis, 'disari.js');
+    fs.writeFileSync(disBozuk, 'export const x = ;\n');
+    fs.writeFileSync(path.join(tmp, 'iceri.json'), '{"ok":true}\n');
+    const icBozuk = path.join(tmp, 'bozuk.json');
+    fs.writeFileSync(icBozuk, '{"ok":}\n');
+
+    const yalnizDis = await dosyaDogrula([disBozuk, '../' + path.basename(dis) + '/disari.js', 'iceri.json'], tmp);
+    assert.equal(yalnizDis.tamam, true);
+    assert.deepEqual(yalnizDis.hatalar, []);
+
+    const karisik = await dosyaDogrula([disBozuk, icBozuk], tmp);
+    assert.equal(karisik.tamam, false);
+    assert.deepEqual(karisik.hatalar.map((x) => x.dosya), ['bozuk.json']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(dis, { recursive: true, force: true });
+  }
+});
